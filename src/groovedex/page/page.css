@@ -168,8 +168,9 @@ dialog::backdrop{background:rgb(0 0 0/.65)}
 .a1{font-weight:600}.a2,.a37,.a90{color:var(--muted-foreground)}.a31{color:var(--destructive)}.a32{color:light-dark(#1b6e2c,#7fd68b)}.a33{color:var(--warning)}
 .a34{color:light-dark(#1f55b5,#8ab4ff)}.a35{color:light-dark(#8a2a8f,#e39be8)}.a36{color:light-dark(#00697a,#6fd3e0)}
 :root{color-scheme:light}.dark{color-scheme:dark}
-#notice:popover-open{display:flex}html:has(>body>#notice:popover-open){scroll-padding-bottom:calc(var(--bar) + 9rem)} /* What gets the focus stays above it. */
-#notice{gap:12px;align-items:center;position:fixed;inset:auto 24px calc(24px + var(--bar)) auto;margin:0;color:var(--foreground);max-width:min(420px,calc(100vw - 32px));padding:14px 16px;background:var(--card);border:1px solid var(--border);border-radius:10px;box-shadow:0 8px 24px rgb(0 0 0/.25);overflow-wrap:anywhere}
+#notice:popover-open{display:flex}html:has(>body>#notice:popover-open){scroll-padding-bottom:calc(var(--bar) + 9rem)} /* What gets the focus stays above it, also at the end of the page. */
+@media(min-width:768px){html:has(>body>#notice[data-stays]:popover-open) main{padding-bottom:calc(var(--bar) + 9rem)}}
+#notice{gap:12px;align-items:center;position:fixed;inset:auto 24px calc(24px + var(--bar)) auto;margin:0;color:var(--foreground);max-width:min(26.25rem,calc(100vw - 32px));padding:14px 16px;background:var(--card);border:1px solid var(--border);border-radius:10px;box-shadow:0 8px 24px rgb(0 0 0/.25);overflow-wrap:anywhere}
 
 /* Menus: a sheet at the bottom on phones. */
 .menu{position:relative}.menu>summary{list-style:none;cursor:pointer}.menu>summary::-webkit-details-marker{display:none}
@@ -242,7 +243,7 @@ input[type=checkbox]{border-color:var(--muted-foreground)}
   .songs-link,.inline,.back{min-height:2.5rem}.songs .inline{display:inline-flex;align-items:center;margin:-10px 0}.more>summary{padding:10px 0}
   #activity .btn{gap:0;min-width:2.5rem;padding:0;font-size:0}#activity .btn .icon{margin:0}#activity .btn:not(:has(.icon)){font-size:.875rem;padding:0 8px} /* One line: the names stay for a screen reader. */
   #activity .queue{font-size:.75rem;line-height:1rem}#activity div:last-child{padding:0}
-  #notice{inset:auto 16px 9.375rem;width:auto;max-width:none}#notice span{flex:1}
+  #notice{inset:auto 16px 9.375rem;width:auto;max-width:none;flex-wrap:wrap}#notice span{flex:1 1 min(10rem,60%)}
   /* `measureBars()`: the bars are too tall to stay in view. */
   html:has(>body>#notice:popover-open){scroll-padding-bottom:16rem}html:has(>body>#side>#player:not([hidden])):has(>body>#notice:popover-open){scroll-padding-bottom:23rem}
   html:has(>body>#notice:popover-open) main{padding-bottom:16rem}html:has(>body>#side>#player:not([hidden])):has(>body>#notice:popover-open) main{padding-bottom:23rem}

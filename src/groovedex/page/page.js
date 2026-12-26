@@ -338,14 +338,14 @@ export function say(message, undo, bad = false) {
   const box = $('notice');
   undoing = undo;
   $(bad ? 'alarm' : 'live').textContent = ''; $(bad ? 'alarm' : 'live').textContent = message;
-  render(html`${icon(bad ? 'alert' : 'done')}<span class="${bad ? 'bad' : ''}">${message}</span>${undo ? button('Undo', 'outline', {'data-undo': true}) : nothing}${bad ? button('Close', 'ghost', {'data-hush': true}) : nothing}`, box);
+  render(html`${icon(bad ? 'alert' : 'done')}<span class="${bad ? 'bad' : ''}">${message}</span>${undo ? button('Undo', 'outline', {'data-undo': true}) : nothing}${bad || undo ? button('Close', 'ghost', {'data-hush': true}) : nothing}`, box);
   box.hidePopover(); box.showPopover(); // On top, also of an open dialog.
   move(box, [{opacity: 0, transform: 'translateY(8px)'}, {opacity: 1, transform: 'none'}], 180);
-  lasting = bad; quiet();
+  lasting = bad || !!undo; box.toggleAttribute('data-stays', lasting); quiet(); // Not `:has(button)` in the CSS: Firefox would look again at each button of the page.
   // What was pressed is gone: Undo would be far away for the keyboard.
   if (undo && typed && [document.body, $('view')].includes(document.activeElement)) box.querySelector('[data-undo]').focus();
 }
-// A message leaves after a while, but not an error, nor while the person is on it.
+// A message leaves after a while, but not an error or one with Undo, nor while the person is on it.
 let lasting = false;
 function quiet() { clearTimeout(hush); if (!lasting) hush = setTimeout(() => $('notice').hidePopover(), 8000); }
 export const fail = message => { if (!away) say(message, null, true); }; // While groovedex is away, the page says so already.

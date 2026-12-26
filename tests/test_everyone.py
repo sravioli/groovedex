@@ -166,6 +166,10 @@ await enter('#nav a[href="#library"]'); await type('drones'); await tell('search
 await enter('a.album'); await tell('album');
 await enter('.top .menu:last-of-type summary'); await press('Tab'); await press('Escape'); await tell('menu');
 await press('Enter'); await enter('[data-edit]'); await press('Escape'); await tell('edit');
+// What can be undone waits for the person (WCAG 2.2.1): no timer closes it.
+await js('const real = window.setTimeout; window.timers = []; window.setTimeout = (work, time, ...more) => { timers.push(time); return real(work, time, ...more); };');
+await enter('[data-ok]'); await tell('undo'); found.undo.push(await js("return [...document.querySelectorAll('#notice button')].map(b => b.innerText).join() + ' ' + timers.includes(8000);"));
+await enter('[data-hush]'); found.undo.push(await js("return document.getElementById('notice').matches(':popover-open');"));
 await enter('[data-playalbum]'); await tell('play'); await enter('#player-lyrics'); await tell('lyrics'); await press('Tab'); await press('Escape'); await tell('lyrics closed');
 await enter('[data-closeplayer]'); await tell('player closed');
 return found;
@@ -179,4 +183,5 @@ def test_the_focus_goes_where_the_person_is_and_what_changes_is_said():
         "skip": ["MAIN#view Library", "#library"], "inbox": ["MAIN#view Inbox", "#inbox"], "match": ["MAIN#view Which release is this?", "#match/%2Fin%2FSix", "3 releases found"],
         "back": ["A Choose a match", "#inbox"], "search": ["INPUT#find Search albums, songs or genres", "#library", "1 album"], "nothing": ["INPUT#find Search albums, songs or genres", "#library", "Nothing fits “zzzz”"],
         "all": ["INPUT#find Search albums, songs or genres", "#library", "3 albums"], "album": ["MAIN#view Showbiz", "#album/1"], "menu": ["SUMMARY More", "#album/1"], "edit": ["SUMMARY More", "#album/1"],
+        "undo": ["BUTTON Undo", "#album/1", "“Uno” is hidden", "Undo,Close false", False],
         "play": ["BUTTON Stop", "#album/1", "Playing: Uno by Muse, 16/44.1"], "lyrics": ["DIV#lyrics Lyrics", "#album/1"], "lyrics closed": ["BUTTON#player-lyrics Lyrics", "#album/1"], "player closed": ["MAIN#view Showbiz", "#album/1"]}
