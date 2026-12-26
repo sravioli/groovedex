@@ -20,6 +20,7 @@ from groovedex import ui  # noqa: E402
 
 COUNT = int(sys.argv[1]) if len(sys.argv) > 1 else 3000
 ROUNDS = 7
+LIMITS = {"search": 110, "clear": 110}  # From the key. All others: 330.
 ALBUMS = [STATE["albums"][0] | {"id": i, "album": f"{('Blue', 'Night', 'River', 'Stone')[i % 4]} {i}", "artist": f"Artist {i * 7919 % max(1, COUNT // 4):04d}", "artistId": None,
                                 "year": 1960 + i * 31 % 65, "folder": f"/lib/{i}"} for i in range(1, COUNT + 1)]
 ANSWER = json.dumps(STATE | {"albums": ALBUMS, "settings": {"path": "/c", "auto": False, "values": {"library": "/lib", "source": "/in"}},
@@ -85,6 +86,10 @@ with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as profile:
         browser.terminate()
         browser.wait()
 print(f"{COUNT} albums, {ROUNDS} rounds, milliseconds until painted")
+over = False
 for step, times in took.items():
     times.sort()
-    print(f"{step:16} median {times[len(times) // 2]:4.0f}   from {times[0]:4.0f} to {times[-1]:4.0f}")
+    median, limit = times[len(times) // 2], LIMITS.get(step, 330)
+    over |= median > limit
+    print(f"{step:16} median {median:4.0f}   from {times[0]:4.0f} to {times[-1]:4.0f}   limit {limit}{'   OVER' if median > limit else ''}")
+sys.exit(over)

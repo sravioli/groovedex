@@ -23,3 +23,9 @@
    a browser can show is tested there.
 8. **A redraw still waits** while a button is pressed or a menu is open. Elements now stay, but a row could still move away
    under the pointer.
+9. **Speed: first what is on the screen, then the rest.** The page holds all albums, so a search in
+   them needs no pause: that is for searches that ask a server. Clearing one takes 305 to 386 ms without the pause and may take 110. Lit
+   alone will hardly do that, as 3000 new albums are made at once. If so, the first draw makes the albums on the screen and
+   some more, and the rest follows in small parts. Rejected: only ever drawing what is on the screen, because then the search
+   of the browser and a screen reader miss the others. To solve on the way: the way back needs the height of the whole list
+   before it scrolls. `speed.py` then has to time the first full screen, and check that the rest arrives.

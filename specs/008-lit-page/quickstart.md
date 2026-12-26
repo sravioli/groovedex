@@ -18,17 +18,17 @@ uv run python specs/008-lit-page/speed.py
 It makes 3000 albums up and takes about 40 seconds. Run nothing else meanwhile. Before the change, on 2026-12-26, the medians
 of two runs in milliseconds, until the page is painted:
 
-| Step            | Run 1 | Run 2 | Limit |
-| --------------- | ----- | ----- | ----- |
-| Search          | 251   | 243   | 100   |
-| Clear           | 506   | 425   | 100   |
-| Group by decade | 437   | 430   | 300   |
-| Group by artist | 402   | 408   | 300   |
-| To Settings     | 62    | 67    | 300   |
-| To Library      | 353   | 301   | 300   |
+| Step            | Run 1 | Run 2 | Limit | Now  |
+| --------------- | ----- | ----- | ----- | ---- |
+| Search          | 251   | 243   | 110   | over |
+| Clear           | 506   | 425   | 110   | over |
+| Group by decade | 437   | 430   | 330   | over |
+| Group by artist | 402   | 408   | 330   | over |
+| To Settings     | 62    | 67    | 330   | ok   |
+| To Library      | 353   | 301   | 330   | both |
 
-"Search" and "Clear" include the 120 ms that the page waits on purpose after a key. The limits are those of
-`UI-GUIDELINES.md`. 008 must not make a step slower. Getting under the limits is work for 009, if Lit does not do it.
+The limits are those of `UI-GUIDELINES.md` with 10% leeway (SC-002). A search counts from the key. The times above
+still include the pause of 120 ms after a key, which goes (FR-009). The script names each step that is over, and then ends with code 1.
 
 ## 3. By eye
 

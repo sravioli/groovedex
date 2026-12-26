@@ -12,7 +12,7 @@
 **A task that moves something is done when** its text version is gone from `page/page.js` if nothing else calls it, a new
 file is in `PAGE_FILES` (`src/groovedex/ui.py`), `MODULES` (`tests/page_script.py`) and the list in
 `tests/test_groovedex.py`, the tests of the page pass, the pictures are the same as those of T002, and it is committed.
-Before each one, bring `main` into `lit`.
+What was broken before goes to `specs/008-lit-page/found.md` (FR-008).
 
 ## Phase 1: Setup
 
@@ -58,12 +58,12 @@ the function that sets it, only when a section needs it (research 6).
 
 ## Phase 4: User Story 2 - A large library stays fast (P1)
 
-**Goal**: the album grid is drawn by Lit, and no step is slower.
+**Goal**: the album grid is drawn by Lit, and each step is within its limit (SC-002).
 
-**Independent test**: `specs/008-lit-page/speed.py`, against the times in `quickstart.md`.
+**Independent test**: `specs/008-lit-page/speed.py`, which names the steps over their limit.
 
 - [ ] T013 [US2] Move the album grid to `page/library.js`: the rest of `library`, `hearCover`, `helpToSearch`, `saveRule`, `songsThatFit`, `rest`, `noLibrary`. Key of an album: its ID; of a group: its name. The glide of `settle()` in `page/page.js` still works
-- [ ] T014 [US2] Run `specs/008-lit-page/speed.py` twice, with nothing else running. If a step is slower than before, find out why and fix it in `page/library.js` before going on. Add the times to `specs/008-lit-page/quickstart.md`
+- [ ] T014 [US2] Bring each step of `specs/008-lit-page/speed.py` within its limit in `page/library.js`, as in research 9: first the screen, then the rest in small parts. In `page/page.js`, take the pause of 120 ms away from `find` and `inbox`, except for a search with a field (FR-009). Test in `tests/test_lit.py` that all albums arrive, that the next key ends the parts of the old search, and that the way back finds its place. Add the times of two runs to `specs/008-lit-page/quickstart.md`
 - [ ] T015 [US1] **The maintainer tries all sections.** Write what they find to `specs/008-lit-page/tasks.md` as new tasks
 
 ---

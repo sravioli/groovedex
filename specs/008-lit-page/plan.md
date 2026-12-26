@@ -15,7 +15,7 @@ together.
 - **Storage**: no change. So there is no `data-model.md`.
 - **Tests**: pytest, which runs the page in Node with a stand-in for Lit, and in Chromium with the real one.
 - **Speed**: a search in 0.1 s, a whole page in 0.3 s, with 3000 albums. The page misses both today
-  ([quickstart.md](quickstart.md)).
+  ([quickstart.md](quickstart.md)). 008 must meet them, with 10% leeway (SC-002).
 - **Size**: `page.js` has 1808 lines and 247 uses of `e()`.
 
 ## Constitution Check
@@ -30,7 +30,7 @@ together.
 | VI. Accuracy             | No change                                                                          |
 | Work straight on `main`  | **Exception**, asked for by the user: work on `lit`, one merge after 009           |
 
-To keep that merge small, `main` is brought into `lit` before each section.
+Nothing else is worked on until then (FR-007), so `main` stays as it is and the merge has no conflicts.
 
 ## Structure
 
