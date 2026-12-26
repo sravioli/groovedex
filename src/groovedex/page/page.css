@@ -168,7 +168,7 @@ dialog::backdrop{background:rgb(0 0 0/.65)}
 .a1{font-weight:600}.a2,.a37,.a90{color:var(--muted-foreground)}.a31{color:var(--destructive)}.a32{color:light-dark(#1b6e2c,#7fd68b)}.a33{color:var(--warning)}
 .a34{color:light-dark(#1f55b5,#8ab4ff)}.a35{color:light-dark(#8a2a8f,#e39be8)}.a36{color:light-dark(#00697a,#6fd3e0)}
 :root{color-scheme:light}.dark{color-scheme:dark}
-#notice:popover-open{display:flex}
+#notice:popover-open{display:flex}html:has(>body>#notice:popover-open){scroll-padding-bottom:calc(var(--bar) + 9rem)} /* What gets the focus stays above it. */
 #notice{gap:12px;align-items:center;position:fixed;inset:auto 24px calc(24px + var(--bar)) auto;margin:0;color:var(--foreground);max-width:min(420px,calc(100vw - 32px));padding:14px 16px;background:var(--card);border:1px solid var(--border);border-radius:10px;box-shadow:0 8px 24px rgb(0 0 0/.25);overflow-wrap:anywhere}
 
 /* Menus: a sheet at the bottom on phones. */
@@ -181,6 +181,7 @@ dialog::backdrop{background:rgb(0 0 0/.65)}
 .menu>div hr{border:0;border-top:1px solid var(--border);margin:4px 0}.menu [data-tone=danger]{color:var(--destructive)}
 input[type=checkbox]{border-color:var(--muted-foreground)}
 :is(input:not([type=checkbox]),select,textarea):not(:focus-visible){border-color:color-mix(in oklab,var(--muted-foreground) 85%,var(--background))}
+#skip{position:fixed;z-index:10;top:8px;left:8px}#skip:not(:focus){clip-path:inset(50%);pointer-events:none}
 .sr-only{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
 .box.small{width:480px}.box.middle{width:560px;max-height:calc(100dvh - 32px);overflow:auto}
 .checks{display:grid;gap:14px}.checks label{display:grid;grid-template-columns:1rem 1fr;gap:2px 10px;align-items:start;cursor:pointer}
@@ -232,7 +233,7 @@ input[type=checkbox]{border-color:var(--muted-foreground)}
   #nav a[aria-current]{color:var(--foreground)}#nav small,#nav:empty{display:none}
   #player{position:static;height:auto;width:100%;display:flex;flex-wrap:wrap;gap:4px 8px;padding:8px 16px}
   #player .song .art{width:2.75rem}#player-song,#player .song .muted{white-space:normal;overflow-wrap:anywhere}#player .song{flex:1 1 9rem}#player .steer{order:1;flex:1 1 100%;min-width:0;display:flex;flex-wrap:wrap;gap:8px}#player .time{flex:1 1 9rem;min-width:0;gap:6px}#player-at{width:0}#player .keys{gap:0}#player .volume,#player-about{display:none}
-  #lyrics{inset:0;padding:24px 16px 60vh}#lyrics .timed{font-size:1.375rem;line-height:1.875rem}
+  #lyrics{inset:0;padding:24px 16px 60vh}.brand:has(~#lyrics:not([hidden])){visibility:hidden}#lyrics .timed{font-size:1.375rem;line-height:1.875rem}
   html:has(>body>#side>#player:not([hidden])){scroll-padding-bottom:16.875rem}html:has(>body>#side>#player:not([hidden])) main{padding-bottom:16.875rem}html:has(>body>#side>#player:not([hidden])) #notice{inset:auto 16px 16.25rem}
   #activity{width:100%;display:flex;gap:12px;align-items:center;padding:8px 16px;border:0;border-radius:0;background:var(--card)}
   #activity>div:first-child{flex:1;min-width:0}#activity .what,#activity .who{display:inline;font-size:.875rem;line-height:1.25rem;font-weight:500;color:var(--foreground)}
@@ -243,6 +244,8 @@ input[type=checkbox]{border-color:var(--muted-foreground)}
   #activity .queue{font-size:.75rem;line-height:1rem}#activity div:last-child{padding:0}
   #notice{inset:auto 16px 9.375rem;width:auto;max-width:none}#notice span{flex:1}
   /* `measureBars()`: the bars are too tall to stay in view. */
+  html:has(>body>#notice:popover-open){scroll-padding-bottom:16rem}html:has(>body>#side>#player:not([hidden])):has(>body>#notice:popover-open){scroll-padding-bottom:23rem}
+  html:has(>body>#notice:popover-open) main{padding-bottom:16rem}html:has(>body>#side>#player:not([hidden])):has(>body>#notice:popover-open) main{padding-bottom:23rem}
   html[data-tall] #side{position:static}html[data-tall] #notice{inset:auto 16px 16px!important}html[data-tall]{scroll-padding-bottom:16px!important}html[data-tall] main{padding-bottom:2rem!important}
   .title{flex-wrap:wrap}.title h2{flex:1}.title .muted{order:3;flex-basis:100%}
   .menu>div,.menu.end-side>div{position:fixed;z-index:6;inset:auto 8px 8px;width:auto;padding:8px}.menu>div button,.menu>div a{padding:12px}.menu>div button:has(>b){flex-wrap:wrap}
@@ -262,6 +265,22 @@ input[type=checkbox]{border-color:var(--muted-foreground)}
   .hit{padding:14px;margin:-14px}.hit:has([role=switch]){padding:12px 4px;margin:-12px -4px}
   #player .song{position:relative;min-height:2.75rem}#player-song[href]::after{content:"";position:absolute;inset:0}#player-song,#player .song .muted{overflow:visible} /* Cover, song and album lead to the same place: one target. */
 }
+/* ---- Forced colors: the person chose a few colors, and backgrounds and shadows are gone. What only they said gets an edge or a system color.
+   Canvas and CanvasText only: the colors for buttons may come from another place, and then do not fit. */
+@media(forced-colors:active){
+  :focus-visible,.btn:focus-visible,nav.tabs>a:focus-visible{outline:3px solid Highlight}
+  .btn{background:Canvas!important;color:CanvasText;border-color:CanvasText}.btn:disabled{color:GrayText;border-color:GrayText;opacity:1}
+  .btn:not([data-variant]),.btn[data-variant=primary]{border:2px solid Highlight}.btn[aria-pressed=true]{border:3px double Highlight}
+  .back,nav.tabs>a{color:CanvasText}
+  #nav a[aria-current]::before{border:2px solid Highlight}nav.tabs>a[aria-current]{border:2px solid Highlight;text-decoration:underline;text-underline-offset:3px}
+  .progress{border:1px solid CanvasText}.progress>span,.bars i{forced-color-adjust:none;background:Highlight}
+  .input[type=checkbox][role=switch]:not([data-size=sm]){border:1px solid CanvasText;padding:1px}.input[type=checkbox][role=switch]:not([data-size=sm])::before{forced-color-adjust:none;background:CanvasText}
+  .input[type=checkbox][role=switch]:not([data-size=sm]):checked::before{background:Highlight}
+  .pick:has(>.hit>:checked)>.item,.album[aria-pressed=true] .art::after{border:3px solid Highlight}.tick{background:Canvas;color:CanvasText;border:1px solid CanvasText}
+  #lyrics button[aria-current]{text-decoration:underline;text-underline-offset:6px}#lyrics button[aria-current] .later{color:GrayText}
+  .ghosted,.line,.badge,.art{border:1px solid CanvasText}
+}
+@media(prefers-reduced-transparency:reduce){dialog::backdrop,.menu[open]>summary::before{background:var(--muted)!important}}
 /* ---- Motion. In 120 to 250 ms, out faster. Firefox does not wait for `display`, so things close at once there. */
 :root{--ease:cubic-bezier(.2,0,0,1)}
 @media(prefers-reduced-motion:no-preference){

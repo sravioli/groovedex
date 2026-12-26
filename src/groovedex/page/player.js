@@ -116,7 +116,7 @@ const lineAt = (lines, now) => lines.findLastIndex(({at}) => at !== null && at <
 export async function showLyrics() {
   const song = player.songs[player.at], mine = lyrics = {lines: null, at: -1}, panel = $('lyrics');
   const {translator_key: key, translate_to: to} = state.settings.values, words = () => key && to && mine.lines?.some(line => line.parts.length) ? button(mine.translated ? 'Hide the translation' : 'Translate', 'outline', {'data-translate': true}) : nothing;
-  const show = content => render(html`<h2 class="sr-only">${`Lyrics of ${by(song.title, song.artist)}`}</h2>${words()}<div class="${mine.lines?.some(line => line.at !== null) ? 'timed' : ''}">${content}</div>`, panel);
+  const show = content => render(html`<h1 class="sr-only">${`Lyrics of ${by(song.title, song.artist)}`}</h1>${words()}<div class="${mine.lines?.some(line => line.at !== null) ? 'timed' : ''}">${content}</div>`, panel);
   panel.hidden = false; $('view').inert = true; reading = 0;
   $('player-lyrics').setAttribute('aria-pressed', true);
   show(html`<p class="muted">Reading the lyrics…</p>`);

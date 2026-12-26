@@ -45,7 +45,7 @@ window.measure = (() => {
       const range = document.createRange(), right = el => Math.max(el.getBoundingClientRect().right, ...[...el.childNodes].filter(node => node.nodeType === 3 && node.data.trim()).map(node => { range.selectNodeContents(node); return range.getBoundingClientRect().right; }));
       return [...document.documentElement.scrollWidth > innerWidth ? [`page ${document.documentElement.scrollWidth}`] : [], ...all().filter(el => right(el) > innerWidth + 1 && !clipped(el)).map(text)]; },
     // How much of the window the bars cover that stay in place.
-    bars: () => { const high = all().filter(el => getComputedStyle(el).position === 'fixed' && !el.matches('dialog,#notice,#lyrics,.menu *')).reduce((sum, el) => sum + el.offsetHeight, 0); return high > innerHeight * .42 ? [`${high} of ${innerHeight}`] : []; },
+    bars: () => { const high = all().filter(el => getComputedStyle(el).position === 'fixed' && !el.matches('dialog,#notice,#lyrics,#skip,.menu *')).reduce((sum, el) => sum + el.offsetHeight, 0); return high > innerHeight * .42 ? [`${high} of ${innerHeight}`] : []; },
     // Text that its own box or one around it cuts off, without a way to scroll there.
     cut: () => all().filter(el => says(el) && !el.matches('select,.art *')).flatMap(el => { const range = document.createRange(); range.selectNodeContents(el); const mine = range.getBoundingClientRect();
       for (const one of up(el)) { const style = getComputedStyle(one), box = one.getBoundingClientRect(); if (style.position === 'fixed' && one !== el) break;
@@ -59,6 +59,11 @@ window.measure = (() => {
       const boxes = all().filter(el => says(el) && !el.matches('select,.number *')).flatMap(el => [...el.childNodes].filter(node => node.nodeType === 3 && node.data.trim()).flatMap(node => { const range = document.createRange(); range.selectNodeContents(node); return [...range.getClientRects()].map(box => ({el, box, on: layer(el)})); })).sort((a, b) => a.box.top - b.box.top);
       for (const [at, a] of boxes.entries()) for (let next = at + 1; next < boxes.length && boxes[next].box.top < a.box.bottom - 4; next++) { const b = boxes[next]; if (a.el !== b.el && a.on === b.on && Math.min(a.box.right, b.box.right) - Math.max(a.box.left, b.box.left) > 2 && Math.min(a.box.bottom, b.box.bottom) - b.box.top > 4) found.push(`${text(a.el)} on ${text(b.el)}`); }
       return [...new Set(found)]; },
+    outline: () => { const seen = [...document.querySelectorAll('h1,h2,h3,h4')].filter(el => el.checkVisibility() && !el.closest('dialog,[inert],[data-away]')), levels = seen.map(el => +el.tagName[1]), main = [...document.querySelectorAll('main,[role=main]')].filter(el => el.checkVisibility() && !el.inert);
+      return [...levels.filter(level => level === 1).length === 1 && levels[0] === 1 ? [] : [`h1: ${levels}`], ...seen.filter((el, at) => at && levels[at] > levels[at - 1] + 1).map(text), ...main.length === 1 ? [] : [`${main.length} main`]]; },
+    // With forced colors, what a background said needs an edge.
+    marks: () => all().filter(el => el.matches('nav a[aria-current],[aria-pressed=true],.progress,[role=switch],.btn')).flatMap(el => { const edge = part => { const style = getComputedStyle(el, part); return style.content !== 'none' && parseFloat(style.borderTopWidth) && style.borderTopStyle !== 'none' && style.borderTopColor !== 'rgba(0, 0, 0, 0)'; };
+      return edge() || edge('::before') || el.querySelector('.tick') ? [] : [text(el)]; }),
     remember: () => { sizes = new Map(all().filter(says).map(el => [el, parseFloat(getComputedStyle(el).fontSize)])); },
     small: () => [...sizes].filter(([el, size]) => el.checkVisibility() && parseFloat(getComputedStyle(el).fontSize) < size * 1.99).map(([el]) => text(el)),
   };
@@ -68,7 +73,8 @@ VISIT = r"""
 const found = {}, ask = code => js(`return ${code};`), rest = () => js('await new Promise(go => requestAnimationFrame(() => requestAnimationFrame(go))); await wait(60);');
 await send('Runtime.evaluate', {expression: more});
 for (const theme of ['light', 'dark']) { await look(1440, theme); await rest(); found[`texts ${theme}`] = await ask('measure.texts()'); found[`edges ${theme}`] = await ask('measure.edges()'); }
-await look(1440, 'light'); await rest(); found.mouse = await ask('measure.targets(24)');
+await look(1440, 'light', {'forced-colors': 'active'}); await rest(); found['forced colors'] = await ask('measure.marks()');
+await look(1440, 'light'); await rest(); found.headings = await ask('measure.outline()'); found.mouse = await ask('measure.targets(24)');
 await look(390, 'light', {touch: true}); await rest(); found.coarse = await ask("matchMedia('(pointer: coarse)').matches"); found.touch = await ask('measure.targets(44)'); found['cut touch'] = await ask('measure.cut()');
 await look(320, 'light'); await rest(); found.wide = await ask('measure.wide()'); await look(320, 'light', {height: 256}); await rest(); found['bars 400%'] = await ask('measure.bars()'); found['cut 320'] = [...await ask('measure.cut()'), ...await ask('measure.over()')];
 for (const width of [1440, 390]) {
@@ -98,7 +104,7 @@ def found(tmp_path_factory):
 
 
 @pytest.mark.parametrize("what", ["texts light", "texts dark", "edges light", "edges dark", "mouse", "touch", "wide", "cut 320", "cut touch", "small 1440", "small 390", "cut large 1440", "cut large 390",
-                                  "wide large 1440", "wide large 390", "cut apart 1440", "cut apart 390", "bars large", "bars 400%"])
+                                  "wide large 1440", "wide large 390", "cut apart 1440", "cut apart 390", "bars large", "bars 400%", "headings", "forced colors"])
 def test_everyone_can_use_it(found, what):
     below = {}
     for scene, limits in found.items():
@@ -110,3 +116,35 @@ def test_everyone_can_use_it(found, what):
 def test_a_touch_screen_is_one(found):
     """Else the sizes for fingers were not measured."""
     assert all(limits["coarse"] for limits in found.values())
+
+
+# With real keys: Tab from the start of the page to its end, and what is seen at each stop.
+WALK = r"""
+const press = async (key, code = key, more = {}) => { for (const type of ['keyDown', 'keyUp']) await send('Input.dispatchKeyEvent', {type, key, code, windowsVirtualKeyCode: {Tab: 9, Escape: 27, Enter: 13}[key], ...key === 'Enter' && type === 'keyDown' ? {text: '\r'} : {}, ...more}); };
+const stop = () => js(`const el = document.activeElement; if (el === document.body) return null; const box = (el.closest('.hit,label') || el).getBoundingClientRect(), style = getComputedStyle(el), name = el.tagName + (el.id ? '#' + el.id : '') + ' ' + (el.ariaLabel || el.innerText || '').trim().slice(0, 30);
+  window.stops ||= []; const again = stops.includes(el), before = stops.at(-1), late = before && !again && !(before.compareDocumentPosition(el) & Node.DOCUMENT_POSITION_FOLLOWING); stops.push(el);
+  const inside = el.closest('nav.tabs')?.getBoundingClientRect(), x = Math.min(Math.max(box.left, 0) + Math.min(box.width, 24) / 2, inside ? inside.right - 2 : innerWidth), points = [[x, box.top + box.height / 2], [x, box.top + 3], [x, box.bottom - 3]];
+  const covered = points.filter(([x, y]) => { const top = document.elementFromPoint(x, y); return !top || !(el.contains(top) || top.contains(el) || top.closest('label')?.contains(el) || top.closest('.item,.song')?.contains(el)); }).length;
+  return {name, again, late, ring: style.outlineStyle !== 'none' && parseFloat(style.outlineWidth) >= 2 || el.id === 'view', covered: covered > 1 && [Math.round(box.top), Math.round(box.bottom), innerHeight]};`);
+const found = {};
+for (const width of [1440, 390]) {
+  await look(width, 'light'); await js('window.stops = []; document.activeElement?.blur(); scrollTo(0, 0); if (!document.querySelector("dialog[open]")) { const start = document.createElement("button"); document.body.prepend(start); start.focus(); start.remove(); }'); await wait(60);
+  const wrong = found[width] = []; let first = true, count = 0;
+  for (; count < 400; count++) { await press('Tab'); const now = await stop();
+    if (!now) break; if (now.again) break;
+    if (first && now.name !== 'A#skip Skip to the content' && !more) wrong.push('starts at ' + now.name); first = false;
+    if (!now.ring) wrong.push('no ring: ' + now.name); if (now.late) wrong.push('out of order: ' + now.name); if (now.covered) wrong.push(`covered: ${now.name} ${now.covered}`); }
+  found[`count ${width}`] = count;
+  // What can have the focus, but was not reached.
+  found[width].push(...await js(`return [...document.querySelectorAll('a[href],button,input,select,textarea,summary')].filter(el => el.checkVisibility({visibilityProperty: true}) && !el.disabled && el.tabIndex >= 0 && !el.closest('[inert],[data-away]') && !(el.closest('details:not([open])') && el.tagName !== 'SUMMARY') && !stops.includes(el) && !(document.querySelector('dialog[open]') && !el.closest('dialog'))).map(el => 'not reached: ' + el.tagName + '#' + el.id + ' ' + el.innerText.slice(0, 20));`));
+}
+return found;
+"""
+PLACES = [name for name in SCENES if name.startswith("idle ")] + ["unsaved", "player", "lyrics", "undo", "setup", "busy inbox", "search field"]
+
+
+def test_the_keyboard_reaches_everything():
+    found, wrong = tour({name: SCENES[name] for name in PLACES}, SERVERS, WALK)
+    assert not wrong and found.keys() == set(PLACES), wrong
+    below = {f"{name}, {width} px": limits[width] for name, limits in found.items() for width in ("1440", "390") if limits[width]}
+    assert not below, "\n".join(f"{place}: {one}" for place, many in below.items() for one in many[:6])

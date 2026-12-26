@@ -156,7 +156,8 @@ even AAA does not reach every person. So a report that someone cannot use someth
 
 ### Settings of the computer
 
-The page follows them without being asked:
+The page follows them without being asked. For forced colors, take only `Canvas`, `CanvasText`, `GrayText` and `Highlight`, and look at
+it in Firefox (Settings, "Contrast control", "Custom"): Chromium emulates the rules, not the colors.
 
 | Setting                        | The page then                                                              |
 | ------------------------------ | -------------------------------------------------------------------------- |
@@ -178,8 +179,7 @@ never stand in for them: the page is accessible with none of them touched.
 Found on 2026-12-26. Whoever repairs one takes it off this list. New work must not add to it.
 
 - "Accessibility" in Settings does not exist; only the theme can be chosen.
-- `prefers-contrast` and `forced-colors` have no rules and were never tried.
-- There is no "Skip to the content".
+- `prefers-contrast` has no rules.
 - Nobody has used the page with a screen reader. The tests check names, not how it is to use.
 
 ## Words

@@ -825,6 +825,8 @@ document.addEventListener('keydown', event => {
   const step = event.target.id === 'player-at' && {ArrowLeft: -5, ArrowRight: 5}[event.key]; // By seconds a song is long.
   if (step) { event.preventDefault(); $('audio').currentTime = Math.max(0, $('audio').currentTime + step); }
 });
+// The address stays: it chooses the section.
+$('skip').addEventListener('click', event => { event.preventDefault(); $(lyrics ? 'lyrics' : 'view').focus(); });
 $('log').addEventListener('close', () => { oldLog = null; drawJob(job); });
 // On a phone, "Save" stays above the bars. Where they would cover too much of a small window, or with large text, they stand at the top instead.
 const measureBars = () => { const high = $('side').offsetHeight, root = document.documentElement, tall = high > innerHeight * .4; root.toggleAttribute('data-tall', tall); root.style.setProperty('--below', `${tall ? 0 : high}px`); };

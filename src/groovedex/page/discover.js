@@ -9,7 +9,7 @@ export function discoverPage(at = '') {
   const page = content => html`${who && !all ? back('#discover', 'Discover') : nothing}${head('Discover', 'Find what an artist has made and get the albums you lack', html`<form id="artist">${finder('artist-name', 'Search for an artist')}</form>`)}
     ${recent.length ? html`<div class="actions"><span class="muted">Recent</span>${recent.slice(0, 8).map(a => button(html`<span>${a.name}</span>`, 'outline', {'data-artist': a.id, title: a.details.join(', ')}))}</div>` : nothing}${noKey()}${content}`;
   const parts = () => tabs('Discover', [['', '#discover', 'For you'], ['lacking', '#discover/lacking', 'Albums you lack']], all ? who : '');
-  if (all) return page(html`${parts()}${waitNote()}${lackingAlbums()}`);
+  if (all) return page(html`${parts()}<h2 class="sr-only">Albums you lack</h2>${waitNote()}${lackingAlbums()}`);
   if (who ? d.artist?.id !== who && !d.loading : !searches) return page(html`${parts()}${forYou()}`);
   if (d.loading) return page(LOADING);
   if (d.error) return page(html`<p class="bad">${d.error}</p>`);
