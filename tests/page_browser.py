@@ -93,3 +93,61 @@ def checked(tmp_path, address, checks, answers, motion=False):
     title = unescape(re.search("<title>(.*?)</title>", shown, re.DOTALL)[1])
     assert title.startswith("{"), title  # Else the checks did not come to their end.
     return json.loads(title)
+
+
+# Opens scenes of page_scenes.py, six at once, and does in each what `visit` says. `look` sets the width, the theme, touch, and what the computer asks for, such as {"forced-colors": "active"}.
+DRIVER = r"""
+import {writeFileSync} from 'node:fs';
+const [, port, scenes, servers, out, code, more] = process.argv, wait = ms => new Promise(go => setTimeout(go, ms)), left = Object.entries(JSON.parse(scenes)), urls = JSON.parse(servers), wrong = [], tried = {}, told = {}, visit = Object.getPrototypeOf(async () => {}).constructor('{scene, send, js, look, wait, writeFileSync, more}', code);
+// The clock stands still at one moment, but time goes on for the timers. Sound neither loads nor fails.
+const FIRST = `{ const Real = Date, now = 1766750400000; Date = class extends Real { constructor(...all) { super(...(all.length ? all : [now])); } static now() { return now; } };
+  HTMLMediaElement.prototype.play = async () => {}; Object.defineProperty(HTMLMediaElement.prototype, 'src', {set() {}}); }`;
+const LATER = `const wait = ms => new Promise(go => setTimeout(go, ms)), until = async done => { for (let i = 0; i < 100 && !done(); i++) await wait(50); if (!done()) throw Error('Nothing came: ' + done); };`;
+// A window for each: Chromium may never draw a tab that is behind another one.
+const newWindow = async () => {
+  const browser = new WebSocket((await (await fetch(`http://127.0.0.1:${port}/json/version`)).json()).webSocketDebuggerUrl);
+  await new Promise(go => browser.onopen = go);
+  const made = new Promise(go => browser.onmessage = ({data}) => go(JSON.parse(data).result.targetId));
+  browser.send(JSON.stringify({id: 1, method: 'Target.createTarget', params: {url: 'about:blank', newWindow: true}}));
+  return made.finally(() => browser.close());
+};
+async function worker() {
+  const ws = new WebSocket(`ws://127.0.0.1:${port}/devtools/page/${await newWindow()}`), open = {};
+  let id = 0, name = '';
+  await new Promise(go => ws.onopen = go);
+  ws.onmessage = ({data}) => { const answer = JSON.parse(data); if (answer.method === 'Runtime.exceptionThrown') wrong.push(`${name}: ${answer.params.exceptionDetails.exception?.description || answer.params.exceptionDetails.text}`); open[answer.id]?.(answer); };
+  const send = (method, params = {}) => new Promise((go, stop) => { setTimeout(() => stop(Error(`${method}: no answer`)), 10000); open[++id] = answer => answer.error ? stop(Error(`${method}: ${answer.error.message}`)) : go(answer.result); ws.send(JSON.stringify({id, method, params})); });
+  const js = async code => { const {result, exceptionDetails: bad} = await send('Runtime.evaluate', {expression: `(async () => {${LATER}${code}})()`, awaitPromise: true, returnByValue: true}); if (bad) throw Error(`${name}: ${bad.exception?.description}`); return result.value; };
+  for (const domain of ['Page', 'Runtime', 'Accessibility']) await send(`${domain}.enable`);
+  await send('Page.addScriptToEvaluateOnNewDocument', {source: FIRST});
+  await send('Emulation.setTimezoneOverride', {timezoneId: 'UTC'}); await send('Emulation.setFocusEmulationEnabled', {enabled: true});
+  const look = (width, theme, {touch = false, ...media} = {}) => Promise.all([send('Emulation.setDeviceMetricsOverride', {width, height: 1000, deviceScaleFactor: 1, mobile: touch}), send('Emulation.setTouchEmulationEnabled', {enabled: touch}),
+    send('Emulation.setEmulatedMedia', {features: Object.entries({'prefers-color-scheme': theme, 'prefers-reduced-motion': 'reduce', 'prefers-contrast': 'no-preference', 'forced-colors': 'none', ...media}).map(([name, value]) => ({name, value}))})]);
+  while (left.length) {
+    const [scene, [server, address, steps]] = left.shift();
+    name = scene; tried[scene] = (tried[scene] || 0) + 1;
+    try {
+      await look(1440, 'light');
+      await send('Page.navigate', {url: 'about:blank'}); await send('Page.navigate', {url: urls[server] + address});
+      await js(`await until(() => document.querySelector('#view h1') && !document.querySelector('.ghosted:not(.choices *)')); await wait(700); ${steps} document.documentElement.style.caretColor = 'transparent'; await document.fonts.ready; await wait(100);`);
+      told[scene] = await visit({scene, send, js, look, wait, writeFileSync, more});
+    } catch (error) { if (/no answer/.test(error.message) && tried[scene] < 3) { left.push([scene, [server, address, steps]]); return worker(); } wrong.push(`${scene}: ${error.message}`); } // Chromium now and then forgets to answer: once more, in a new tab.
+  }
+}
+await Promise.all(Array.from({length: 6}, worker));
+writeFileSync(out, JSON.stringify([told, [...new Set(wrong)]]));
+process.exit(0);
+"""
+
+
+def tour(scenes: dict, servers: dict, visit: str, more: str = "") -> tuple[dict, list[str]]:
+    """What the script `visit` gives back for each scene, and the errors. It gets `scene`, `send`, `js`, `look`, `wait`, `writeFileSync` and `more`."""
+    with contextlib.ExitStack() as stack:
+        urls = {name: stack.enter_context(serve(answers)) for name, answers in servers.items()}
+        ports = [stack.enter_context(chromium(BROWSER, "--window-size=1440,1000", "--hide-scrollbars")) for _ in range(3)]  # One alone draws all pictures one after another.
+        folder = Path(stack.enter_context(tempfile.TemporaryDirectory()))
+        drivers = [subprocess.Popen(["node", "--input-type=module", "-e", DRIVER, port, json.dumps(dict(list(scenes.items())[at::len(ports)])), json.dumps(urls), str(folder / port), visit, more]) for at, port in enumerate(ports)]
+        if any([driver.wait(timeout=600) for driver in drivers]):
+            raise RuntimeError("Node stopped with an error.")
+        parts = [json.loads((folder / port).read_text()) for port in ports]
+    return {scene: found for told, _ in parts for scene, found in told.items()}, [error for _, wrong in parts for error in wrong]

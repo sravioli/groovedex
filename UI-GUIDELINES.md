@@ -177,8 +177,9 @@ Found on 2026-12-26. Whoever repairs one takes it off this list. New work must n
 - "Accessibility" in Settings does not exist; only the theme can be chosen.
 - `prefers-contrast` and `forced-colors` have no rules and were never tried.
 - Text is sized in `px`, so it follows zoom but not the text size of the browser.
-- Grey text in the light theme has 4.5:1 to 4.7:1, not 7:1. The edge of a field in the light theme has 1.3:1, not 3:1.
-- Targets on a phone are at least 40 px high, not 44.
+- Text has 4.7:1 to 6.9:1 where it is grey, amber or red, not 7:1.
+- Targets on a phone are at least 40 px high, not 44. With a mouse, some links and tick boxes are 16 to 20 px high, not 24.
+- At 320 px, the songs of an album and a download in progress need scrolling sideways.
 - There is no "Skip to the content".
 - Nobody has used the page with a screen reader. The tests check names, not how it is to use.
 
@@ -190,8 +191,9 @@ be read" and "Try again", not an error code alone. A heading has a capital only 
 ## Before you commit
 
 1. Run the tests of the page:
-   `uv run pytest tests/test_accessibility.py tests/test_redraw.py tests/test_lit.py tests/test_page.py`. They
-   check the names of buttons, contrast, missing icons, the focus and redraws. They do not see how the page looks.
+   `uv run pytest tests/test_accessibility.py tests/test_everyone.py tests/test_redraw.py tests/test_lit.py tests/test_page.py`. They
+   check the names of buttons, contrast, the size of targets, large text, 320 px, missing icons, the focus and redraws. They do not
+   see how the page looks. A new section, dialog or state goes into `tests/page_scenes.py`, so that they see it.
 2. Look at the page yourself: dark and light, at 1440, 850 and 390 px, with reduced motion, in Chromium and Firefox. Do
    not use your real library: groovedex may start tasks by itself.
 3. Use what you changed with the keyboard alone, at 400% zoom, and with `forced-colors` and `prefers-contrast: more` switched

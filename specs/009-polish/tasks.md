@@ -13,7 +13,7 @@ one commit on `lit`; one that touches `draw()`, `page/grid.js`, `page/library.js
 
 ## Phase 1: Setup
 
-- [ ] T001 Take the pictures of before with `specs/008-lit-page/pictures.py`, in a folder outside the repository, and copy the list "Not met yet" of `UI-GUIDELINES.md` with the numbers of research 1: its line about the edges of fields is no longer true and goes
+- [X] T001 Take the pictures of before with `specs/008-lit-page/pictures.py`, in a folder outside the repository, and copy the list "Not met yet" of `UI-GUIDELINES.md` with the numbers of research 1: its line about the edges of fields is no longer true and goes
 
 ---
 
@@ -21,8 +21,8 @@ one commit on `lit`; one that touches `draw()`, `page/grid.js`, `page/library.js
 
 **Purpose**: the measure that all repairs are tested with.
 
-- [ ] T002 Add to `tests/page_browser.py` a way to drive Chromium by its protocol, as `specs/008-lit-page/pictures.py` does: width, emulated touch, forced colors, contrast, movement, theme, and real key presses. One browser serves all checks of a test file, so that they stay within a minute
-- [ ] T003 Create `tests/test_everyone.py`: with that driver it opens each section, the setup, an album, a match, the lyrics and each dialog, in both themes, and gives back for each what is below the limits of "Everyone can use it" in `UI-GUIDELINES.md`: contrast of each text on what is behind it, edges of fields, height and width of targets with a coarse pointer, width of the page at 320 px, texts that are cut off or do not grow at 200%, and texts cut off with the distances of lines, words and letters of WCAG 1.4.12. Each limit is a test of its own. Those that fail are marked `xfail(strict=True)` with the task that repairs them
+- [X] T002 Add to `tests/page_browser.py` a way to drive Chromium by its protocol, as `specs/008-lit-page/pictures.py` does: width, emulated touch, forced colors, contrast, movement, theme, and real key presses. One browser serves all checks of a test file, so that they stay within a minute
+- [X] T003 Create `tests/test_everyone.py`: with that driver it opens each section, the setup, an album, a match, the lyrics and each dialog, in both themes, and gives back for each what is below the limits of "Everyone can use it" in `UI-GUIDELINES.md`: contrast of each text on what is behind it, edges of fields, height and width of targets with a coarse pointer, width of the page at 320 px, texts that are cut off or do not grow at 200%, and texts cut off with the distances of lines, words and letters of WCAG 1.4.12. Each limit is a test of its own. Those that fail are marked `xfail(strict=True)` with the task that repairs them
 
 **Checkpoint**: the tests find what research 1 lists.
 

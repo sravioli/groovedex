@@ -1,0 +1,55 @@
+"""Every section, dialog and state of the page, with made-up answers: for pictures, and for tests that look at all of them."""
+
+import test_accessibility as made
+
+IDLE = made.STATE["job"] | {"running": False, "waiting": [], "request": None, "stuck": [], "title": ""}
+VALUES = made.STATE["settings"]["values"] | {"slskd_key": True, "source": "/in", "server": "plex", "server_key": True, "translator_key": True, "translate_to": "it"}
+STATE = made.STATE | {"job": IDLE, "results": made.RESULTS | {
+    "lacking": {"when": 1.7e9, "albums": [{"id": made.ID.format(at), "title": title, "kind": "Albums", "date": "1999-01", "artist": "Low <i>", "artist_id": made.ID.format("7e")} for at, title in (("1", "Hey"), ("2", "Ho"))]},
+    "concert": {"when": 1.7e9, "file": "/lib/Muse live.m3u8", **{name: made.RESULTS["listenbrainz"]["playlists"][0][name] for name in ("missing", "found")}}}, "settings": made.STATE["settings"] | {"values": VALUES}}
+SONGS = STATE["albums"][0]["songs"]
+CHECKED = {"name": "Trip", "change": "created", "missing": [{"id": f"Low / Far / {name}", "title": name, "artist": "Low", "album": "Far", "search": "https://www.qobuz.com/search?q=Low"} for name in ("Lost", "Sexy")],
+           "found": [{"id": "Muse / Showbiz / Uno", "title": "Uno", "artist": "Muse", "album": "Showbiz", "item": 11, "how": "isrc"}, {"id": "Muse / Showbiz / To", "title": "To <i>", "artist": "Muse", "album": "Showbiz", "item": 12, "how": "close title"}]}
+EDITION = {"release": made.ID.format(1), "media": "CD", "year": 1999, "releases": 2, "tracks": [[1, 1, "Uno", 200], [1, 2, "Two <i>", 100]]}
+ANSWERS = {
+    "/api/state": STATE, "/api/recent": made.RECENT, "/api/discover": made.MUSIC, "/api/downloads": made.DOWNLOADS, "/api/job": lambda query, sent: IDLE, "/api/imported": ["/in/One/CD", "/in/Two/CD"],
+    "/api/album": made.KNOWN, "/api/search": {"songs": [11, 12], "albums": [1]}, "/api/stats": {"songs": 6, "seconds": 9000, "bytes": 5e9, "by": {"decade": {"1990s": 3}, "country": {"GB": 2, "": 1}}},
+    "/api/matches": {"matches": [made.release(at) for at in (1, 2, 3)], "song_list": "1. Uno", "unanswered": ["Discogs"]}, "/api/playlist": CHECKED, "/api/picture": "",
+    "/api/discography": {"groups": made.DISCO["groups"], "time": 1e9}, "/api/artists": [one | {"exact": False} for one in made.RECENT], "/api/editions": [EDITION, EDITION | {"year": 2001}],
+    "/api/covers": [{"number": 1, "source": "iTunes <i>", "width": 1400, "height": 1400}], "/api/scans": {"scans": [{"what": "Back", "note": "<i>", "small": "/cover?id=1", "large": "/cover?id=1"}]},
+    "/api/lyrics": {"lines": [{"at": 0, "parts": [[0, "Uno "], [1, "two"]]}, {"at": 5, "parts": [[5, "Three <i>"]]}, {"at": None, "parts": []}]}, "/api/auto-log": "\x1b[1;32mDone\x1b[0m <i>"}
+BUSY = ANSWERS | {"/api/state": STATE | {"job": made.STATE["job"] | {"lines": ["\x1b[1;31mOne\x1b[0m", "Two <i>"], "albums": [{"folder": "/in/One", "step": "gain"}, {"folder": "/in/Two", "step": "failed"}]}}, "/api/job": lambda query, sent: BUSY["/api/state"]["job"]}
+FAILED = ANSWERS | {"/api/state": STATE | {"job": IDLE | {"title": "check", "failed": True, "problems": {"server": [{"path": None, "text": "Kodi <i>"}], "no cover": [{"path": "Muse/Showbiz/01-01 - Uno.flac", "text": ""}]}}}}
+NEW = ANSWERS | {"/api/state": made.NEW}
+EMPTY = ANSWERS | {"/api/state": STATE | {"albums": [], "suspects": [], "wanted": [], "waiting": [], "looking": [], "hidden": [], "hiddenDownloads": [], "replaced": [], "imports": [], "duplicates": [], "left": [], "results": {}, "rules": [], "files": [], "found": False,
+                                              "sources": [{"path": "/<i>gone", "found": False}], "settings": STATE["settings"] | {"values": VALUES | {"slskd_key": False}}},
+                   "/api/downloads": {}, "/api/discover": made.MUSIC | {"looked": 0, "asked": False, "releases": [], "artists": [], "saved": [], "hidden": []}, "/api/playlist": "It is <gone>", "/api/imported": []}
+SERVERS = {"idle": ANSWERS, "busy": BUSY, "failed": FAILED, "new": NEW, "empty": EMPTY, "broken": ANSWERS | {"/api/state": "It is <broken>"}}
+
+
+def press(selector: str) -> str:
+    return f"await until(() => document.querySelector(`{selector}`)); document.querySelector(`{selector}`).click(); await wait(250);"
+
+
+def write(field: str, text: str) -> str:
+    return f"await until(() => document.getElementById('{field}')); {{ const el = document.getElementById('{field}'); el.focus(); el.value = '{text}'; el.dispatchEvent(new Event('input', {{bubbles: true}})); }} await wait(400);"
+
+
+PLAY = press("[data-playalbum][data-at]")
+# Name: [server, address, what is done there].
+SCENES = {
+    **{f"{server} {address or 'library'}".replace("/", " "): [server, f"#{address or 'library'}", ""] for server in ("idle", "busy", "empty") for address in (
+        "", "library/attention", "library/24-bit", "library/left", "library/maintenance", "library/duplicates", "library/checked", "library/compared", "library/numbers", "album/1", "rematch/1", "inbox", "inbox/replaced", "inbox/automatic",
+        "inbox/folders", "match/%2Fin%2FFour", "discover", "discover/lacking", "playlists", "playlists/checked", "playlists/concert", "playlists/listenbrainz/1", "settings", "settings/services", "settings/devices")},
+    "artist": ["idle", f"#discover/{made.ID.format(9)}/Albums", ""], "artist chosen": ["idle", f"#discover/{made.ID.format(9)}/Albums", press("[data-selectall]")],
+    "which artist": ["idle", "#discover", write("artist-name", "Muse") + "document.getElementById('artist').requestSubmit(); await wait(300);"],
+    "search": ["idle", "#library", write("find", "drones")], "search nothing": ["idle", "#library", write("find", "zzz <i>")], "search field": ["idle", "#library", write("find", "year:1999")], "search attention": ["idle", "#library/attention", write("find", "zzz")],
+    "search inbox": ["idle", "#inbox", write("inbox", "tool")], "groups": ["idle", "#library", write("group", "genre")], "stars": ["idle", "#library", write("group", "stars")],
+    "help to search": ["idle", "#library", press(".menu summary")], "album menu": ["idle", "#album/1", press(".top .menu:last-of-type summary")], "row menu": ["idle", "#inbox", press(".item .menu summary")],
+    "replaced songs": ["idle", "#inbox/replaced", press("[data-unfold]")], "duplicate songs": ["idle", "#library/duplicates", press("[data-unfold]") + press("[data-tick]")], "match compared": ["idle", "#match/%2Fin%2FFour", press("[data-compare]")],
+    "unsaved": ["idle", "#settings", write("set-old", "/x")], "error": ["idle", "#library", "navigator.clipboard.writeText = async () => { throw Error(); }; location.hash = '#album/1';" + press("[data-copy]")],
+    "undo": ["idle", "#album/1", press("[data-ok]")], "log": ["busy", "#inbox", press("[data-log]")], "past log": ["idle", "#inbox/automatic", press("[data-autolog]")], "problems": ["failed", "#library", press("[data-problems]")],
+    "sure": ["idle", "#library/duplicates", press("[data-dedupe]")], "options": ["idle", "#inbox", press("[data-options]")], "edit": ["idle", "#album/1", press("[data-edit]")], "edit song": ["idle", "#album/1", press("[data-edit]") + write("edit-song", "11")],
+    "covers": ["idle", "#album/1", press("[data-covers]")], "tags": ["idle", "#album/1", "await wait(200);" + press("[data-alltags]")], "scans": ["idle", "#album/1", press("[data-scans]")], "spectrum": ["idle", "#library/attention", press("[data-spectrum]")],
+    "songs": ["idle", f"#discover/{made.ID.format(9)}/Albums", press("[data-group]")], "player": ["idle", "#album/1", PLAY], "lyrics": ["idle", "#album/1", PLAY + press("[data-lyrics]")],
+    "setup": ["new", "#library", ""], "cannot be read": ["broken", "#library", ""], "not running": ["idle", "#library", "fetch = async () => { throw Error(); }; dispatchEvent(new Event('focus')); await wait(200);"]}
