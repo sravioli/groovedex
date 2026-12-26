@@ -18,6 +18,8 @@
    but cannot set it. So a value moves to `state.js` only if a section needs it, together with the function that sets it.
    Rejected: a state library, or one large object, which would touch every line.
 7. **The tests in Node keep their form.** They run the page as one script and replace functions such as `call`. The stand-in
-   gives text for a template, so more than 100 tests stay as they are. What only a browser can show is tested there.
+   gives text for a template, so the tests stay as they are. It puts all modules in one scope, so names at the top of a
+   module are unique over the page. Until the end, the parts for text have names of their own, such as `buttonText`. What only
+   a browser can show is tested there.
 8. **A redraw still waits** while a button is pressed or a menu is open. Elements now stay, but a row could still move away
    under the pointer.

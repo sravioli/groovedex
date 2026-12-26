@@ -82,5 +82,5 @@ and 390 px.
 
 - **SC-001**: The tests of the page pass, and none was made weaker.
 - **SC-002**: With 3000 albums, no step of the quickstart is slower than before by more than what differs between two runs.
-- **SC-003**: `e()`, `renew()`, `merge()`, `change()` and `subject()` are gone.
+- **SC-003**: `e()`, `named()`, `renew()`, `merge()`, `change()`, `subject()` and the parts for text are gone.
 - **SC-004**: The maintainer has used the page and found nothing that worked before and does not now.
