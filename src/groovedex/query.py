@@ -11,13 +11,19 @@ from importlib.util import find_spec
 from pathlib import Path
 
 import yaml
-from beets.dbcore.query import ParsingError
+from beets.dbcore.query import ParsingError, PathQuery
+from beets.dbcore.types import BaseString
 from beets.library import Item, Library
 from beets.library.queries import parse_query_parts
 
 from .fields import names
 
 FIELD = re.compile(r"[-^]?([^\s:\\/]+):")
+# MusicBrainz writes "Don’t" and "Jay‐Z", with marks that no keyboard has. Each stands for all of its group.
+ALIKE = ("'‘’ʼ′", '"“”„″', "-‐‑–—−")
+MARK = re.compile(f"[{re.escape(''.join(ALIKE))}]")
+# What is quoted, or an apostrophe after a letter: that one opens no quotation.
+QUOTED = re.compile(r"""\\.|"(?:\\.|[^"\\])*"|(?<!\w)'.*?'(?!\w)|(?<=\w)'""")
 
 
 class WrongQuery(ValueError):
@@ -28,10 +34,32 @@ class WrongQuery(ValueError):
         self.meant, self.wrong = meant, wrong
 
 
+def _split(text: str) -> list[str]:
+    """As a terminal splits it, but `don't` is a word."""
+    def quoted(found: re.Match) -> str:
+        part = found[0]
+        if part == "'":
+            return "\\'"
+        return "'" + part[1:-1].replace("'", "'\\''") + "'" if part[0] == "'" else part
+    return shlex.split(QUOTED.sub(quoted, text))
+
+
+def _alike(part: str) -> str:
+    """A part that finds each mark however it is written. One that says how to compare (`::`, `:=`) stays as it is."""
+    field = FIELD.match(part)
+    start = field.end() if field else len(part) - len(part.lstrip("-^"))
+    words = part[start:].rstrip(",")
+    if (not MARK.search(words) or words[0] in ":=" or PathQuery.is_path_query(words)
+            or field and not isinstance(Item._type(field[1].lower()), BaseString)):
+        return part
+    pattern = "".join(next((f"[{re.escape(group)}]" for group in ALIKE if letter in group), re.escape(letter)) for letter in words.replace("\\:", ":"))
+    return part[:start] + ":(?i)" + pattern.replace(":", "\\:") + part[start + len(words):]
+
+
 def check(library: Library, text: str) -> list[str]:
     """The parts of a search, for beets. Raises WrongQuery."""
     try:
-        parts = shlex.split(text)
+        parts = _split(text)
     except ValueError as exc:
         raise WrongQuery(f"The search has a quotation mark that does not end: {text}") from exc
     known, checked = names(library), []
@@ -48,7 +76,7 @@ def check(library: Library, text: str) -> list[str]:
             if sorts:
                 raise WrongQuery(f"There is no field {field!r} to sort by.")
             part = part.replace(":", "\\:")  # Plain words, such as the title "Re:Stacks".
-        checked.append(part)
+        checked.append(part if sorts else _alike(part))
     try:
         parse_query_parts(checked, Item)
     except ParsingError as exc:

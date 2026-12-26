@@ -454,6 +454,8 @@ def test_a_search_in_needs_attention():
     assert "Drones by Muse" in some and "Showbiz" not in some and "Get copies of all" not in some  # "All" would be more than what is shown.
     assert "Nothing fits" in none and "Nothing needs attention" not in none
     assert "1 of 3 albums" in page("form.find = 'drones'; return pages.library('');")
+    for words in ("don't", "DON’T", "jay-z"):  # MusicBrainz has marks that no keyboard has.
+        assert "1 of 3 albums" in page(f"Object.assign(state.albums[0], {{album: 'DON’T TAP THE GLASS', artist: 'Jay‐Z'}}); form.find = {json.dumps(words)}; return pages.library('');"), words
 
 
 def test_unsaved_changes_are_said():

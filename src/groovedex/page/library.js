@@ -1,6 +1,6 @@
 // The section Library: the albums, and the tabs beside them. The page of an album is in album.js.
 import {guard, html, live, nothing} from './lit.js';
-import {KINDS, answered, answers, arrived, busy, by, clock, country, cover, coversAt, downloads, few, fieldSearch, form, hasKey, job, kindsOf, lacks, list, lost, low, missing, nameOf, pictures, player, plural, progress, size, songName, songsIn, state, suspectSong, suspects, ticks, titles, under, unfolded, upper, why} from './state.js';
+import {KINDS, answered, answers, arrived, asTyped, busy, by, clock, country, cover, coversAt, downloads, few, fieldSearch, form, hasKey, job, kindsOf, lacks, list, lost, low, missing, nameOf, pictures, player, plural, progress, size, songName, songsIn, state, suspectSong, suspects, ticks, titles, under, unfolded, upper, why} from './state.js';
 import {art, ask, back, begin, betterOf, button, choice, columns, copyOf, empty, field, files, findMissing, finder, firstOf, head, hear, icon, isAlbumList, item, kept, keyed, lastOf, link, menu, noKey, note, nothingFits, ofLibrary, rare, rest, result, searchFor, section, songsOf, tabs, tool, waitNote, waiting} from './parts.js';
 import {hearFrom} from './album.js';
 
@@ -42,11 +42,14 @@ const starsOf = a => { const all = a.songs.filter(s => s.rating); return all.len
 // On a cover, for the pointer: the keyboard has "Play" on the album, and half as many stops here.
 const hearCover = (a, on = player?.key === `album ${a.id}`) => html`<button type="button" class="btn play" data-size="icon" data-playalbum="${a.id}" tabindex="-1" ?data-on=${on} aria-label="${`${on ? 'Stop' : 'Play'}: ${by(a.album, a.artist)}`}">${icon(on ? 'stop' : 'play')}</button>`;
 
+// What the search looks through, a line for each: made once for an album, as a key press asks for all of them.
+const texts = new WeakMap();
+const textOf = a => { if (!texts.has(a)) texts.set(a, asTyped([`${a.artist} ${a.album}`, ...a.genres, ...a.songs.flatMap(s => [s.title, s.artist])].join('\n'))); return texts.get(a); };
 // What the search and the filters leave: the albums, and what groovedex answered to a search with a field. Until it answers, `fit` is the answer before.
 export function found(tab = '') {
-  const words = (form.find || '').trim().toLowerCase(), fields = fieldSearch(), now = fields && answered('search', fields), last = fields && !now && answers.search?.last, fit = now || (last?.songs?.length ? last : null), fitting = new Set(fit?.albums);
+  const words = asTyped(form.find).trim(), fields = fieldSearch(), now = fields && answered('search', fields), last = fields && !now && answers.search?.last, fit = now || (last?.songs?.length ? last : null), fitting = new Set(fit?.albums);
   const shown = state.albums.filter(a => (tab !== '24-bit' || !under(a)) && (tab !== 'vinyl' || a.vinyl) && (!form.kind || a.types.includes(form.kind))
-    && (fields ? fitting.has(a.id) : !words || [`${a.artist} ${a.album}`, ...a.genres, ...a.songs.flatMap(s => [s.title, s.artist])].some(v => v.toLowerCase().includes(words))));
+    && (fields ? fitting.has(a.id) : !words || textOf(a).includes(words)));
   return {words, fields, now, fit, shown};
 }
 
@@ -84,7 +87,7 @@ function songsThatFit(ids, albums) {
 
 // ---- What needs a look
 function attention() {
-  const words = (form.find || '').trim().toLowerCase(), fits = (...values) => values.some(v => (v || '').toLowerCase().includes(words)), get = hasKey();
+  const words = asTyped(form.find).trim(), fits = (...values) => values.some(v => asTyped(v).includes(words)), get = hasKey();
   const fakes = suspects().filter(s => fits(s.title, s.artist, s.album)), rows = missing().filter(row => fits(row.artist, row.album, ...row.songs.map(s => s.title))), poor = low().filter(a => fits(a.artist, a.album));
   const main = all => all.length > 1 ? 'outline' : 'primary', to = id => id ? `#album/${id}` : '', spectrum = (s, variant, name) => button('See spectrum', variant, {'data-spectrum': s.path}, {name});
   const mixed = a => { const kinds = a.quality.split(', '), worse = kinds.filter(q => (parseInt(q) || 0) < 24), rest = kinds.filter(q => !worse.includes(q)); return rest.length ? `Some songs are ${list(worse)}, the others ${list(rest)}` : a.quality; };

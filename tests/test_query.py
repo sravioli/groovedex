@@ -31,6 +31,27 @@ def test_searches(library, text, titles):
     assert [item.title for item in query.songs(library, text)] == titles
 
 
+@pytest.mark.parametrize("text", ["don't", "don’t", "album:don't", 'album:"don\'t tap"', "album:'don't tap'", "DON'T tap", "artist:jay-z", "don't, year:1800", "-album:drones -album:showbiz -artist:muse", "z's"])
+def test_marks_that_no_keyboard_has(library, tmp_path, text):
+    item = library_item(tmp_path / "lib", "Glass", album="DON’T TAP THE GLASS", year=2025, bitdepth=24)
+    item.title, item.artist = "Z′s: End", "Jay‐Z"
+    library.add_album([item])
+    assert [song.title for song in query.songs(library, text)] == ["Z′s: End"]
+    assert not {"Z′s: End"} & {song.title for song in query.songs(library, "-album:don't")}
+    assert [song.title for song in query.songs(library, "z's: album::^DON’T")] == ["Z′s: End"]
+
+
+def test_what_is_no_text_keeps_its_way_to_compare(library):
+    assert query.check(library, "added:2024-01-01..2024-02-01 year- title::it's path:/a/don't album:=it's") == [
+        "added:2024-01-01..2024-02-01", "year-", "title::it's", "path:/a/don't", "album:=it's"]
+
+
+def test_the_page_knows_the_same_marks():
+    from page_script import source
+    marks = re.search(r"replace\(/\[(.*?)\]/g, mark => PLAIN", source())[1]
+    assert set(marks) == set("".join(query.ALIKE)) - set("'\"-")
+
+
 def test_the_examples_of_the_page(library):
     from page_script import source
     script = source()

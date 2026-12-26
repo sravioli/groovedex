@@ -124,6 +124,9 @@ export const pictures = {};
 export const KINDS = {live: ['Live', 'Live albums'], ep: ['EP', 'EPs'], single: ['Single', 'Singles'], compilation: ['Compilation', 'Compilations'], soundtrack: ['Soundtrack', 'Soundtracks'], remix: ['Remixes', 'Remixes'], demo: ['Demo', 'Demos']};
 export const kindsOf = a => a.types.filter(type => KINDS[type]).map(type => KINDS[type][0]);
 
+// How a search compares: “Don’t” and “Jay‐Z” from MusicBrainz have marks that no keyboard has. `ALIKE` in query.py does the same.
+const PLAIN = {'‘': "'", '’': "'", 'ʼ': "'", '′': "'", '“': '"', '”': '"', '„': '"', '″': '"', '‐': '-', '‑': '-', '–': '-', '—': '-', '−': '-'};
+export const asTyped = text => (text || '').toLowerCase().replace(/[‘’ʼ′“”„″‐‑–—−]/g, mark => PLAIN[mark]);
 // A search with a field, such as year:1999, is for groovedex. Plain words are looked for here.
 export const fieldSearch = () => { const words = (form.find || '').trim(); return /(^|[\s,^-])\w+:\S/.test(words) ? words : ''; };
 export const fieldQuery = (field, value) => `${field}:"${value.replace(/[\\"]/g, '\\$&')}"`;
