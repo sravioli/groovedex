@@ -46,7 +46,7 @@ const hearCover = (a, on = player?.key === `album ${a.id}`) => html`<button type
 export function found(tab = '') {
   const words = (form.find || '').trim().toLowerCase(), fields = fieldSearch(), now = fields && answered('search', fields), last = fields && !now && answers.search?.last, fit = now || (last?.songs?.length ? last : null), fitting = new Set(fit?.albums);
   const shown = state.albums.filter(a => (tab !== '24-bit' || !under(a)) && (tab !== 'vinyl' || a.vinyl) && (!form.kind || a.types.includes(form.kind))
-    && (fields ? fitting.has(a.id) : [`${a.artist} ${a.album}`, ...a.genres, ...a.songs.flatMap(s => [s.title, s.artist])].some(v => v.toLowerCase().includes(words))));
+    && (fields ? fitting.has(a.id) : !words || [`${a.artist} ${a.album}`, ...a.genres, ...a.songs.flatMap(s => [s.title, s.artist])].some(v => v.toLowerCase().includes(words))));
   return {words, fields, now, fit, shown};
 }
 
@@ -56,33 +56,24 @@ function albums(tab, page) {
   if (group === 'plays') shown.sort((a, b) => (b.plays || 0) - (a.plays || 0));
   const side = html`${finder('find', 'Search albums, songs or genres')}${helpToSearch()}${button(player?.key === 'shuffle' ? 'Stop' : 'Shuffle', 'outline', {'data-shuffle': true})}${link('Numbers', '#library/numbers')}`;
   const meant = fit?.meant && meantBy(fields, fit);
-  laidOut = fields && !fit || fit?.error ? {} : {covers: shown.length ? grid(shown, group) : nothing, songs: fields ? songsThatFit(fit.songs, shown) : nothing};
+  laidOut = fields && !fit || fit?.error ? {} : {shown, group, main: !tab && !form.kind && !words, key: JSON.stringify([tab, group, form.kind || '', words]), news: [state, player?.key, coversAt, lost.size, Object.keys(pictures).length], songs: fields ? songsThatFit(fit.songs, shown) : nothing};
   return page(html`<div class="bar">${libraryTabs(tab)}<div class="actions">${kinds.length ? html`<select class="select" id="kind" aria-label="Kind of album"><option value="">All kinds</option>${kinds.map(kind => html`<option value="${kind}">${KINDS[kind][1]}</option>`)}</select>` : nothing}<select class="select" id="group" aria-label="Group the albums">${Object.entries(GROUPS).map(([id, [name]]) => html`<option value="${id}">${name}</option>`)}</select></div></div>
     ${fields && !fit ? waiting('Searching…') : fit?.error ? html`<p class="bad" role="status">${fit.error}</p>${meant ? html`<div class="actions">${button(`Search for ${meant}`, 'outline', {'data-search': meant})}</div>` : nothing}`
       : html`${fields && fit.songs.length ? html`${saveRule()}${waitNote()}` : nothing}${shown.length ? nothing : fields ? empty('search', `Nothing fits “${fields}”`, '', button('Clear the search', 'outline', {'data-clear': 'find'})) : words ? nothingFits(form.find.trim(), 'find') : html`<p class="muted">No album here.</p>`}`}`,
   side, fields && !now ? 'Searching…' : words && !fit?.error ? `${shown.length} of ${plural(state.albums.length, 'album')}` : undefined);
 }
 
-// Thousands of albums take too long for one draw: first come those on the screen, and at each draw after that some more. Those that are there stay.
-const PART = 200, byName = new Intl.Collator(undefined, {numeric: true});
-let wantedGrid = '', there = new Set(), partial = false;
-export const unfinished = () => partial; // Then the page draws again.
-const onOneScreen = () => Math.ceil(innerWidth / 200) * (Math.ceil((scrollY + innerHeight) / 250) + 1); // And one more row.
-
-function grid(shown, group) {
-  const holes = new Map(missing().map(row => [row.of, lacks(row)])), faces = group === 'artist' && state.settings.values.artist_pictures === 'yes';
+const byName = new Intl.Collator(undefined, {numeric: true});
+export const sorted = ({shown, group}) => Object.entries(Object.groupBy(shown, GROUPS[group][1])).sort(([a], [b]) => byName.compare(a, b));
+// The groups of a list of albums. `there`: the albums of each group that are drawn already, see grid.js. A group without news is skipped.
+export function cards({groups, group, news}, there = new Map(groups)) {
+  let holes; // Worked out only if a group is drawn.
+  const missingOf = a => (holes ??= new Map(missing().map(row => [row.of, lacks(row)]))).get(a);
+  const faces = group === 'artist' && state.settings.values.artist_pictures === 'yes';
   const card = a => keyed(a.id, html`<div class="tile"><a class="album" href="#album/${a.id}">${art(cover(a))}<span><b>${a.album}</b><span class="muted">${[group === 'artist' ? '' : a.artist, a.year || '', (a.quality.split(', ').length > 2 ? 'Mixed quality' : a.quality) + (a.vinyl ? ' vinyl rip' : ''), ...kindsOf(a)].filter(Boolean).join(' · ')}</span>
-    ${a.fakes ? html`<span class="warn">${icon('alert')}${plural(a.fakes, 'suspect song')}</span>` : nothing}${holes.get(a) ? html`<span class="warn">${icon('missing')}${plural(holes.get(a), 'missing song')}</span>` : nothing}</span></a>${a.songs.length ? hearCover(a) : nothing}</div>`);
-  const now = `${group} ${shown.map(a => a.id)}`, before = there;
-  let left = now === wantedGrid ? PART : onOneScreen(); // How many more this draw may make.
-  wantedGrid = now; there = new Set(); partial = false;
-  const groups = Object.entries(Object.groupBy(shown, GROUPS[group][1])).sort(([a], [b]) => byName.compare(a, b)).map(([name, all]) => [name, all, all.filter(a => {
-    const id = `${a.id} ${name}`, yes = before.has(id) || left-- > 0;
-    if (yes) there.add(id); else partial = true;
-    return yes;
-  })]);
-  return kept(groups.filter(([,, some]) => some.length).map(([name, all, some]) => { const face = faces && pictures[all[0].artistId]; return keyed(name, html`<section class="group ${all.length > 100 ? 'long' : ''}">${name ? html`<div class="title">${faces ? art(face, 'person') : nothing}<h2>${name}</h2><span class="muted">${plural(all.length, 'album')}</span></div>` : nothing}<div class="covers">${
-    guard([state, group, player?.key, coversAt, lost.size, some.map(a => a.id).join()], () => kept(some.map(card)))}</div></section>`); }));
+    ${a.fakes ? html`<span class="warn">${icon('alert')}${plural(a.fakes, 'suspect song')}</span>` : nothing}${missingOf(a) ? html`<span class="warn">${icon('missing')}${plural(missingOf(a), 'missing song')}</span>` : nothing}</span></a>${a.songs.length ? hearCover(a) : nothing}</div>`);
+  return kept(groups.filter(([name]) => there.has(name)).map(([name, all]) => keyed(name, guard([groups, there.get(name).length, ...news], () => { const face = faces && pictures[all[0].artistId]; return html`<section class="group ${all.length > 100 ? 'long' : ''}">${name ? html`<div class="title">${faces ? art(face, 'person') : nothing}<h2>${name}</h2><span class="muted">${plural(all.length, 'album')}</span></div>` : nothing}<div class="covers">${
+    kept(there.get(name).map(card))}</div></section>`; }))));
 }
 
 function songsThatFit(ids, albums) {

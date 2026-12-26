@@ -1,4 +1,4 @@
-import {html, noChange, nothing, render} from './lit.js';
+import {nothing, render} from './lit.js';
 import {animate, spring} from './motion.js';
 import {PATHS, RESULTS, answered, answers, arrived, artistOf, asking, broken, busy, by, checked, chosenGroups, clock, cover, disco, done, downloads, edited, fieldSearch, form, front, hasKey, hurt, importing, isKey, job, lackingGroups, like, list, lost, match, music, names, options, pictures, player, plays, plural, queued, ready, requested, retryOf, rowName, same, sending, set, size, songAt, songsIn, starting, state, stops, stuck, ticks, unfolded, upper, wants} from './state.js';
 import {beBrief, iconOf, wasCut} from './parts.js';
@@ -7,7 +7,8 @@ import {playlistsPage} from './playlists.js';
 import {discoverPage} from './discover.js';
 import {AFTER, ENDS, importRows, inboxPage, onTheWay} from './inbox.js';
 import {matchPage, rematchPage} from './matches.js';
-import {found, libraryPage, takeAlbums, ticked, unfinished} from './library.js';
+import {found, libraryPage, takeAlbums, ticked} from './library.js';
+import {afterFrame, discard, groupsShown, orderShown, showGrid} from './grid.js';
 import {albumPage} from './album.js';
 // The rules for icons, buttons, motion and speed: UI-GUIDELINES.md.
 const $ = id => document.getElementById(id);
@@ -16,7 +17,7 @@ const e = v => String(v ?? '').replace(/[&<>"']/g, c => `&#${c.charCodeAt(0)};`)
 const iconText = (name, full = false) => `<svg class="icon${full ? ' full' : ''}" aria-hidden="true"><use href="#i-${name}"/></svg>`;
 
 let asked = false, group = null;
-let host = null;           // What Lit draws in, while a page of Lit is shown.
+let host = null, lists, below; // Where Lit draws: the page, the lists of albums, and what comes after them.
 let away = false;          // groovedex does not answer.
 const columnsText = (...names) => `<thead><tr>${names.map(name => `<th scope="col"><span class="sr-only">${name}</span></th>`).join('')}</tr></thead>`;
 
@@ -182,7 +183,7 @@ function onScreen(list) {
   while (end < list.length && spot(list[end]).top < innerHeight) end++;
   return [...list].slice(from, end);
 }
-const places = () => new Map(onScreen(document.querySelectorAll('#view .albums:not([hidden]) .group')).flatMap(group => onScreen(group.querySelectorAll('.tile,.title')))
+const places = () => new Map(onScreen(groupsShown()).flatMap(group => onScreen(group.querySelectorAll('.tile,.title')))
   .map(el => [el.querySelector('a')?.getAttribute('href') || el.querySelector('h2')?.textContent, [el, spot(el)]]));
 function settle(before) {
   if (!before?.size || morphing || still()) return;
@@ -191,8 +192,12 @@ function settle(before) {
   stopGlide(); // Else the new places are measured on the way.
   const now = changed() || [];
   const groups = new Set(now.map(([el]) => el.closest('.group')));
+  // One that was in the list, but not on the screen, comes in from that side. A title goes with the first album below it.
+  const at = new Map(before.order.map((id, at) => [id, at])), seenAt = [...before.keys()].map(id => at.get(id)).filter(one => one !== undefined), first = Math.min(...seenAt), last = Math.max(...seenAt);
+  const side = el => { const was = at.get((el.querySelector('a') || el.closest('.group').querySelector('.tile a')).getAttribute('href')); return was > last ? 1 : was < first ? -1 : 0; };
   for (const group of groups) group.style.contentVisibility = 'visible'; // It would cut off what comes from outside.
   const all = now.map(([el, to, from]) => from ? animate(el, {transform: [`translate(${from.left - to.left}px, ${from.top - to.top}px)`, 'translate(0px, 0px)']}, {type: spring, visualDuration: .3, bounce: .15})
+    : side(el) ? animate(el, {transform: [`translate(0px, ${side(el) * 64}px)`, 'translate(0px, 0px)'], opacity: [0, 1]}, {type: spring, visualDuration: .3, bounce: 0})
     : animate(el, {opacity: [0, 1]}, {duration: .2}));
   const stop = stopGlide = () => { stopGlide = () => {}; for (const one of all) one.cancel(); for (const el of [...groups, ...now.map(([el]) => el)]) el.removeAttribute('style'); };
   Promise.allSettled(all.map(one => one.finished)).then(() => { if (stopGlide === stop) stop(); });
@@ -205,7 +210,7 @@ async function close(row) {
 let morphing = null;
 async function go(from, to) {
   const album = address => address.match(/^#album\/\d+$/)?.[0], id = album(from) || album(to);
-  const find = () => [...document.querySelectorAll(`#view .top>.art, #view a[href="${id}"] .art`)].find(el => spot(el).bottom > 0 && spot(el).top < innerHeight);
+  const find = () => [...document.querySelectorAll(`#view .top>.art, #view a[href="${id}"] .art`)].find(el => !el.closest('[data-away]') && spot(el).bottom > 0 && spot(el).top < innerHeight);
   const old = id && !album(from) !== !album(to) && document.startViewTransition && !still() && find();
   if (!old) return draw();
   let now, around;
@@ -222,7 +227,7 @@ async function go(from, to) {
   mine.ready.catch(() => {}); // The next one may cut it short.
   try { await mine.finished; } finally { for (const el of [now, ...around || []]) el?.removeAttribute('style'); if (morphing === mine) { morphing = null; release(); } }
 }
-let filling; // Draws the next part of the albums.
+let rows = Infinity; // How many of each list a draw may make: see `firstOf`.
 function draw() {
   if (away) {
     $('activity').hidden = true;
@@ -248,15 +253,26 @@ function draw() {
   form.group ??= 'artist'; form.which ??= 'all'; form['check-unchecked'] ??= true;
   if (!state.setup) askFacts(page, rest);
   const deeper = /^#(album|rematch|match)\b/.test(place), top = moved && deeper && seen[location.hash || '#library'] || 0;
-  beBrief(moved && !top);
+  if (moved) rows = top ? Infinity : 30;
+  beBrief(rows);
   const content = state.setup ? settingsNow().setup() : pages[page](rest), grid = takeAlbums();
   const chosen = () => $('view').querySelector('nav.tabs [aria-current]'), tab = moved ? chosen() : null, bar = tab?.parentElement.ariaLabel, was = spot(tab);
   const before = places();
+  before.order = moved && deeper ? [] : orderShown();
   keepFocus(() => {
     const whole = moved || !shown;
-    if (!host?.isConnected) { host = document.createElement('div'); host.className = 'lit'; $('view').replaceChildren(host); }
-    // The albums stay in their place while another page is shown, only hidden: to take thousands of them out and put them back is slow, above all in Firefox.
-    render(html`${content}<div class="albums" ?hidden=${!grid}>${grid ? grid.covers ?? nothing : noChange}</div>${grid?.songs ?? nothing}`, host);
+    const many = moved && host?.isConnected ? host.querySelectorAll('.item,tr') : [];
+    if (many.length > 60) {
+      const old = host;
+      old.before(host = Object.assign(document.createElement('div'), {className: 'lit'}));
+      old.hidden = true;
+      discard(old, many);
+    }
+    if (!host?.isConnected) { [host, lists, below] = ['lit', '', 'lit below'].map(className => Object.assign(document.createElement('div'), {className})); lists.id = 'grid'; const around = Object.assign(document.createElement('div'), {className: 'lit'}); around.replaceChildren(host); $('view').replaceChildren(around, lists, below); }
+    // Each in a box of its own: a new element beside the albums makes Firefox work out the style of all of them again.
+    render(content, host);
+    showGrid(lists, grid);
+    render(grid?.songs ?? nothing, below);
     shown = content;
     for (const [id, value] of Object.entries(form)) { const input = $(id); if (input?.type === 'checkbox') input.checked = value; else if (input && input.value !== value) input.value = value; }
     if (whole) $('view').querySelectorAll('.tabs [aria-current]').forEach(tab => { tab.parentElement.scrollLeft = tab.offsetLeft - tab.parentElement.offsetLeft - 40; });
@@ -266,15 +282,14 @@ function draw() {
     const first = !place, left = place;
     place = location.hash || '#library';
     document.title = `${$('view').querySelector('h1')?.textContent || 'groovedex'} · groovedex`;
-    if (!first) { scrollTo(0, top); (deeper && [...$('view').querySelectorAll('a:not([tabindex])')].find(a => a.getAttribute('href') === left) || $('view')).focus({preventScroll: true}); }
+    if (!first) { scrollTo(0, top); const link = deeper ? [...$('view').querySelectorAll(`a[href=${JSON.stringify(left)}]:not([tabindex])`)].find(a => !a.closest('[data-away]')) : null; link?.closest('.group')?.removeAttribute('inert'); (link || $('view')).focus({preventScroll: true}); }
     if (page === 'library') loadPictures();
     if (page === 'discover' && !state.setup) loadMusic();
     if (location.hash === '#inbox/folders' && !state.setup) loadImported();
     if (location.hash === '#playlists/checked' && !state.setup && !checked?.loading) checkPlaylist(); // The library may have changed.
   }
   settle(before);
-  const mine = filling = {}; // A newer draw goes on instead.
-  if (grid && unfinished() || wasCut()) (window.requestIdleCallback || setTimeout)(() => { if (mine === filling) draw(); }, {timeout: 500}); // What is painted and the next key come first. Safari has no idle callback.
+  if (wasCut()) afterFrame(() => { if (wasCut()) { rows *= 2; draw(); } });
 }
 // A redraw makes new elements: give the focus back to the one that stands for the old one.
 const sign = el => el.id || JSON.stringify([{...el.dataset, now: ''}, el.getAttribute('href')]);

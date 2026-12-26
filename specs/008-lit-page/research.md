@@ -34,6 +34,10 @@
    before it scrolls. `speed.py` then has to time the first full screen, and check that the rest arrives.
    Measured later (T018a): Firefox needs about 0.3 ms for each album that comes back into the page, so the albums stay in it, hidden.
    Rejected: `cache` of Lit (takes them out one by one) and `content-visibility: hidden` (no faster in Firefox).
+   Later still (T018d): `display: none` makes Firefox build everything again too (64 ms away, 129 ms back, with 1200 albums). A list
+   that is pulled out of the layout by a negative margin and clipped keeps all of it (12 and 10 ms). Three things undo that: another
+   width for the list, another height for the box around it, and a new element beside it, as Firefox then works out the style of all
+   that follows. `inert` takes 0.4 ms for each group, so it comes in parts, after the page is shown.
 10. **A template asks for nothing.** Today `match`, `rematch` and `discover` start a request while they are drawn, and `library`
     writes `form.kind` and `onShow`. With Lit, a draw inside a draw breaks. So the requests go to `askFacts`, which `draw` calls
     first and which does the same for albums and searches already. `onShow` and `form.kind` are worked out there too.

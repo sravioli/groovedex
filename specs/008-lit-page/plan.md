@@ -40,7 +40,7 @@ src/groovedex/page/
 ├── parts.js      # the parts that sections share
 ├── state.js      # what groovedex said, and questions about it that sections share
 ├── settings.js   # done
-├── playlists.js, discover.js, inbox.js, matches.js, library.js, album.js
+├── playlists.js, discover.js, inbox.js, matches.js, library.js, grid.js, album.js
 ├── boxes.js      # the dialogs
 └── player.js     # the player and the lyrics
 tests/

@@ -81,16 +81,16 @@ export const noKey = () => hasKey() ? nothing : note('Downloads are off', 'Add a
 export const searchFor = (url, name, label = 'Buy') => url ? menu(label, [['Qobuz', url], ['Bandcamp', `https://bandcamp.com/search?q=${encodeURIComponent(new URL(url).searchParams.get('q'))}`]].map(([shop, href]) => html`<a href="${href}" target="_blank" rel="noreferrer">${labelled(`Search on ${shop}`)}${ofRow('', name)}</a>`), {side: 'end-side', name}) : '';
 
 // ---- Long lists begin with 200 rows: thousands take seconds to lay out.
-// A page that opens gets its first rows at once, more than fit on a screen. The next draw makes the others.
-let brief = false, cut = false;
-export const beBrief = yes => { brief = yes; cut = false; };
+// A page that opens gets its first rows at once, more than fit on a screen. The next draws make the others.
+let most = Infinity, cut = false;
+export const beBrief = rows => { most = rows; cut = false; };
 export const wasCut = () => cut;
 const folded = (id, all) => !unfolded.has(id) && all.length > 200;
 export function firstOf(id, all) {
   const some = folded(id, all) ? all.slice(0, 200) : all;
-  if (!brief || some.length <= 40) return some;
+  if (some.length <= most) return some;
   cut = true;
-  return some.slice(0, 40);
+  return some.slice(0, most);
 }
 export const rest = (id, all) => folded(id, all) ? html`<div class="actions">${button(`Show all ${all.length}`, 'outline', {'data-unfold': id})}</div>` : nothing;
 export const begin = (id, all, row) => [...firstOf(id, all).map(row), ...(folded(id, all) ? [rest(id, all)] : [])];

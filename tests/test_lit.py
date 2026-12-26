@@ -59,15 +59,15 @@ def test_settings_in_a_browser(tmp_path):
 
 GRID = """
 const found = {}, $ = one => document.querySelector(one), until = async (what, done) => { for (let i = 0; i < 300 && !done(); i++) await new Promise(go => setTimeout(go, 10)); if (!done()) throw Error(what); };
-const titles = () => [...document.querySelectorAll('.tile b')].map(el => el.textContent).join(), glides = el => el.getAnimations().length > 0 || !!el.style.transform;
+const seen = '.fold:not([data-away]) .tile', titles = () => [...document.querySelectorAll(`${seen} b`)].map(el => el.textContent).join(), glides = el => el.getAnimations().length > 0 || !!el.style.transform;
 const search = text => { $('#find').focus(); $('#find').value = text; $('#find').dispatchEvent(new Event('input', {bubbles: true})); };
 await until('the albums', () => $('.tile'));
 const all = titles(), kept = [...document.querySelectorAll('.tile')].find(el => el.textContent.includes('Drones')); found.all = all.split(',').length === 3;
 search('drones'); await until('the search', () => titles() === 'Drones');
-found.same = $('.tile') === kept && document.activeElement === $('#find'); await until('the glide', () => glides(kept)); // It begins with the next frame.
-$('#group').dispatchEvent(new Event('input', {bubbles: true})); found.goesOn = glides(kept); // A redraw without news does not stop it.
-await until('the end of the glide', () => !glides(kept)); found.clean = !kept.getAttribute('style');
-search(''); await until('all albums', () => titles() === all); found.back = $('#view').contains(kept);
+const one = $(seen); found.focus = document.activeElement === $('#find'); await until('the glide', () => glides(one)); // It begins with the next frame.
+$('#group').dispatchEvent(new Event('input', {bubbles: true})); found.goesOn = $(seen) === one && glides(one); // A redraw without news does not stop it.
+await until('the end of the glide', () => !glides(one)); found.clean = !one.getAttribute('style');
+search(''); await until('all albums', () => titles() === all); found.back = [...document.querySelectorAll(seen)].includes(kept); // The same elements.
 
 // The cover moves to its album. News of groovedex waits until it is there.
 const moving = () => document.getAnimations().some(one => one.effect.pseudoElement?.startsWith('::view-transition')), shown = () => $('.top .artist')?.textContent;
@@ -92,15 +92,24 @@ def test_the_motion_of_the_albums(tmp_path):
 
 MANY = """
 const found = {}, $ = one => document.querySelector(one), until = async (what, done) => { for (let i = 0; i < 400 && !done(); i++) await new Promise(go => setTimeout(go, 10)); if (!done()) throw Error(what); };
-const tiles = () => document.querySelectorAll('.albums:not([hidden]) .tile').length, names = () => [...document.querySelectorAll('.tile b')].map(el => el.textContent), sent = async () => (await fetch('/asked')).json();
+const seen = '.fold:not([data-away]) .tile', all = () => [...document.querySelectorAll(seen)], tiles = () => all().length, names = () => [...document.querySelectorAll(`${seen} b`)].map(el => el.textContent), sent = async () => (await fetch('/asked')).json();
 const type = (text, more = {}) => { $('#find').value = text; $('#find').dispatchEvent(new InputEvent('input', {bubbles: true, ...more})); };
 await until('all albums', () => tiles() === 900); found.order = names().every((name, at) => name === `Album ${String(at + 1).padStart(3, '0')}`);
 
 // Plain words: at once. The first albums come first, and a new key ends the parts of the search before.
 $('#find').focus(); type('album 00'); found.now = tiles() === 9 && document.activeElement === $('#find');
-type(''); found.part = tiles() > 9 && tiles() < 900 && names()[0] === 'Album 001';
+type(''); found.back = tiles() === 900; // The list of the whole library is still there.
+const group = by => { $('#group').value = by; $('#group').dispatchEvent(new Event('input', {bubbles: true})); };
+group('none'); found.part = tiles() > 9 && tiles() < 900 && names()[0] === 'Album 001'; await until('the rest', () => tiles() === 900); group('artist'); await until('the first order', () => tiles() === 900);
+for (const by of ['decade', 'none', 'country', 'artist']) group(by); // Quicker than the lists are drawn: the old ones go, and do not pile up.
+await until('one list', () => document.querySelectorAll('.fold').length === 1 && tiles() === 900);
 type('album 01'); found.newer = tiles() === 10; await new Promise(go => setTimeout(go, 700)); found.ended = tiles() === 10;
 type(''); await until('all of them again', () => tiles() === 900); found.whole = new Set(names()).size === 900 && names()[899] === 'Album 900';
+
+// What was further down comes in from below, and what was above the screen from above.
+const shift = async () => { let y = 0; await until('the glide', () => (y = new DOMMatrix(getComputedStyle($(seen)).transform).m42)); return y; };
+type('album 800'); found.below = await shift() > 0; type(''); await until('the list', () => tiles() === 900); await new Promise(go => setTimeout(go, 500));
+scrollTo(0, 1e6); await new Promise(go => setTimeout(go, 300)); type('album 005'); found.above = await shift() < 0; type(''); scrollTo(0, 0); await new Promise(go => setTimeout(go, 500));
 
 // Nothing is searched while a letter is composed.
 type('album 02', {isComposing: true}); found.composing = tiles() === 900;
@@ -113,15 +122,15 @@ found.once = JSON.stringify(await sent()) === '["q=year%3A1999"]';
 type(''); await until('the fourth time', () => tiles() === 900);
 
 // The way back finds the place, at once and with the same elements.
-const tile = document.querySelectorAll('.tile')[600]; tile.scrollIntoView(); await until('the scroll', () => scrollY > 1000);
+const tile = all()[600]; tile.scrollIntoView(); await until('the scroll', () => scrollY > 1000);
 await new Promise(go => setTimeout(go, 300)); const from = scrollY, link = tile.querySelector('a'); $('.menu').open = true;
 location.hash = link.hash; await until('the album', () => $('.top')); found.away = tiles() === 0;
 $('.back').click(); await until('the list', () => tiles()); await new Promise(go => setTimeout(go, 600));
-found.place = Math.abs(scrollY - from) < 5 || `${scrollY} instead of ${from}`; found.same = document.querySelectorAll('.tile')[600] === tile && tiles() === 900 && document.activeElement === link; found.closed = !$('.menu[open]');
+found.place = Math.abs(scrollY - from) < 5 || `${scrollY} instead of ${from}`; found.same = all()[600] === tile && tiles() === 900 && document.activeElement === link; found.closed = !$('.menu[open]');
 
 // The hidden albums are gone for everybody, and an album that does not exist leads to the list.
-location.hash = '#inbox'; await until('the Inbox', () => $('#inbox')); found.hidden = document.querySelectorAll('.tile').length === 900 && ![...document.querySelectorAll('.tile')].some(el => el.checkVisibility());
-location.hash = '#album/99999'; await until('the list for an album that is gone', () => tiles() === 900); found.gone = document.querySelectorAll('.tile')[600] === tile;
+location.hash = '#inbox'; await until('the Inbox', () => $('#inbox')); await until('that no hidden album is left for the keyboard', () => [...document.querySelectorAll('.group')].every(el => el.inert)); found.hidden = document.querySelectorAll('.tile').length === 900 && $('#grid').offsetHeight === 0 && document.documentElement.scrollHeight < 5000 || [$('#grid').offsetHeight, document.documentElement.scrollHeight, innerHeight].join();
+location.hash = '#album/99999'; await until('the list for an album that is gone', () => tiles() === 900); found.gone = all()[600] === tile; await until('that all are open again', () => ![...document.querySelectorAll('.fold:not([data-away]) .group')].some(el => el.inert));
 
 // The play button stands at the bottom right of its cover, and has its icon once it is seen.
 scrollTo(0, 0); await new Promise(go => setTimeout(go, 200));

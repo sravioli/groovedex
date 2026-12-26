@@ -51,23 +51,24 @@ are all there at most 0.9 seconds later:
 | To Playlists       | 17    | 8     | 330   | ok  |
 | To Library         | 235   | 229   | 330   | ok  |
 
-After T018a, on the same day. Chromium: 3000 albums, by `speed.py`. Firefox: 1200 albums with covers, two rounds, by a script that
-is not kept (T018c), so compare only its two columns with each other:
+After T018a and T018d. Chromium: 3000 albums, by `speed.py`. Firefox: with covers, by a script that is not kept (T018c), so compare
+its columns only with each other:
 
-| Step               | Chromium | Firefox before 008 | Firefox now |
-| ------------------ | -------- | ------------------ | ----------- |
-| Search             | 71       | 332                | 172         |
-| Clear              | 76       | 564                | 55          |
-| Group by decade    | 123      | 729                | 230         |
-| Group by artist    | 82       | 678                | 199         |
-| To an album        | 112      | 223                | 143         |
-| Back to the list   |          | 520                | 193         |
-| To Needs attention | 94       | 227                | 194         |
-| To All             |          | 523                | 104         |
-| To Inbox           | 80       | 218                | 140         |
-| To Library         | 85       | 511                | 170         |
+| Step                  | Chromium, 3000 | Firefox before 008, 1200 | Firefox now, 1200 | Firefox now, 3000 |
+| --------------------- | -------------- | ------------------------ | ----------------- | ----------------- |
+| Search                | 56             | 332                      | 49                | 78                |
+| Clear                 | 38             | 564                      | 38                | 58                |
+| Group by decade       | 93             | 729                      | 46                | 72                |
+| Group by artist       | 95             | 678                      | 47                | 65                |
+| To an album           | 122            | 223                      | 53                | 96                |
+| Back to the list      |                | 520                      | 69                | 125               |
+| To Needs attention    | 97             | 227                      | 91                | 107               |
+| To Maintenance        |                | 109                      | 81                | 103               |
+| To All                |                | 523                      | 48                | 65                |
+| To Inbox              | 64             | 218                      | 58                | 63                |
+| To Library            | 47             | 511                      | 51                | 67                |
 
-The search takes longer than 110 ms in Firefox: it takes out the albums that do not fit one by one.
+After another grouping, the albums below the screen take up to 3 seconds to be there, with 3000 of them: one part for each frame.
 
 The limits are those of `UI-GUIDELINES.md` with 10% leeway (SC-002). A search counts from the key. The times before
 the change include the pause of 120 ms after a key, which is gone (FR-009). The script names each step that is over, and then ends with

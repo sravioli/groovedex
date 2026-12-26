@@ -122,7 +122,10 @@ a.album:hover b,button.album:enabled:hover b{text-decoration:underline;text-unde
 .about{display:grid;grid-template-columns:300px minmax(0,1fr);gap:40px;align-items:start}
 .about>div:first-child{display:grid;gap:4px}.about>.panel{gap:20px;grid-template-columns:minmax(0,1fr)}
 /* Settings, from the cards of the tools. Flex, as "Save" could not stay in view in a grid. */
-.lit,.albums:not([hidden]){display:contents}#settings{display:flex;flex-direction:column;gap:24px}
+.lit:not([hidden]){display:contents}
+/* The lists of albums. One that is away takes no place and is not drawn, but keeps its layout, so its width must stay: the way back costs nothing. */
+#grid{min-width:0;display:flex;flex-direction:column}#grid[data-empty]{margin-top:-24px}.fold{display:flow-root;overflow:clip;margin:-4px;padding:4px}.fold[data-away]{clip-path:inset(100%)}.fold[data-away]>.albums{margin-bottom:-10000000px}
+.albums{display:flex;flex-direction:column;gap:24px}#settings{display:flex;flex-direction:column;gap:24px}
 #settings .tool{transition:border-color .16s}#settings .tool.changed{border-color:var(--muted-foreground)}#settings .tool h3{display:flex;flex-wrap:wrap;gap:4px 8px;align-items:center}
 .tool>.select{width:280px}#settings [data-tone=danger]{color:var(--destructive)}.save p .icon{display:inline-block;vertical-align:-3px;margin-inline-end:8px;color:var(--warning)}
 /* The switch: a ring with a small knob while off, filled with a large one while on, 2px from the edge. */
@@ -179,7 +182,7 @@ input[type=checkbox]{border-color:var(--muted-foreground)}
 .release-card{display:grid;gap:6px;align-content:start;justify-items:start}
 .songs-link,.inline{color:var(--muted-foreground);text-decoration:underline;text-underline-offset:3px;cursor:pointer}.songs-link{font-size:13px}
 /* Save stays in view while something is not saved, and what gets the focus or is said stays above it. */
-.save.unsaved{position:sticky;z-index:2;bottom:var(--bar);margin:-12px 0;padding:12px 0;background:var(--background);border-top:1px solid var(--border);gap:8px}html:has(>body>#view>.lit>#settings>.save.unsaved){scroll-padding-bottom:calc(var(--bar) + 80px)}html:has(>body>#view>.lit>#settings>.save.unsaved) #notice{margin-bottom:64px}
+.save.unsaved{position:sticky;z-index:2;bottom:var(--bar);margin:-12px 0;padding:12px 0;background:var(--background);border-top:1px solid var(--border);gap:8px}html:has(>body>#view>.lit>.lit>#settings>.save.unsaved){scroll-padding-bottom:calc(var(--bar) + 80px)}html:has(>body>#view>.lit>.lit>#settings>.save.unsaved) #notice{margin-bottom:64px}
 .save b{font-weight:500;color:var(--foreground)}
 .pick:has(>:checked)>.item{border-color:var(--foreground)}
 .pick{display:flex;gap:14px;align-items:center}.pick>.item{flex:1;min-width:0}
@@ -209,10 +212,10 @@ input[type=checkbox]{border-color:var(--muted-foreground)}
 @media(max-width:767px){
   html{scroll-padding-bottom:160px} /* What gets the focus is not behind the bar. */
   body{display:block}
-  main{padding:20px 16px 160px;gap:16px}
+  main{padding:20px 16px 160px;gap:16px}.albums{gap:16px}#grid[data-empty]{margin-top:-16px}
   .head{gap:16px}.head>.search{width:100%}.head>div:first-child{flex-basis:100%}.library>div:first-child p{display:none}
   .covers{grid-template-columns:1fr 1fr;gap:20px}
-  .save.unsaved{bottom:var(--below,0px)}.save.unsaved>div:first-child{flex:1 1 0}html:has(>body>#view>.lit>#settings>.save.unsaved){scroll-padding-bottom:calc(var(--below,0px) + 80px)}
+  .save.unsaved{bottom:var(--below,0px)}.save.unsaved>div:first-child{flex:1 1 0}html:has(>body>#view>.lit>.lit>#settings>.save.unsaved){scroll-padding-bottom:calc(var(--below,0px) + 80px)}
   .tool>.select{width:100%}.tool{gap:12px 14px}.tool>svg+div:nth-of-type(1){flex-basis:calc(100% - 40px)}.item>.text{flex-basis:calc(100% - 80px)}.item>.actions{flex-basis:100%}.note>div:nth-of-type(1){flex-basis:calc(100% - 40px)}
   .columns>:first-child,.columns>.panel{flex:1 1 100%}.top>.art{width:169px}.top>div{flex-basis:100%}
   .brand{position:static;width:auto;border-bottom:1px solid var(--border);padding:8px 8px 8px 16px}

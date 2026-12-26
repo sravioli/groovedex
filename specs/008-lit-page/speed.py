@@ -34,9 +34,9 @@ await wait(800);
 const time = (act, done) => js(`const start = performance.now(); ${act}; while (!(${done})) { if (performance.now() - start > 5000) throw Error(${JSON.stringify(act)} + ": nothing came"); await new Promise(go => setTimeout(go)); }
   await new Promise(go => requestAnimationFrame(() => { const {port1, port2} = new MessageChannel(); port1.onmessage = go; port2.postMessage(0); })); return performance.now() - start;`);
 const set = (field, value) => `const el = document.getElementById('${field}'); el.value = '${value}'; el.dispatchEvent(new Event('input', {bubbles: true}))`;
-const tiles = `document.querySelectorAll('#view .albums:not([hidden]) .tile').length`, all = Number(count), title = text => `document.querySelector('#view .group h2')?.textContent.startsWith('${text}')`;
+const tiles = `document.querySelectorAll('#view .fold:not([data-away]) .tile').length`, all = Number(count), title = text => `document.querySelector('#view .fold:not([data-away]) .group h2')?.textContent.startsWith('${text}')`;
 // The first albums, which fill the screen: the clock stops when these are right. Asking for places would cost time of its own. The others have 5 seconds to arrive.
-const seen = `[...document.querySelectorAll('#view .albums:not([hidden]) .tile b')].slice(0, 20).map(el => el.textContent)`;
+const seen = `[...document.querySelectorAll('#view .fold:not([data-away]) .tile b')].slice(0, 20).map(el => el.textContent)`;
 const arrive = async number => { const from = Date.now(); while (await js(`return ${tiles}`) !== number) { if (Date.now() - from > 5000) throw Error(`${await js(`return ${tiles}`)} albums instead of ${number}`); await wait(20); } return Date.now() - from; };
 await arrive(all);
 const first = JSON.stringify(await js(`return ${seen}`)), whole = `JSON.stringify(${seen}) === ${JSON.stringify(first)}`, rivers = await js(`return [...document.querySelectorAll('#view .tile b')].filter(el => el.textContent.startsWith('River')).length`);
@@ -45,7 +45,7 @@ const steps = {search: [set('find', 'river'), `${seen}.length && ${seen}.every(n
   'to an album': [`location.hash = '#album/1'`, `document.querySelector('#view table.songs')`], 'to Inbox': [`location.hash = '#inbox'`, `document.getElementById('inbox')`],
   'to Discover': [`location.hash = '#discover'`, `document.getElementById('artist')`], 'to Playlists': [`location.hash = '#playlists'`, `document.querySelector('[data-tool=playlist]')`], 'to Library': [`location.hash = '#library'`, whole, all]};
 const took = {}, rest = {};
-for (let round = 0; round < rounds; round++) for (const [name, [act, done, number]] of Object.entries(steps)) { (took[name] ??= []).push(await time(act, done)); if (number) (rest[name] ??= []).push(await arrive(number)); await wait(300); }
+for (let round = 0; round < rounds; round++) for (const [name, [act, done, number]] of Object.entries(steps)) { (took[name] ??= []).push(await time(act, done)); if (number) (rest[name] ??= []).push(await arrive(number).catch(error => { throw Error(`${name}, round ${round + 1}: ${error.message}`); })); await wait(300); }
 console.log(JSON.stringify([took, rest]));
 process.exit(0);
 """
