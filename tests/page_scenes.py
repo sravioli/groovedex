@@ -40,7 +40,7 @@ PLAY = press("[data-playalbum][data-at]")
 SCENES = {
     **{f"{server} {address or 'library'}".replace("/", " "): [server, f"#{address or 'library'}", ""] for server in ("idle", "busy", "empty") for address in (
         "", "library/attention", "library/24-bit", "library/left", "library/maintenance", "library/duplicates", "library/checked", "library/compared", "library/numbers", "album/1", "rematch/1", "inbox", "inbox/replaced", "inbox/automatic",
-        "inbox/folders", "match/%2Fin%2FFour", "discover", "discover/lacking", "playlists", "playlists/checked", "playlists/concert", "playlists/listenbrainz/1", "settings", "settings/services", "settings/devices")},
+        "inbox/folders", "match/%2Fin%2FFour", "discover", "discover/lacking", "playlists", "playlists/checked", "playlists/concert", "playlists/listenbrainz/1", "settings", "settings/services", "settings/accessibility", "settings/devices")},
     "artist": ["idle", f"#discover/{made.ID.format(9)}/Albums", ""], "artist chosen": ["idle", f"#discover/{made.ID.format(9)}/Albums", press("[data-selectall]")],
     "which artist": ["idle", "#discover", write("artist-name", "Muse") + "document.getElementById('artist').requestSubmit(); await wait(300);"],
     "search": ["idle", "#library", write("find", "drones")], "search nothing": ["idle", "#library", write("find", "zzz <i>")], "search field": ["idle", "#library", write("find", "year:1999")], "search attention": ["idle", "#library/attention", write("find", "zzz")],

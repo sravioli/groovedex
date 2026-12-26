@@ -13,7 +13,7 @@ export const KEYS = {
   translator_key: ['translator key', 'You can then no longer translate lyrics.'],
   server_key: ['key of the music server', 'The server may then refuse to look for new files.'],
 };
-const TABS = [['', '#settings', 'General'], ['services', '#settings/services', 'Services'], ['devices', '#settings/devices', 'Phone and server']];
+const TABS = [['', '#settings', 'General'], ['services', '#settings/services', 'Services'], ['devices', '#settings/devices', 'Phone and server'], ['accessibility', '#settings/accessibility', 'Accessibility']];
 
 const topic = (title, about, cards, action = nothing) => html`<section class="section"><div class="title"><h2>${title}</h2><span class="muted">${about}</span>${action}</div>${cards}</section>`;
 
@@ -84,6 +84,15 @@ export function settings({state, form, edited, busy}) {
         ${kind || saved.server_key ? field('server_key', {emby: 'API key', plex: 'Token'}[kind] || 'Password', secret('server_key'), '', fresh) : nothing}`,
       control: saved.server ? button('Ask it now', 'outline', {'data-askserver': true}, {off: busy}) : nothing})); };
 
+  // Not in `form`: these belong to the browser, and need no "Save".
+  const look = (sign, name, title, about, options) => html`<div class="tool">${icon(sign)}<div><h3><label for="look-${name}">${title}</label></h3><p class="muted">${about}</p></div>
+    <select class="select" id="look-${name}">${[['', 'As on the computer'], ...options].map(([id, text]) => html`<option value="${id}" .selected=${live(id === (globalThis.looks?.get(name) ?? ''))}>${text}</option>`)}</select></div>`;
+  const accessibility = () => topic('Accessibility', 'Works at once, and only in this browser', html`
+    ${look('sun', 'theme', 'Theme', 'Light or dark.', [['light', 'Light'], ['dark', 'Dark']])}
+    ${look('contrast', 'contrast', 'Contrast', '“More” has no grey text, and clear edges around everything.', [['more', 'More'], ['usual', 'Usual']])}
+    ${look('movement', 'movement', 'Movement', '“None” stops all animations.', [['none', 'None'], ['full', 'Full']])}
+    ${look('text', 'text', 'Text size', 'Makes all text larger, on top of the text size of the browser.', [['115', '115%'], ['130', '130%'], ['150', '150%'], ['200', '200%']])}`);
+
   const save = text => html`<div class="head save ${edited.size ? 'unsaved' : ''}"><div><p class="muted">${edited.size ? html`${icon('edit')}<b>Unsaved changes</b>` : text}</p></div>
     ${edited.size ? button('Discard', 'outline', {'data-discard': true}) : nothing}
     ${edited.size || state.setup ? html`<button class="btn" ?disabled=${busy}>Save</button>` : nothing}</div>`;
@@ -91,15 +100,16 @@ export function settings({state, form, edited, busy}) {
     '': () => html`${folders()}${versions()}${editions()}${programs()}`,
     services: () => html`<p class="muted">All of them are optional, and asked only for what is said here. Saved keys are never shown.</p>${downloads()}${lyrics()}${playlists()}${catalogs()}${sharing()}`,
     devices: () => html`${phone()}${server()}`,
+    accessibility,
   };
   return {
     page(tab) {
       const now = Object.hasOwn(pages, tab ?? '') ? tab ?? '' : '';
       return html`${head('Settings')}${tabs('Settings', TABS, now)}${busy ? html`<p class="muted">${WAIT}</p>` : nothing}
-        <form id="settings">${pages[now]()}${save(`Saved in ${state.settings.path} · groovedex ${state.version}`)}</form>`;
+        <form id="settings">${pages[now]()}${save(now === 'accessibility' ? `groovedex ${state.version}` : `Saved in ${state.settings.path} · groovedex ${state.version}`)}</form>`;
     },
     // While there is no library: in place of every page.
     setup: () => html`${head('Set up groovedex', 'Only the library folder is needed. You can change everything later in Settings.')}
-      <form id="settings">${folders()}${downloads()}${topic('Lyrics', 'Optional, like the downloads', genius())}${programs()}${save(`Will be saved in ${state.settings.path}`)}</form>`,
+      <form id="settings">${folders()}${downloads()}${topic('Lyrics', 'Optional, like the downloads', genius())}${programs()}${accessibility()}${save(`Will be saved in ${state.settings.path}`)}</form>`,
   };
 }

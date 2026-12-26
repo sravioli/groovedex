@@ -131,7 +131,7 @@ feels the same everywhere.
 - **FR-008**: Each animation MUST have one line that says what it explains. Without an answer it is not built.
 - **FR-009**: Only what is on the screen moves, nothing waits for an animation, and an animation MUST NOT make the page stutter.
 - **FR-010**: The page MUST stay as fast as at the end of 008, with 3000 albums, in Chromium and Firefox.
-- **FR-011**: The security policy, the offline use and the privacy of the page MUST stay as they are. No new library.
+- **FR-011**: The security policy, the offline use and the privacy of the page MUST stay as they are. No new library, but for the search: the maintainer asked for one (uFuzzy).
 - **FR-012**: No function may go or move to another section, unless the maintainer chose so in the review.
 
 ## Out of scope

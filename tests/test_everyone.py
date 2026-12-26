@@ -73,6 +73,7 @@ VISIT = r"""
 const found = {}, ask = code => js(`return ${code};`), rest = () => js('await new Promise(go => requestAnimationFrame(() => requestAnimationFrame(go))); await wait(60);');
 await send('Runtime.evaluate', {expression: more});
 for (const theme of ['light', 'dark']) { await look(1440, theme); await rest(); found[`texts ${theme}`] = await ask('measure.texts()'); found[`edges ${theme}`] = await ask('measure.edges()'); }
+for (const theme of ['light', 'dark']) { await look(1440, theme, {'prefers-contrast': 'more'}); await rest(); found[`texts more ${theme}`] = await ask('measure.texts()'); found[`edges more ${theme}`] = await ask('measure.edges()'); }
 await look(1440, 'light', {'forced-colors': 'active'}); await rest(); found['forced colors'] = await ask('measure.marks()');
 await look(1440, 'light'); await rest(); found.headings = await ask('measure.outline()'); found.mouse = await ask('measure.targets(24)');
 await look(390, 'light', {touch: true}); await rest(); found.coarse = await ask("matchMedia('(pointer: coarse)').matches"); found.touch = await ask('measure.targets(44)'); found['cut touch'] = await ask('measure.cut()');
@@ -104,7 +105,7 @@ def found(tmp_path_factory):
 
 
 @pytest.mark.parametrize("what", ["texts light", "texts dark", "edges light", "edges dark", "mouse", "touch", "wide", "cut 320", "cut touch", "small 1440", "small 390", "cut large 1440", "cut large 390",
-                                  "wide large 1440", "wide large 390", "cut apart 1440", "cut apart 390", "bars large", "bars 400%", "headings", "forced colors"])
+                                  "wide large 1440", "wide large 390", "cut apart 1440", "cut apart 390", "bars large", "bars 400%", "headings", "forced colors", "texts more light", "texts more dark", "edges more light", "edges more dark"])
 def test_everyone_can_use_it(found, what):
     below = {}
     for scene, limits in found.items():
@@ -185,3 +186,32 @@ def test_the_focus_goes_where_the_person_is_and_what_changes_is_said():
         "all": ["INPUT#find Search albums, songs or genres", "#library", "3 albums"], "album": ["MAIN#view Showbiz", "#album/1"], "menu": ["SUMMARY More", "#album/1"], "edit": ["SUMMARY More", "#album/1"],
         "undo": ["BUTTON Undo", "#album/1", "“Uno” is hidden", "Undo,Close false", False],
         "play": ["BUTTON Stop", "#album/1", "Playing: Uno by Muse, 16/44.1"], "lyrics": ["DIV#lyrics Lyrics", "#album/1"], "lyrics closed": ["BUTTON#player-lyrics Lyrics", "#album/1"], "player closed": ["MAIN#view Showbiz", "#album/1"]}
+
+
+# Each option in Settings, by hand: it works at once, stays after a reload, and has nothing to do with "Save".
+CHOOSE = r"""
+await look(1440, 'light', {'prefers-reduced-motion': 'no-preference'}); await wait(150);
+const choose = (name, value) => js(`const field = document.getElementById('look-${name}'); field.focus(); field.value = '${value}'; field.dispatchEvent(new Event('input', {bubbles: true})); await wait(80);`);
+const state = () => js(`const root = document.documentElement, main = document.getElementById('view'); return [root.classList.contains('dark'), getComputedStyle(main.querySelector('.muted')).color === getComputedStyle(root).getPropertyValue('--foreground') || getComputedStyle(main.querySelector('.muted')).color, getComputedStyle(document.getElementById('notice')).transitionDuration !== '0s', getComputedStyle(root).fontSize,
+  document.activeElement.id, !!document.querySelector('.save.unsaved'), ['theme', 'contrast', 'movement', 'text'].map(name => document.getElementById('look-' + name).value).join()];`);
+const found = {before: await state()};
+for (const [name, value] of [['theme', 'dark'], ['contrast', 'more'], ['movement', 'none'], ['text', '150']]) await choose(name, value);
+found.chosen = await state();
+await js("document.getElementById('theme').click(); await wait(80);"); found.button = await state();
+await send('Page.reload'); await wait(700); found.reload = await state();
+for (const name of ['theme', 'contrast', 'text']) await choose(name, ''); await choose('movement', 'full');
+await look(1440, 'light', {'prefers-reduced-motion': 'reduce'}); await wait(80); found.full = await state(); await choose('movement', ''); found.after = await state();
+return found;
+"""
+
+
+def test_the_options_in_settings_work_at_once_and_stay():
+    found, wrong = tour({"idle settings accessibility": SCENES["idle settings accessibility"]}, SERVERS, CHOOSE)
+    assert not wrong, wrong
+    found = found["idle settings accessibility"]
+    grey, black, white = "rgb(82, 82, 82)", "rgb(0, 0, 0)", "rgb(255, 255, 255)"
+    assert found["before"][:4] == [False, grey, True, "16px"] and found["before"][5:] == [False, ",,,"]
+    assert found["chosen"] == [True, white, False, "24px", "look-text", False, "dark,more,none,150"]
+    assert found["button"][:4] == [False, black, False, "24px"] and found["button"][6] == ",more,none,150"
+    assert found["reload"][:4] == [False, black, False, "24px"] and found["reload"][6] == ",more,none,150"
+    assert found["full"][:4] == [False, grey, True, "16px"] and found["after"][2] is False

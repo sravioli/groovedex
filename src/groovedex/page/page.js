@@ -108,7 +108,7 @@ let pressed = false, choosing = 0, late = false;
 const holding = () => pressed || morphing || document.querySelector('#view .menu[open]') || (document.activeElement?.tagName === 'SELECT' && $('view').contains(document.activeElement) && Date.now() < choosing);
 function release() { if (late && !holding()) { late = false; draw(); } }
 // ---- Motion. It shows what changed. None with reduced motion, and none for what the keyboard does often.
-const still = () => matchMedia('(prefers-reduced-motion: reduce)').matches;
+const still = () => document.documentElement.hasAttribute('data-still'); // From looks.js.
 const move = (el, frames, duration, more) => el && !still() ? el.animate(frames, {duration, easing: 'cubic-bezier(.2,0,0,1)', ...more}).finished.catch(() => {}) : undefined;
 const spot = el => el?.getBoundingClientRect();
 // The mark of the chosen tab or section slides from where it was.
@@ -816,6 +816,7 @@ document.addEventListener('input', event => {
   if (input.id === 'edition') { drawSongs(Number(input.value)); return $('edition').focus(); }
   if (input.id === 'edit-song') { editing.song = input.value; drawEdit(); return $('edit-song').focus(); }
   if (input.id === 'tag-song') { drawTags(Number(input.value)); return $('tag-song').focus(); }
+  if (input.id.startsWith('look-')) return looks.set(input.id.slice(5), input.value);
   form[input.id] = input.type === 'checkbox' ? input.checked : input.value;
   if (input.id.startsWith('set-') && !edited.has(input.id)) { edited.add(input.id); draw(); }
   if (['group', 'which', 'kind', 'set-server'].includes(input.id)) { input.blur(); draw(); $(input.id).focus(); }
@@ -843,6 +844,7 @@ $('log').addEventListener('close', () => { oldLog = null; drawJob(job); });
 const measureBars = () => { const high = $('side').offsetHeight, root = document.documentElement, tall = high > innerHeight * .4; root.toggleAttribute('data-tall', tall); root.style.setProperty('--below', `${tall ? 0 : high}px`); };
 new ResizeObserver(measureBars).observe($('side'));
 addEventListener('resize', measureBars);
+document.addEventListener('looks', () => { measureBars(); draw(); });
 setInterval(look, 5000);
 setInterval(() => { if (state?.automatic && !document.hidden && !busy()) load(); }, 60000); // The timer imports without this page.
 // Until the library is there: the page in its shape, so that nothing jumps.

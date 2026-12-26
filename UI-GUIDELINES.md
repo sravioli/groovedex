@@ -86,7 +86,8 @@ Movement shows what changed: where something came from, or where it went.
 - Never make a click wait for an animation.
 - Move only `transform`, `translate`, `scale`, `rotate` and `opacity`. Colors may fade. The row that closes and the
   progress bars are the exceptions.
-- With reduced motion nothing moves. In CSS, put movement in `@media (prefers-reduced-motion: no-preference)`. In
+- With reduced motion nothing moves. `looks.js` puts `data-still` on `<html>`, by the computer or by Settings, and one rule in `page.css` then stops all. Never ask for
+  `prefers-reduced-motion` or `prefers-contrast` (`data-contrast="more"`) in CSS: the choice of the person would not count. In
   JavaScript, use `move()`, which checks it.
 - Effects under the pointer belong in `@media (hover: hover)`. A touch screen must reach the same action without them.
 - When nothing changes, nothing moves, except while a song plays or a task runs.
@@ -178,8 +179,6 @@ never stand in for them: the page is accessible with none of them touched.
 
 Found on 2026-12-26. Whoever repairs one takes it off this list. New work must not add to it.
 
-- "Accessibility" in Settings does not exist; only the theme can be chosen.
-- `prefers-contrast` has no rules.
 - Nobody has used the page with a screen reader. The tests check names, not how it is to use.
 
 ## Words

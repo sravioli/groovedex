@@ -158,7 +158,7 @@ HARNESS = """
 const vm = require('node:vm'), {readFileSync} = require('node:fs');
 const {script, data, code} = JSON.parse(readFileSync(0, 'utf8')), made = {};
 const element = () => { const el = {addEventListener() {}, toggleAttribute() {}, querySelector: () => element(), querySelectorAll: () => [], setAttribute() {}, focus() {}, play: async () => {}, pause() {}, load() {}, contains: () => false, removeAttribute(name) { delete el[name]; }, parentElement: {}, getBoundingClientRect: () => ({}), scrollTo() {}, replaceChildren() {}, hidePopover() {}, showPopover() {}, dataset: {}, style: {}}; return el; };
-const document = {...element(), getElementById: id => made[id] ??= element(), body: element(), createElement: element, hidden: false};
+const document = {...element(), documentElement: {...element(), hasAttribute: () => true}, getElementById: id => made[id] ??= element(), body: element(), createElement: element, hidden: false};
 const world = vm.createContext({document, ResizeObserver: class { observe() {} }, URL, console, innerWidth: 1440, innerHeight: 1000, scrollY: 0, location: {hash: ''}, history: {replaceState() {}}, addEventListener() {}, matchMedia: () => ({matches: true}), setInterval() {}, setTimeout() {}, clearTimeout() {}, requestAnimationFrame() {}, cancelAnimationFrame() {}, scrollTo() {}, scrollY: 0, fetch: () => new Promise(() => {}), data, made});
 vm.runInContext(script, world);
 vm.runInContext('pages.library = tab => { const main = libraryPage(tab), laid = takeAlbums(); return html`${main}${laid?.shown?.length ? cards({...laid, groups: sorted(laid)}) : nothing}${laid?.songs ?? nothing}`; }', world); // As `draw` does.
@@ -884,29 +884,48 @@ def test_the_buttons_of_the_player_have_names():
     assert re.findall(r'type="range"[^>]*aria-label="(\w+)"', player) == ["Position", "Volume"] and 'id="lyrics"' in html
 
 
+LOOKS = """
+const vm = require('node:vm'), script = require('node:fs').readFileSync(0, 'utf8'), kept = {}, seen = [];
+const open = (system, blocked) => {
+  const on = {}, names = new Set(), marks = {}, style = {};
+  const root = {style, classList: {contains: name => names.has(name), toggle: (name, yes) => { names[yes ? 'add' : 'delete'](name); }},
+    toggleAttribute: (name, yes) => { if (yes) marks[name] = ''; else delete marks[name]; }, setAttribute: (name, value) => { marks[name] = value; }, removeAttribute: name => { delete marks[name]; }};
+  const no = () => { throw new Error('blocked'); };
+  const localStorage = blocked ? {getItem: no, setItem: no, removeItem: no}
+    : {getItem: key => kept[key] ?? null, setItem: (key, value) => { kept[key] = value; }, removeItem: key => { delete kept[key]; }};
+  let told = 0; const window = {};
+  const matchMedia = query => ({get matches() { return system.some(one => query.includes(one)); }, addEventListener: (_, run) => { (on.change ??= []).push(run); }});
+  vm.runInNewContext(script, {window, localStorage, matchMedia, Event: class {}, addEventListener: (_, run) => { on.storage = run; },
+    document: {documentElement: root, dispatchEvent: () => { told++; }, addEventListener: (_, run) => { on.click = run; }}});
+  return {...window.looks, click: hit => on.click({target: {closest: () => hit}}), system: (...now) => { system = now; on.change[0](); }, storage: () => on.storage(),
+    now: () => [names.has('dark'), marks['data-contrast'] === 'more', 'data-still' in marks, style.fontSize], told: () => told};
+};
+"""
+
+
+def looks(code: str):
+    result = subprocess.run(["node", "-e", LOOKS + code + "console.log(JSON.stringify(seen));"], capture_output=True, text=True, timeout=30, input=(ui.PAGE / "looks.js").read_text())
+    assert result.returncode == 0, result.stderr
+    return json.loads(result.stdout)
+
+
 def test_the_theme_can_be_switched():
     """The button chooses the other theme and keeps it. Back at the computer's theme, the page follows the computer again."""
-    code = """
-    const vm = require('node:vm'), script = require('node:fs').readFileSync(0, 'utf8'), kept = {}, seen = [];
-    const open = (matches, blocked) => {
-      const on = {}, names = new Set(), system = {matches, addEventListener: (_, run) => { on.change = run; }};
-      const classList = {contains: name => names.has(name), toggle: (name, yes) => { if (yes) names.add(name); else names.delete(name); }};
-      const no = () => { throw new Error('blocked'); };
-      const localStorage = blocked ? {getItem: no, setItem: no, removeItem: no}
-        : {getItem: key => kept[key] ?? null, setItem: (key, value) => { kept[key] = value; }, removeItem: key => { delete kept[key]; }};
-      vm.runInNewContext(script, {localStorage, matchMedia: () => system, document: {documentElement: {classList}, addEventListener: (_, run) => { on.click = run; }}});
-      const look = () => seen.push(names.has('dark'));
-      look();
-      return {click: hit => { on.click({target: {closest: () => hit}}); look(); }, system: dark => { system.matches = dark; on.change(); look(); }};
-    };
-    const first = open(true); first.click(null); first.click({}); first.system(false); first.system(true);
-    const second = open(true); second.click({}); second.system(false);
-    open(true, true).click({});
-    console.log(JSON.stringify([seen, kept]));"""
-    result = subprocess.run(["node", "-e", code], capture_output=True, text=True, timeout=30, input=(ui.PAGE / "theme.js").read_text())
-    assert result.returncode == 0, result.stderr
-    assert json.loads(result.stdout) == [[True, True, False, False, False] + [False, True, False] + [True, False], {}]
+    assert looks("""const see = page => seen.push(page.now()[0]), first = open(['dark']); see(first); first.click(null); see(first); first.click({}); see(first); first.system(); see(first); first.system('dark'); see(first);
+      const second = open(['dark']); see(second); second.click({}); see(second); second.system(); see(second); seen.push(kept);
+      const blocked = open(['dark'], true); blocked.click({}); see(blocked); blocked.storage(); see(blocked);""") == [True, True, False, False, False, False, True, False, {}, False, False]
     assert "Switch between light and dark" in Names((ui.PAGE / "index.html").read_text()).found
+
+
+def test_the_page_looks_as_the_computer_asks_or_as_the_person_chose():
+    usual = [False, False, False, ""]
+    assert looks("const page = open([]); seen.push(page.now()); page.system('dark', 'more', 'reduce'); seen.push(page.now(), page.told());") == [usual, [True, True, True, ""], 2]
+    assert looks("""const page = open(['dark', 'more', 'reduce']); for (const [name, value] of [['theme', 'light'], ['contrast', 'usual'], ['movement', 'full'], ['text', '130']]) page.set(name, value);
+      seen.push(page.now(), kept, open(['dark', 'more', 'reduce']).now());""") == [[False, False, False, "130%"], {"theme": "light", "contrast": "usual", "movement": "full", "text": "130"}, [False, False, False, "130%"]]
+    assert looks("""const page = open([]); for (const [name, value] of [['theme', 'dark'], ['contrast', 'more'], ['movement', 'none'], ['text', '200']]) page.set(name, value);
+      seen.push(page.now()); for (const name of ['theme', 'contrast', 'movement', 'text']) page.set(name, ''); seen.push(page.now(), kept);""") == [[True, True, True, "200%"], usual, {}]
+    # What is unknown counts as no choice, and another tab may choose.
+    assert looks("Object.assign(kept, {theme: 'blue', text: '9000'}); const page = open([]); seen.push(page.now(), page.get('text')); kept.text = '150'; page.storage(); seen.push(page.now()[3]);") == [usual, "", "150%"]
 
 
 def test_compare_needs_a_song_in_the_library():
@@ -982,7 +1001,7 @@ def test_a_backup_can_be_restored_into_an_empty_library():
 def test_each_link_of_the_page_leads_somewhere():
     """A part that has moved leaves no link to its old place."""
     code = source()
-    assert set(re.findall(r"#(?:settings|playlists)/\w+", code)) == {"#playlists/checked", "#playlists/listenbrainz", "#playlists/concert", "#settings/services", "#settings/devices"}
+    assert set(re.findall(r"#(?:settings|playlists)/\w+", code)) == {"#playlists/checked", "#playlists/listenbrainz", "#playlists/concert", "#settings/services", "#settings/accessibility", "#settings/devices"}
     assert not re.search(r"\bin Tools\b|Open Tools", code)
 
 

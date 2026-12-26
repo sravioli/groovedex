@@ -1,5 +1,6 @@
 Basecoat 1.5.0 (basecoat.css), https://github.com/hunvreus/basecoat
 Changed: the four rules `html:has(…:modal)` are taken out. The page has no such dialogs, and each change made the browser search all albums for one.
+The rules for `prefers-reduced-motion` are taken out too: page.css has one for everything, which also knows the choice in Settings.
 
 MIT License
 
