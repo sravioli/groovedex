@@ -58,6 +58,7 @@ export const back = (href, title) => html`<a class="back" href="${href}">${icon(
 export const finder = (id, hint) => html`<div class="search">${icon('search')}<input class="input" type="search" id="${id}" placeholder="${hint}" aria-label="${hint}"></div>`;
 export const empty = (name, title, about, actions = '') => html`<div class="empty"><header><figure>${icon(name)}</figure><h2>${title}</h2><p>${about}</p></header><div class="actions">${actions}</div></div>`;
 export const note = (title, about, actions) => html`<div class="note">${icon('alert')}<div><b>${title}</b><span class="muted">${about}</span></div><div class="actions">${actions(title)}</div></div>`;
+export const closeOnes = words => `Nothing fits “${words}” exactly. This is close:`;
 export const nothingFits = (words, clear) => empty('search', `Nothing fits “${words}”`, 'Check the spelling, or look for the artist in Discover.', [button('Clear the search', 'outline', {'data-clear': clear}), button('Look in Discover', 'outline', {'data-find': words})]);
 const times = (n, what) => Array(n).fill(what);
 export const LOADING = html`<div class="covers" role="status" aria-label="Loading">${times(8, html`<div class="album"><span class="ghosted"></span><span class="line"></span></div>`)}</div>`;

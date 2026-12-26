@@ -1,5 +1,6 @@
 // What groovedex said, what the person does with it, and questions about both that the sections share. It draws nothing.
 // Another module reads a value here, but only `set` changes it.
+import uFuzzy from './ufuzzy.js';
 
 export let state = null;
 export let job = {waiting: [], lines: []};
@@ -126,7 +127,17 @@ export const kindsOf = a => a.types.filter(type => KINDS[type]).map(type => KIND
 
 // How a search compares: “Don’t” and “Jay‐Z” from MusicBrainz have marks that no keyboard has. `ALIKE` in query.py does the same.
 const PLAIN = {'‘': "'", '’': "'", 'ʼ': "'", '′': "'", '“': '"', '”': '"', '„': '"', '″': '"', '‐': '-', '‑': '-', '–': '-', '—': '-', '−': '-'};
-export const asTyped = text => (text || '').toLowerCase().replace(/[‘’ʼ′“”„″‐‑–—−]/g, mark => PLAIN[mark]);
+const LETTERS = {ø: 'o', ł: 'l', đ: 'd', æ: 'ae', œ: 'oe', ß: 'ss'};  // An accent comes off by itself, these do not.
+export const asTyped = text => (text || '').toLowerCase().replace(/[‘’ʼ′“”„″‐‑–—−]/g, mark => PLAIN[mark]).normalize('NFD').replace(/\p{M}/gu, '').replace(/[øłđæœß]/g, letter => LETTERS[letter]);
+// Where nothing has the words as they were typed: one wrong letter in each word is forgiven, and any order. All alphabets.
+const fuzzy = new uFuzzy({unicode: true, interSplit: "[^\\p{L}\\d']+", intraSplit: '\\p{Ll}\\p{Lu}', intraBound: '\\p{L}\\d|\\d\\p{L}|\\p{Ll}\\p{Lu}', intraChars: "[\\p{L}\\d']", intraContr: "'\\p{L}{1,2}\\b", intraMode: 1, intraIns: 1, intraSub: 1, intraTrn: 1, intraDel: 1});
+// The places in `texts` of those that are close. Both `asTyped`.
+export const closeTo = (words, texts) => new Set(fuzzy.search(texts, words, 3)[0] || []);
+// For a few rows: asks whether one of the values has the words. `lists` gets the question and gives what fits: once more with close ones if that is nothing.
+export function fitting(words, lists) {
+  const exact = lists((...values) => values.some(v => asTyped(v).includes(words)));
+  return !words || exact.some(one => typeof one === 'object' && one.length !== 0) ? exact : lists((...values) => closeTo(words, [asTyped(values.join(' '))]).size > 0);
+}
 // A search with a field, such as year:1999, is for groovedex. Plain words are looked for here.
 export const fieldSearch = () => { const words = (form.find || '').trim(); return /(^|[\s,^-])\w+:\S/.test(words) ? words : ''; };
 export const fieldQuery = (field, value) => `${field}:"${value.replace(/[\\"]/g, '\\$&')}"`;

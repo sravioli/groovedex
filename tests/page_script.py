@@ -42,7 +42,8 @@ def source() -> str:
 
 def script() -> str:
     """All of it in one scope, so that a test can read and replace everything."""
-    text = "\n".join(("'use strict';", bare(LIT), "const animate = () => ({}), spring = 0;", source()))
-    names = Counter(re.findall(r"^(?:async )?function (\w+)", text, re.MULTILINE))  # JavaScript itself refuses the same `const` twice.
-    assert not [name for name, times in names.items() if times > 1 or re.search(rf"^(?:const|let) {name}\b", text, re.MULTILINE)]
+    text = "\n".join(("'use strict';", bare(LIT), "const animate = () => ({}), spring = 0;", f"const uFuzzy = (() => {{{(ui.PAGE / 'vendor/ufuzzy.js').read_text().replace('export { uFuzzy as default };', 'return uFuzzy;')}}})();", source()))
+    ours = source()  # A library has a scope of its own.
+    names = Counter(re.findall(r"^(?:async )?function (\w+)", ours, re.MULTILINE))  # JavaScript itself refuses the same `const` twice.
+    assert not [name for name, times in names.items() if times > 1 or re.search(rf"^(?:const|let) {name}\b", ours, re.MULTILINE)]
     return text

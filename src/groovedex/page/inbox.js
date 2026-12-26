@@ -1,6 +1,6 @@
 // The section Inbox: what arrives, and what an import left behind.
 import {html, nothing} from './lit.js';
-import {ago, albumOf, arrived, asTyped, awaited, broken, busy, by, cover, day, done, downloads, few, form, front, hurt, importing, importsWaiting, isImport, job, list, moment, names, nowOn, oldSong, options, player, plural, progress, queued, retryOf, rowName, shownDownload, size, songAt, state, stuck, suspects, turn, unfolded} from './state.js';
+import {ago, albumOf, arrived, asTyped, awaited, broken, busy, by, cover, day, done, downloads, few, fitting, form, front, hurt, importing, importsWaiting, isImport, job, list, moment, names, nowOn, oldSong, options, player, plural, progress, queued, retryOf, rowName, shownDownload, size, songAt, state, stuck, suspects, turn, unfolded} from './state.js';
 import {art, ask, button, dots, empty, entry, field, finder, head, hear, icon, item, kept, keyed, labelled, link, menu, note, nothingFits, searchFor, section, tabs, waitNote, waiting} from './parts.js';
 
 const STEPS = {'': 'Waiting for its turn', lookup: 'Looking for the match', matched: 'Match found', gain: 'Measuring the loudness', cover: 'Getting the cover', files: 'Writing the files', done: 'Imported'};
@@ -52,10 +52,10 @@ export function inboxPage(tab = '') {
   if (!all.length && !coming.length && !bad.length && !now.length && !halted.length && !state.looking.length) return page(html`${problem}${state.sources.length
     ? html`${empty('inbox', 'Everything is imported', 'New downloads and new folders in your source folders show up here.', [refresh('outline'), link('Find an artist', '#discover')])}${hidden}`
     : empty('inbox', 'No source folder', 'Set the folders where your music arrives, and they show up here.', link('Open Settings', '#settings'))}`);
-  const words = asTyped(form.inbox).trim(), fits = (...values) => values.some(v => asTyped(v).includes(words));
-  const lists = [...(words ? [] : [section('Did not start', 'They were in the queue when groovedex stopped. It tries them again at its next start', halted), section('Importing', AFTER[job.after] || 'You can close this page, the import goes on', now)]),
+  const words = asTyped(form.inbox).trim();
+  const lists = fitting(words, fits => [...(words ? [] : [section('Did not start', 'They were in the queue when groovedex stopped. It tries them again at its next start', halted), section('Importing', AFTER[job.after] || 'You can close this page, the import goes on', now)]),
     ...toImport(all, bad, fits),
-    ...(words ? [] : [section('On the way', 'You can close this page, downloads go on', coming), section('Not found yet', 'Nobody shared these. groovedex looks again every day.', lookingRows(fits)), ...hidden])];
+    ...(words ? [] : [section('On the way', 'You can close this page, downloads go on', coming), section('Not found yet', 'Nobody shared these. groovedex looks again every day.', lookingRows(fits)), ...hidden])]);
   return page(html`<div class="bar">${finder('inbox', 'Search the Inbox')}<div class="actions">${refresh('ghost')}${optionsButton('outline')}</div></div>${problem}${lists.some(one => one !== nothing) ? lists : nothingFits(form.inbox.trim(), 'inbox')}`);
 }
 

@@ -18,6 +18,7 @@ While you have no library, the page shows only a setup screen. It saves everythi
 Your albums are here, with search, filters and groups. Point at a cover to play the album from there. Live albums, EPs, compilations and other kinds have a mark, and
 their own filter if you have any.
 
+Accents do not matter. If nothing has the words as you typed them, the search shows what is close: the words in another order, or with a wrong letter.
 The search also takes a field with a value, such as `year:1990..1999`, as [`groovedex search`](commands.md#search) does. It
 then lists the songs too.
 
@@ -144,7 +145,7 @@ With the player you can check songs by ear. The space bar plays and pauses.
 
 ## How the page is made
 
-The page has no build step. It is made with [Lit](https://lit.dev), and albums glide with [Motion](https://motion.dev). Its look
-comes from [Basecoat](https://github.com/hunvreus/basecoat), with [Lucide](https://lucide.dev) icons and the
+The page has no build step. It is made with [Lit](https://lit.dev), and albums glide with [Motion](https://motion.dev). Its search forgives
+typing errors with [uFuzzy](https://github.com/leeoniya/uFuzzy). Its look comes from [Basecoat](https://github.com/hunvreus/basecoat), with [Lucide](https://lucide.dev) icons and the
 [Geist](https://github.com/vercel/geist-font) font. The icons are in `src/groovedex/page/index.html`. The other files are in
-`src/groovedex/page/vendor`, with the licenses of all five.
+`src/groovedex/page/vendor`, with the licenses of all six.

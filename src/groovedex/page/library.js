@@ -1,7 +1,7 @@
 // The section Library: the albums, and the tabs beside them. The page of an album is in album.js.
 import {guard, html, live, nothing} from './lit.js';
-import {KINDS, answered, answers, arrived, asTyped, busy, by, clock, country, cover, coversAt, downloads, few, fieldSearch, form, hasKey, job, kindsOf, lacks, list, lost, low, missing, nameOf, pictures, player, plural, progress, size, songName, songsIn, state, suspectSong, suspects, ticks, titles, under, unfolded, upper, why} from './state.js';
-import {art, ask, back, begin, betterOf, button, choice, columns, copyOf, empty, field, files, findMissing, finder, firstOf, head, hear, icon, isAlbumList, item, kept, keyed, lastOf, link, menu, noKey, note, nothingFits, ofLibrary, rare, rest, result, searchFor, section, songsOf, tabs, tool, waitNote, waiting} from './parts.js';
+import {KINDS, answered, answers, arrived, asTyped, busy, by, clock, closeTo, country, cover, coversAt, downloads, few, fieldSearch, fitting, form, hasKey, job, kindsOf, lacks, list, lost, low, missing, nameOf, pictures, player, plural, progress, size, songName, songsIn, state, suspectSong, suspects, ticks, titles, under, unfolded, upper, why} from './state.js';
+import {art, ask, back, begin, betterOf, button, choice, closeOnes, columns, copyOf, empty, field, files, findMissing, finder, firstOf, head, hear, icon, isAlbumList, item, kept, keyed, lastOf, link, menu, noKey, note, nothingFits, ofLibrary, rare, rest, result, searchFor, section, songsOf, tabs, tool, waitNote, waiting} from './parts.js';
 import {hearFrom} from './album.js';
 
 const MAINTENANCE = ['library/maintenance', 'Maintenance'];
@@ -44,17 +44,18 @@ const hearCover = (a, on = player?.key === `album ${a.id}`) => html`<button type
 
 // What the search looks through, a line for each: made once for an album, as a key press asks for all of them.
 const texts = new WeakMap();
-const textOf = a => { if (!texts.has(a)) texts.set(a, asTyped([`${a.artist} ${a.album}`, ...a.genres, ...a.songs.flatMap(s => [s.title, s.artist])].join('\n'))); return texts.get(a); };
+const textOf = a => { if (!texts.has(a)) texts.set(a, asTyped([`${a.artist} ${a.album}`, ...a.genres, ...a.songs.flatMap(s => [s.title, s.artist])].join(' \n'))); return texts.get(a); };
 // What the search and the filters leave: the albums, and what groovedex answered to a search with a field. Until it answers, `fit` is the answer before.
 export function found(tab = '') {
   const words = asTyped(form.find).trim(), fields = fieldSearch(), now = fields && answered('search', fields), last = fields && !now && answers.search?.last, fit = now || (last?.songs?.length ? last : null), fitting = new Set(fit?.albums);
-  const shown = state.albums.filter(a => (tab !== '24-bit' || !under(a)) && (tab !== 'vinyl' || a.vinyl) && (!form.kind || a.types.includes(form.kind))
-    && (fields ? fitting.has(a.id) : !words || textOf(a).includes(words)));
-  return {words, fields, now, fit, shown};
+  const all = state.albums.filter(a => (tab !== '24-bit' || !under(a)) && (tab !== 'vinyl' || a.vinyl) && (!form.kind || a.types.includes(form.kind)));
+  let shown = fields ? all.filter(a => fitting.has(a.id)) : words ? all.filter(a => textOf(a).includes(words)) : all, near = false;
+  if (words && !fields && !shown.length) { const close = closeTo(words, all.map(textOf)); shown = all.filter((_, at) => close.has(at)); near = shown.length > 0; }
+  return {words, fields, now, fit, shown, near};
 }
 
 function albums(tab, page) {
-  const {words, fields, now, fit, shown} = found(tab), group = form.group in GROUPS ? form.group : 'artist', kinds = Object.keys(KINDS).filter(kind => state.albums.some(a => a.types.includes(kind)));
+  const {words, fields, now, fit, shown, near} = found(tab), group = form.group in GROUPS ? form.group : 'artist', kinds = Object.keys(KINDS).filter(kind => state.albums.some(a => a.types.includes(kind)));
   if (group === 'stars') shown.sort((a, b) => starsOf(b) - starsOf(a));
   if (group === 'plays') shown.sort((a, b) => (b.plays || 0) - (a.plays || 0));
   const side = html`${finder('find', 'Search albums, songs or genres')}${helpToSearch()}${button(player?.key === 'shuffle' ? 'Stop' : 'Shuffle', 'outline', {'data-shuffle': true})}${link('Numbers', '#library/numbers')}`;
@@ -62,7 +63,7 @@ function albums(tab, page) {
   laidOut = fields && !fit || fit?.error ? {} : {shown, group, main: !tab && !form.kind && !words, key: JSON.stringify([tab, group, form.kind || '', words]), news: [state, player?.key, coversAt, lost.size, Object.keys(pictures).length], songs: fields ? songsThatFit(fit.songs, shown) : nothing};
   return page(html`<div class="bar">${libraryTabs(tab)}<div class="actions">${kinds.length ? html`<select class="select" id="kind" aria-label="Kind of album"><option value="">All kinds</option>${kinds.map(kind => html`<option value="${kind}">${KINDS[kind][1]}</option>`)}</select>` : nothing}<select class="select" id="group" aria-label="Group the albums">${Object.entries(GROUPS).map(([id, [name]]) => html`<option value="${id}">${name}</option>`)}</select></div></div>
     ${fields && !fit ? waiting('Searching…') : fit?.error ? html`<p class="bad" role="status">${fit.error}</p>${meant ? html`<div class="actions">${button(`Search for ${meant}`, 'outline', {'data-search': meant})}</div>` : nothing}`
-      : html`${fields && fit.songs.length ? html`${saveRule()}${waitNote()}` : nothing}${shown.length ? nothing : fields ? empty('search', `Nothing fits “${fields}”`, '', button('Clear the search', 'outline', {'data-clear': 'find'})) : words ? nothingFits(form.find.trim(), 'find') : html`<p class="muted">No album here.</p>`}`}`,
+      : html`${near ? html`<p class="muted">${closeOnes(form.find.trim())}</p>` : nothing}${fields && fit.songs.length ? html`${saveRule()}${waitNote()}` : nothing}${shown.length ? nothing : fields ? empty('search', `Nothing fits “${fields}”`, '', button('Clear the search', 'outline', {'data-clear': 'find'})) : words ? nothingFits(form.find.trim(), 'find') : html`<p class="muted">No album here.</p>`}`}`,
   side, fields && !now ? 'Searching…' : words && !fit?.error ? `${shown.length} of ${plural(state.albums.length, 'album')}` : undefined);
 }
 
@@ -87,8 +88,8 @@ function songsThatFit(ids, albums) {
 
 // ---- What needs a look
 function attention() {
-  const words = asTyped(form.find).trim(), fits = (...values) => values.some(v => asTyped(v).includes(words)), get = hasKey();
-  const fakes = suspects().filter(s => fits(s.title, s.artist, s.album)), rows = missing().filter(row => fits(row.artist, row.album, ...row.songs.map(s => s.title))), poor = low().filter(a => fits(a.artist, a.album));
+  const words = asTyped(form.find).trim(), get = hasKey();
+  const [fakes, rows, poor] = fitting(words, fits => [suspects().filter(s => fits(s.title, s.artist, s.album)), missing().filter(row => fits(row.artist, row.album, ...row.songs.map(s => s.title))), low().filter(a => fits(a.artist, a.album))]);
   const main = all => all.length > 1 ? 'outline' : 'primary', to = id => id ? `#album/${id}` : '', spectrum = (s, variant, name) => button('See spectrum', variant, {'data-spectrum': s.path}, {name});
   const mixed = a => { const kinds = a.quality.split(', '), worse = kinds.filter(q => (parseInt(q) || 0) < 24), rest = kinds.filter(q => !worse.includes(q)); return rest.length ? `Some songs are ${list(worse)}, the others ${list(rest)}` : a.quality; };
   const wanted = rows.flatMap(row => row.songs), some = fakes.length || rows.length || poor.length;

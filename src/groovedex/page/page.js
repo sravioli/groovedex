@@ -804,7 +804,7 @@ function tellFound() {
   telling = setTimeout(() => {
     const [page, tab = ''] = route(), albums = page === 'library' && tab !== 'attention';
     if (albums && fieldSearch() && !found(tab).now) return tellFound(); // groovedex has not answered yet.
-    $('live').textContent = $('view').querySelector('.empty h2')?.textContent || (albums ? plural(found(tab).shown.length, 'album') : plural($('view').querySelectorAll('.item').length, 'result'));
+    $('live').textContent = $('view').querySelector('.empty h2')?.textContent || (albums ? `${plural(found(tab).shown.length, 'album')}${found(tab).near ? ', close to what you typed' : ''}` : plural($('view').querySelectorAll('.item').length, 'result'));
   }, 800);
 }
 document.addEventListener('compositionend', event => { if (['find', 'inbox'].includes(event.target.id)) { form[event.target.id] = event.target.value; draw(); } });

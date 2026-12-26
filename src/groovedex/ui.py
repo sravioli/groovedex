@@ -98,6 +98,7 @@ PAGE_FILES = {
     "/settings.js": ("settings.js", "text/javascript; charset=utf-8"),
     "/lit.js": ("vendor/lit.js", "text/javascript; charset=utf-8"),
     "/motion.js": ("vendor/motion.js", "text/javascript; charset=utf-8"),
+    "/ufuzzy.js": ("vendor/ufuzzy.js", "text/javascript; charset=utf-8"),
     "/basecoat.css": ("vendor/basecoat.css", "text/css; charset=utf-8"),
     "/geist.woff2": ("vendor/geist.woff2", "font/woff2"),
     "/geist-mono.woff2": ("vendor/geist-mono.woff2", "font/woff2"),

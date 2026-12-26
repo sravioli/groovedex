@@ -29,7 +29,7 @@ leave it out.
 3. Write HTML only in templates of Lit: they escape every value. No `innerHTML`, and no text put together as HTML.
    A line of text is one value in its template, such as `${`Edit “${name}”`}`: in pieces, the spaces and the distance of
    the letters change.
-4. Lit and Motion are the only libraries for scripts, in `vendor/`. Add no other one, no build step, and nothing from another server.
+4. Lit, Motion and uFuzzy (for the search) are the only libraries for scripts, in `vendor/`. Add no other one, no build step, and nothing from another server.
    The security policy in `ui.py` stays as it is.
 
 ## Where things are
