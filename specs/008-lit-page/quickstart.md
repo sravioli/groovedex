@@ -51,6 +51,24 @@ are all there at most 0.9 seconds later:
 | To Playlists       | 17    | 8     | 330   | ok  |
 | To Library         | 235   | 229   | 330   | ok  |
 
+After T018a, on the same day. Chromium: 3000 albums, by `speed.py`. Firefox: 1200 albums with covers, two rounds, by a script that
+is not kept (T018c), so compare only its two columns with each other:
+
+| Step               | Chromium | Firefox before 008 | Firefox now |
+| ------------------ | -------- | ------------------ | ----------- |
+| Search             | 71       | 332                | 172         |
+| Clear              | 76       | 564                | 55          |
+| Group by decade    | 123      | 729                | 230         |
+| Group by artist    | 82       | 678                | 199         |
+| To an album        | 112      | 223                | 143         |
+| Back to the list   |          | 520                | 193         |
+| To Needs attention | 94       | 227                | 194         |
+| To All             |          | 523                | 104         |
+| To Inbox           | 80       | 218                | 140         |
+| To Library         | 85       | 511                | 170         |
+
+The search takes longer than 110 ms in Firefox: it takes out the albums that do not fit one by one.
+
 The limits are those of `UI-GUIDELINES.md` with 10% leeway (SC-002). A search counts from the key. The times before
 the change include the pause of 120 ms after a key, which is gone (FR-009). The script names each step that is over, and then ends with
 code 1.

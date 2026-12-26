@@ -10,7 +10,7 @@ MODULES = ("state.js", "parts.js", "settings.js", "playlists.js", "discover.js",
 LIT = r"""
 export const nothing = Symbol('nothing');
 export const live = value => value;
-export const cache = value => value;
+export const noChange = '';
 export const guard = (_, draw) => draw();
 export const repeat = (rows, key, row) => [...rows].map((one, at) => { key(one, at); return row(one, at); });
 export const Directive = class {};

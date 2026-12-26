@@ -6,6 +6,9 @@ import {hearFrom} from './album.js';
 
 const MAINTENANCE = ['library/maintenance', 'Maintenance'];
 
+// The albums that this draw laid out and the songs after them, or null. They have a place of their own on the page: see `draw`.
+let laidOut = null;
+export function takeAlbums() { const now = laidOut; laidOut = null; return now; }
 export function libraryPage(tab = '') {
   if (tab === 'duplicates') return duplicates();
   if (tab === 'checked') return checkedLibrary();
@@ -53,16 +56,16 @@ function albums(tab, page) {
   if (group === 'plays') shown.sort((a, b) => (b.plays || 0) - (a.plays || 0));
   const side = html`${finder('find', 'Search albums, songs or genres')}${helpToSearch()}${button(player?.key === 'shuffle' ? 'Stop' : 'Shuffle', 'outline', {'data-shuffle': true})}${link('Numbers', '#library/numbers')}`;
   const meant = fit?.meant && meantBy(fields, fit);
+  laidOut = fields && !fit || fit?.error ? {} : {covers: shown.length ? grid(shown, group) : nothing, songs: fields ? songsThatFit(fit.songs, shown) : nothing};
   return page(html`<div class="bar">${libraryTabs(tab)}<div class="actions">${kinds.length ? html`<select class="select" id="kind" aria-label="Kind of album"><option value="">All kinds</option>${kinds.map(kind => html`<option value="${kind}">${KINDS[kind][1]}</option>`)}</select>` : nothing}<select class="select" id="group" aria-label="Group the albums">${Object.entries(GROUPS).map(([id, [name]]) => html`<option value="${id}">${name}</option>`)}</select></div></div>
     ${fields && !fit ? waiting('Searching…') : fit?.error ? html`<p class="bad" role="status">${fit.error}</p>${meant ? html`<div class="actions">${button(`Search for ${meant}`, 'outline', {'data-search': meant})}</div>` : nothing}`
-      : html`${fields && fit.songs.length ? html`${saveRule()}${waitNote()}` : nothing}${shown.length ? grid(shown, group) : fields ? empty('search', `Nothing fits “${fields}”`, '', button('Clear the search', 'outline', {'data-clear': 'find'})) : words ? nothingFits(form.find.trim(), 'find') : html`<p class="muted">No album here.</p>`}${fields ? songsThatFit(fit.songs, shown) : nothing}`}`,
+      : html`${fields && fit.songs.length ? html`${saveRule()}${waitNote()}` : nothing}${shown.length ? nothing : fields ? empty('search', `Nothing fits “${fields}”`, '', button('Clear the search', 'outline', {'data-clear': 'find'})) : words ? nothingFits(form.find.trim(), 'find') : html`<p class="muted">No album here.</p>`}`}`,
   side, fields && !now ? 'Searching…' : words && !fit?.error ? `${shown.length} of ${plural(state.albums.length, 'album')}` : undefined);
 }
 
 // Thousands of albums take too long for one draw: first come those on the screen, and at each draw after that some more. Those that are there stay.
 const PART = 200, byName = new Intl.Collator(undefined, {numeric: true});
 let wantedGrid = '', there = new Set(), partial = false;
-export const isGrid = (tab = '') => ['', '24-bit', 'vinyl'].includes(tab);
 export const unfinished = () => partial; // Then the page draws again.
 const onOneScreen = () => Math.ceil(innerWidth / 200) * (Math.ceil((scrollY + innerHeight) / 250) + 1); // And one more row.
 

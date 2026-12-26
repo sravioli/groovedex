@@ -32,6 +32,8 @@
    some more, and the rest follows in small parts. Rejected: only ever drawing what is on the screen, because then the search
    of the browser and a screen reader miss the others. To solve on the way: the way back needs the height of the whole list
    before it scrolls. `speed.py` then has to time the first full screen, and check that the rest arrives.
+   Measured later (T018a): Firefox needs about 0.3 ms for each album that comes back into the page, so the albums stay in it, hidden.
+   Rejected: `cache` of Lit (takes them out one by one) and `content-visibility: hidden` (no faster in Firefox).
 10. **A template asks for nothing.** Today `match`, `rematch` and `discover` start a request while they are drawn, and `library`
     writes `form.kind` and `onShow`. With Lit, a draw inside a draw breaks. So the requests go to `askFacts`, which `draw` calls
     first and which does the same for albums and searches already. `onShow` and `form.kind` are worked out there too.

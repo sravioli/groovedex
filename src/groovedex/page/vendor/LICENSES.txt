@@ -1,4 +1,5 @@
 Basecoat 1.5.0 (basecoat.css), https://github.com/hunvreus/basecoat
+Changed: the four rules `html:has(…:modal)` are taken out. The page has no such dialogs, and each change made the browser search all albums for one.
 
 MIT License
 

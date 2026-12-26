@@ -1,8 +1,12 @@
 """The page in a real browser: Lit, the modules, the motion and the policy of the page."""
 
+import re
+
 from page_browser import checked
 from test_accessibility import STATE
 from test_redraw import pytestmark  # noqa: F401
+
+from groovedex import ui
 
 VALUES = {"library": "/<b>lib", "source": "/in", "old": "", "keep": "clean", "server": "", "server_url": "", "slskd_key": True, "genius_token": False, "server_key": False}
 CHECKS = """
@@ -88,7 +92,7 @@ def test_the_motion_of_the_albums(tmp_path):
 
 MANY = """
 const found = {}, $ = one => document.querySelector(one), until = async (what, done) => { for (let i = 0; i < 400 && !done(); i++) await new Promise(go => setTimeout(go, 10)); if (!done()) throw Error(what); };
-const tiles = () => document.querySelectorAll('.tile').length, names = () => [...document.querySelectorAll('.tile b')].map(el => el.textContent), sent = async () => (await fetch('/asked')).json();
+const tiles = () => document.querySelectorAll('.albums:not([hidden]) .tile').length, names = () => [...document.querySelectorAll('.tile b')].map(el => el.textContent), sent = async () => (await fetch('/asked')).json();
 const type = (text, more = {}) => { $('#find').value = text; $('#find').dispatchEvent(new InputEvent('input', {bubbles: true, ...more})); };
 await until('all albums', () => tiles() === 900); found.order = names().every((name, at) => name === `Album ${String(at + 1).padStart(3, '0')}`);
 
@@ -114,6 +118,15 @@ await new Promise(go => setTimeout(go, 300)); const from = scrollY, link = tile.
 location.hash = link.hash; await until('the album', () => $('.top')); found.away = tiles() === 0;
 $('.back').click(); await until('the list', () => tiles()); await new Promise(go => setTimeout(go, 600));
 found.place = Math.abs(scrollY - from) < 5 || `${scrollY} instead of ${from}`; found.same = document.querySelectorAll('.tile')[600] === tile && tiles() === 900 && document.activeElement === link; found.closed = !$('.menu[open]');
+
+// The hidden albums are gone for everybody, and an album that does not exist leads to the list.
+location.hash = '#inbox'; await until('the Inbox', () => $('#inbox')); found.hidden = document.querySelectorAll('.tile').length === 900 && ![...document.querySelectorAll('.tile')].some(el => el.checkVisibility());
+location.hash = '#album/99999'; await until('the list for an album that is gone', () => tiles() === 900); found.gone = document.querySelectorAll('.tile')[600] === tile;
+
+// The play button stands at the bottom right of its cover, and has its icon once it is seen.
+scrollTo(0, 0); await new Promise(go => setTimeout(go, 200));
+found.icon = getComputedStyle($('.tile .play .icon')).display === 'none'; $('.tile .play').toggleAttribute('data-on', true); found.shown = getComputedStyle($('.tile .play .icon')).display !== 'none';
+const cover = $('.tile .art').getBoundingClientRect(), play = $('.tile .play').getBoundingClientRect(); found.corner = Math.abs(cover.bottom - play.bottom - 8) < 1 && Math.abs(cover.right - play.right - 8) < 1 || JSON.stringify([cover, play]);
 document.title = JSON.stringify(found);
 """
 
@@ -127,3 +140,9 @@ def test_many_albums_come_in_parts(tmp_path):
         return {"songs": [], "albums": [3, 4]}
     found = checked(tmp_path, "#library", MANY, {"/api/state": state, "/api/album": {}, "/api/search": search, "/asked": lambda *_: asked}, motion=True)
     assert found and all(one is True for one in found.values()), found
+
+
+def test_no_rule_searches_the_whole_page():
+    """`html:has(#player)` looks at every album after each change, and so do such rules of Basecoat."""
+    styles = [(ui.PAGE / name).read_text() for name in ("page.css", "vendor/basecoat.css")]
+    assert [rule for text in styles for rule in re.findall(r"(?:html|:root|body):has\((?!(?:>[^ >{}]+)+\))[^{}]*(?={)", text)] == []
