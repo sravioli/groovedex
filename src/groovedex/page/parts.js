@@ -1,5 +1,6 @@
-// What the pages made with Lit share. Lit escapes each value by itself.
-import {html, nothing} from './lit.js';
+// The parts that the sections share: UI-GUIDELINES.md tells which. Lit escapes each value by itself.
+import {Directive, directive, html, live, nothing, repeat} from './lit.js';
+import {RESULTS, busy, by, cover, day, hasKey, lost, plays, plural, requested, state, unfolded, wants} from './state.js';
 
 export const WAIT = 'Some buttons are grey: groovedex does one task at a time. Imports and downloads can still join the queue.';
 // The icon of an action, by how its label begins: the same one on every page. The first that fits counts. Labels that are not here have none.
@@ -10,7 +11,95 @@ const ACTIONS = [[/^(Play|Listen)\b/, 'play'], [/^Stop looking/, 'hide'], [/^Sto
   [/^Edit$/, 'edit'], [/^Change cover/, 'image'], [/^Show all tags/, 'table'], [/^Show back cover/, 'booklet'], [/^Open in player/, 'player'], [/^Shuffle/, 'mix'], [/^Numbers$/, 'numbers'], [/^Save the list/, 'file'],
   [/^Ask (Bandcamp|Discogs) too|^Search for\b/, 'search'], [/^Ask it now/, 'refresh'], [/^Take back/, 'undo'], [/^(Translate|Hide the translation)$/, 'translate'], [/^(No stars|\d stars?)$/, 'star'], [/^Favorite$/, 'heart'], [/^Not a favorite$/, 'unheart']];
 export const iconOf = label => ACTIONS.find(([words]) => words.test(label))?.[1];
-export const icon = name => html`<svg class="icon" aria-hidden="true"><use href="#i-${name}"></use></svg>`;
-export const labelled = label => html`${iconOf(label) ? icon(iconOf(label)) : nothing}${label}`;
-export const head = title => html`<header class="head"><div><h1>${title}</h1></div></header>`;
-export const tabs = (label, rows, now) => html`<nav class="tabs" aria-label="${label}">${rows.map(([id, href, name]) => html`<a href="${href}" aria-current="${id === now ? 'page' : nothing}">${name}</a>`)}</nav>`;
+export const icon = (name, full = false) => html`<svg class="icon${full ? ' full' : ''}" aria-hidden="true"><use href="#i-${name}"></use></svg>`;
+// A label is a text, or a template: that one has no icon of its own.
+export const labelled = label => html`${typeof label === 'string' && iconOf(label) ? icon(iconOf(label)) : nothing}${label}`;
+// The buttons of a row say which row it is: a screen reader may read them without the rest.
+const ofRow = (label, name) => name && name !== label ? html`<span class="sr-only">: ${name}</span>` : nothing;
+// An object with the attributes of an element. `true`: without a value. `false` or nothing: not there.
+const attributes = directive(class extends Directive {
+  render() { return nothing; }
+  update({element}, [now]) {
+    for (const name of Object.keys(this.before || {})) if (!(name in now)) element.removeAttribute(name);
+    for (const [name, value] of Object.entries(now)) {
+      if (value === false || value == null) element.removeAttribute(name);
+      else if (element.getAttribute(name) !== String(value === true ? '' : value)) element.setAttribute(name, value === true ? '' : value);
+    }
+    this.before = now;
+  }
+});
+// A row keeps its element while others come, go or change place: by its key, which does not depend on the place.
+export const keyed = (key, row) => Object.assign(row, {key});
+export function kept(rows) {
+  const seen = new Map(); // Two with the same key would confuse Lit.
+  return repeat(rows, ({key}) => { const n = seen.get(key) || 0; seen.set(key, n + 1); return n ? `${key}\n${n}` : key; }, row => row);
+}
+
+// `off`: it cannot be pressed. `name`: the row that it is in.
+export const button = (label, variant, data = {}, {off = false, name = ''} = {}) => html`<button type="button" class="btn" data-variant="${variant}" ${attributes(data)} ?disabled=${live(!!off)}>${labelled(label)}${ofRow(label, name)}</button>`;
+export const link = (label, href, variant = 'outline', name = '') => html`<a class="btn" data-variant="${variant}" href="${href}" ${attributes(href.startsWith('#') ? {} : {target: '_blank', rel: 'noreferrer'})}>${labelled(label)}${ofRow(label, name)}</a>`;
+export const dots = html`${icon('more')}<span class="sr-only">More</span>`;
+export const menu = (label, rows, {side = '', arrow = label !== dots, name = ''} = {}) => html`<details class="menu ${side}"><summary class="btn" data-variant="outline">${arrow ? html`${labelled(label)}${icon('open')}` : label}${ofRow(label, name)}</summary><div>${rows}</div></details>`;
+// A button in a menu. `alone`: only while groovedex does nothing else.
+export const entry = (label, data, {off = false, alone = false, name = ''} = {}) => html`<button type="button" ${attributes(data)} ?disabled=${live(!!off || alone && busy())}>${labelled(label)}${alone && busy() ? ' (groovedex is busy)' : ''}${ofRow(label, name)}</button>`;
+// `src` may name an icon ("#person") for what has no picture. `behind` is the icon until the picture is there. One that fails gets `hidden`.
+export const art = (src, behind = 'library') => html`<span class="art">${icon(src?.startsWith('#') ? src.slice(1) : behind)}${src && !src.startsWith('#') && !lost.has(src) ? html`<img loading="lazy" alt="" ?hidden=${live(false)} src="${src}">` : nothing}</span>`;
+const some = actions => actions.some(one => one && one !== nothing);
+// `actions` gets the name for its buttons and returns a list: '' for one that is not there.
+export function item({src = '', title, status = '', actions = () => [], tone = 'muted', name = title, href = '', key = href || name}) {
+  const all = actions(name);
+  return keyed(key, html`<div class="item">${src === null ? nothing : href ? html`<a href="${href}" tabindex="-1" aria-hidden="true">${art(src)}</a>` : art(src)}<div class="text"><b>${href ? html`<a href="${href}">${title}</a>` : title}</b><span class="${tone}">${status}</span></div>${some(all) ? html`<div class="actions">${all}</div>` : nothing}</div>`);
+}
+export const section = (title, about, rows, action = '') => rows.length ? html`<section class="section"><div class="title"><h2>${title}</h2><span class="muted">${about}</span>${action}</div>${kept(rows)}</section>` : nothing;
+export const tabs = (label, rows, now) => html`<nav class="tabs" aria-label="${label}">${rows.map(([id, href, name, count]) => html`<a href="${href}" aria-current="${id === now ? 'page' : nothing}">${name}${count === undefined ? nothing : html` <small>${count}</small>`}</a>`)}</nav>`;
+export const head = (title, about = '', side = '', kind = '') => html`<header class="head ${kind}"><div><h1>${title}</h1>${about ? html`<p class="muted">${about}</p>` : nothing}</div>${side}</header>`;
+export const back = (href, title) => html`<a class="back" href="${href}">${icon('back')}${title}</a>`;
+export const finder = (id, hint) => html`<div class="search">${icon('search')}<input class="input" type="search" id="${id}" placeholder="${hint}" aria-label="${hint}"></div>`;
+export const empty = (name, title, about, actions = '') => html`<div class="empty"><header><figure>${icon(name)}</figure><h2>${title}</h2><p>${about}</p></header><div class="actions">${actions}</div></div>`;
+export const note = (title, about, actions) => html`<div class="note">${icon('alert')}<div><b>${title}</b><span class="muted">${about}</span></div><div class="actions">${actions(title)}</div></div>`;
+export const nothingFits = (words, clear) => empty('search', `Nothing fits “${words}”`, 'Check the spelling, or look for the artist in Discover.', [button('Clear the search', 'outline', {'data-clear': clear}), button('Look in Discover', 'outline', {'data-find': words})]);
+const times = (n, what) => Array(n).fill(what);
+export const LOADING = html`<div class="covers" role="status" aria-label="Loading">${times(8, html`<div class="album"><span class="ghosted"></span><span class="line"></span></div>`)}</div>`;
+// While something is looked for: what it is, and rows in the shape of what comes.
+export const waiting = words => html`<p class="muted" role="status">${words}</p><div class="section" aria-hidden="true">${times(3, html`<div class="item"><span class="art"></span><div class="text"><span class="line"></span><span class="line"></span></div></div>`)}</div>`;
+export const waitNote = () => busy() ? html`<p class="muted">${WAIT}</p>` : nothing;
+export const columns = (...names) => html`<thead><tr>${names.map(name => html`<th scope="col"><span class="sr-only">${name}</span></th>`)}</tr></thead>`;
+
+// ---- Buttons of more than one section
+// The page sends a title and a picture along, so that the queue can show them.
+export function ask(body, label, variant = 'primary', name = '') {
+  const found = wants(body).map(requested), now = found.every(Boolean) ? found[0] : '';
+  return button(now || label, variant, {'data-ask': JSON.stringify(body)}, {off: now, name});
+}
+export const copyOf = (s, variant, name) => ask({tool: 'download', songs: [s.id], title: by(s.title, s.artist), art: `/cover?id=${s.album_id}`}, 'Get another copy', variant, name);
+export const betterOf = (a, variant, name) => ask({tool: 'better', folder: a.folder, title: by(a.album, a.artist), art: cover(a)}, 'Get a better copy', variant, name);
+export const songsOf = (row, variant, name) => ask({tool: 'download', songs: row.songs.map(s => s.id), title: `${plural(row.songs.length, 'song')} of ${by(row.album, row.artist)}`, art: row.of ? cover(row.of) : ''}, `Download ${plural(row.songs.length, 'song')}`, variant, name);
+export const findMissing = name => button('Find missing songs', 'outline', {'data-findmissing': true}, {off: busy(), name});
+export const hear = (song, name) => button(plays(song) ? 'Stop' : 'Play', 'outline', {'data-hear': JSON.stringify(song)}, {name});
+export const noKey = () => hasKey() ? nothing : note('Downloads are off', 'Add an slskd API key to get songs from Soulseek. Everything else works without it.', name => link('Open Settings', '#settings/services', 'outline', name));
+// The page has the address of a Qobuz search: the other shop gets the same words.
+export const searchFor = (url, name, label = 'Buy') => url ? menu(label, [['Qobuz', url], ['Bandcamp', `https://bandcamp.com/search?q=${encodeURIComponent(new URL(url).searchParams.get('q'))}`]].map(([shop, href]) => html`<a href="${href}" target="_blank" rel="noreferrer">${labelled(`Search on ${shop}`)}${ofRow('', name)}</a>`), {side: 'end-side', name}) : '';
+
+// ---- Long lists begin with 200 rows: thousands take seconds to lay out.
+export const firstOf = (id, all) => unfolded.has(id) ? all : all.slice(0, 200);
+export const rest = (id, all) => firstOf(id, all).length < all.length ? html`<div class="actions">${button(`Show all ${all.length}`, 'outline', {'data-unfold': id})}</div>` : nothing;
+export const begin = (id, all, row) => [...firstOf(id, all).map(row), ...(firstOf(id, all).length < all.length ? [rest(id, all)] : [])];
+
+// ---- The form of a command: its tick boxes and fields are `<id>-<option>`.
+export const TOOLS = {check: 'checkup', missing: 'gaps', dedupe: 'double', lyrics: 'lyrics', tags: 'tags', backup: 'archive', unzip: 'unpack', phone: 'phone', clear: 'clean', diff: 'compare', playlist: 'csv', listenbrainz: 'radio', smart: 'smart',
+  rule: 'smart', lacking: 'missing', changed: 'changed', covers: 'image', clean: 'leftover', 'share-acoustid': 'fingerprint', 'share-musicbrainz': 'collection', concert: 'concert', listens: 'plays', mix: 'mix'};
+export const field = (id, label, hint = '', more = {}) => html`<div class="field"><label for="${id}">${label}</label><input type="text" id="${id}" ${attributes(more)}>${hint ? html`<p class="muted">${hint}</p>` : nothing}</div>`;
+export const choice = (id, label, options, hint) => html`<div class="field"><label for="${id}">${label}</label><select id="${id}">${options.map(([v, t]) => html`<option value="${v}">${t}</option>`)}</select><p class="muted">${hint}</p></div>`;
+export const tool = (id, title, about, options, label, more = '') => keyed(id, html`<form class="tool" data-tool="${id}">${icon(TOOLS[id])}<div><h3>${title}</h3><p class="muted">${about}</p>${options.length ? html`<div class="options">${options.map(([name, text]) => html`<label><input class="input" type="checkbox" id="${id}-${name}"> ${text}</label>`)}</div>` : nothing}${more}</div>
+  <button class="btn" data-variant="outline" ?disabled=${live(!!busy())}>${label}${ofRow(label, title)}</button></form>`);
+export const rare = (id, title, ...fields) => html`<details class="more" data-fold="${id}" ?open=${live(unfolded.has(id))}><summary>More options${ofRow('', title)}</summary><div class="pair">${fields}</div></details>`;
+export const lastOf = name => state.results?.[name] ? html` <a class="inline" href="${RESULTS[name]}">See the last result</a>` : nothing;
+export const isBackup = ({name}) => name.endsWith('.zip');
+export const isAlbumList = ({name}) => name === 'albums.csv';
+export const ofLibrary = file => isBackup(file) || isAlbumList(file) || /^missing\.(csv|m3u8)$/.test(file.name);
+export const files = (which, about) => section('Files made here', about, state.files.filter(which).map(file => {
+  const {name, when} = file, backup = isBackup(file), playlist = /\.m3u8?$/.test(name);
+  return item({key: name, src: backup ? '#archive' : playlist ? '#playlists' : '#file', title: backup ? `Backup of ${day(when)}` : name,
+    status: backup ? `Library database, import history and your marks · ${name}` : playlist ? 'Playlist' : name === 'missing.csv' ? 'List of missing songs' : isAlbumList(file) ? 'List of albums' : 'List of songs',
+    actions: row => [backup ? button('Restore', 'outline', {'data-unzip': name}, {off: busy(), name: row}) : '', html`<a class="btn" data-variant="outline" download="${name}" href="/file?name=${encodeURIComponent(name)}">${labelled('Download')}${ofRow('', row)}</a>`]});
+}));

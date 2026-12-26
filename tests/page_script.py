@@ -1,14 +1,19 @@
 """The modules of the page as one script, for tests that read or run it without a server."""
 
 import re
+from collections import Counter
 
 from groovedex import ui
 
-MODULES = ("parts.js", "settings.js")  # Each one after those that it imports.
+MODULES = ("state.js", "parts.js", "settings.js")  # Each one after those that it imports.
 # Lit draws into a real document. Here a template gives its text. test_lit.py has the real one.
 LIT = r"""
 export const nothing = Symbol('nothing');
 export const live = value => value;
+export const guard = (_, draw) => draw();
+export const repeat = (rows, key, row) => [...rows].map((one, at) => { key(one, at); return row(one, at); });
+export const Directive = class {};
+export const directive = () => attributes => Object.assign(new String(Object.entries(attributes).filter(([, value]) => value !== false && value != null).map(([name, value]) => value === true ? name : `${name}="${escaped(value)}"`).join(' ')), {template: true}); // The page has one, for attributes.
 const escaped = value => String(value).replace(/[&<>"']/g, c => `&#${c.charCodeAt(0)};`);
 const written = value => value === nothing || value == null ? '' : Array.isArray(value) ? value.map(written).join('') : value.template ? String(value) : escaped(value);
 export const html = (texts, ...values) => Object.assign(new String(texts.reduce((all, text, at) => {
@@ -20,23 +25,23 @@ export const html = (texts, ...values) => Object.assign(new String(texts.reduce(
   }
   return all + written(value) + text;
 })), {template: true});
-export const render = template => { document.getElementById('view').innerHTML = String(template); };
+export const render = (template, box) => { (box.className === 'lit' ? document.getElementById('view') : box).innerHTML = String(template); };
 """
+
+
+def bare(text: str) -> str:
+    """A module without its imports and exports."""
+    return re.sub(r"^export ", "", re.sub(r"^import .*\n", "", text, flags=re.MULTILINE), flags=re.MULTILINE)
 
 
 def source() -> str:
     """All that is written for the page, without the libraries."""
-    return "\n".join((ui.PAGE / name).read_text() for name in (*MODULES, "page.js"))
+    return "\n".join(bare((ui.PAGE / name).read_text()) for name in (*MODULES, "page.js"))
 
 
 def script() -> str:
-    """Each module in a function of its own, as some names are in more than one."""
-    def joined(text: str) -> str:
-        text = re.sub(r"^import (\{.*\}) from './(.*)';", r"const \1 = modules['\2'];", text, flags=re.MULTILINE)
-        return re.sub(r"^export ", "", text, flags=re.MULTILINE)
-
-    parts = ["'use strict';\nconst modules = {};"]
-    for name, text in (("lit.js", LIT), ("motion.js", "export const animate = () => ({});\nexport const spring = 0;"), *((name, (ui.PAGE / name).read_text()) for name in MODULES)):
-        names = ", ".join(re.findall(r"^export (?:const|function) (\w+)", text, re.MULTILINE))
-        parts.append(f"modules['{name}'] = (() => {{\n{joined(text)}\nreturn {{{names}}};\n}})();")
-    return "\n".join((*parts, joined((ui.PAGE / "page.js").read_text())))
+    """All of it in one scope, so that a test can read and replace everything."""
+    text = "\n".join(("'use strict';", bare(LIT), "const animate = () => ({}), spring = 0;", source()))
+    names = Counter(re.findall(r"^(?:async )?function (\w+)", text, re.MULTILINE))  # JavaScript itself refuses the same `const` twice.
+    assert not [name for name, times in names.items() if times > 1 or re.search(rf"^(?:const|let) {name}\b", text, re.MULTILINE)]
+    return text

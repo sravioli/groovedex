@@ -11,7 +11,9 @@ template. Never HTML as text.
 | `link(label, href, variant, name)`                      | A link that looks like a button. Outside addresses open in a new tab                      |
 | `menu(label, rows, {side, arrow, name})`                | A menu                                                                                    |
 | `art(src, behind)`                                      | A cover, or an icon in its place                                                          |
-| `item({src, title, status, actions, tone, name, href})` | A row. `actions`: a function that gets the name for its buttons                           |
+| `entry(label, attributes, {off, alone, name})`          | A button in a menu. `alone`: only while groovedex does nothing else                       |
+| `item({key, src, title, status, actions, tone, name, href})` | A row. `actions`: a function that gets the name for its buttons. `key`: else `href` or `name` |
+| `kept(rows)`, `keyed(key, row)`                         | Rows that keep their element, by key. `section` does it by itself                         |
 | `section(title, about, rows, action)`                   | A list with a heading, or nothing without rows                                            |
 | `note(title, about, actions)`                           | A notice in the page. `actions` as in `item`                                              |
 | `head`, `tabs`, `finder`, `empty`, `waiting`            | As today                                                                                  |

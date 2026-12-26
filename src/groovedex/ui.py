@@ -85,6 +85,7 @@ PAGE_FILES = {
     "/page.css": ("page.css", "text/css; charset=utf-8"),
     "/page.js": ("page.js", "text/javascript; charset=utf-8"),
     "/parts.js": ("parts.js", "text/javascript; charset=utf-8"),
+    "/state.js": ("state.js", "text/javascript; charset=utf-8"),
     "/settings.js": ("settings.js", "text/javascript; charset=utf-8"),
     "/lit.js": ("vendor/lit.js", "text/javascript; charset=utf-8"),
     "/motion.js": ("vendor/motion.js", "text/javascript; charset=utf-8"),

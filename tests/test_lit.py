@@ -1,13 +1,8 @@
 """Settings in a real browser: Lit, the modules and the policy of the page."""
 
-import json
-import re
-import subprocess
-from html import unescape
-
-from page_browser import serve
+from page_browser import checked
 from test_accessibility import STATE
-from test_redraw import BROWSER, pytestmark  # noqa: F401
+from test_redraw import pytestmark  # noqa: F401
 
 VALUES = {"library": "/<b>lib", "source": "/in", "old": "", "keep": "clean", "server": "", "server_url": "", "slskd_key": True, "genius_token": False, "server_key": False}
 CHECKS = """
@@ -41,16 +36,6 @@ location.hash = '#library'; await until(() => !$('settings')); await open('#sett
 found.back = $('set-library').value === '';
 document.title = JSON.stringify(found);
 """
-
-
-def checked(tmp_path, address, checks, answers, *more):
-    """What the script `checks` found out on the page: it leaves it in the title."""
-    with serve(answers, checks) as url:
-        shown = subprocess.run([BROWSER, "--headless=new", "--no-sandbox", "--disable-gpu", *(more or ["--force-prefers-reduced-motion"]), f"--user-data-dir={tmp_path / 'profile'}", "--virtual-time-budget=8000", "--dump-dom", url + address],
-                               capture_output=True, text=True, timeout=60, check=True).stdout
-    title = unescape(re.search("<title>(.*?)</title>", shown)[1])
-    assert title.startswith("{"), title  # Else the checks did not come to their end.
-    return json.loads(title)
 
 
 def test_settings_in_a_browser(tmp_path):

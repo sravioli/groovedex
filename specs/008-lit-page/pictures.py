@@ -15,8 +15,7 @@ ROOT = Path(__file__).parents[2]
 sys.path[:0] = [str(ROOT / "tests"), str(ROOT / "src")]
 
 import test_accessibility as made  # noqa: E402
-from page_browser import chromium, serve  # noqa: E402
-from test_redraw import BROWSER  # noqa: E402
+from page_browser import BROWSER, chromium, serve  # noqa: E402
 
 IDLE = made.STATE["job"] | {"running": False, "waiting": [], "request": None, "stuck": [], "title": ""}
 VALUES = made.STATE["settings"]["values"] | {"slskd_key": True, "source": "/in", "server": "plex", "server_key": True, "translator_key": True, "translate_to": "it"}
@@ -115,7 +114,7 @@ async function worker() {
     } catch (error) { if (/no answer/.test(error.message) && tried[scene] < 3) { left.push([scene, [server, address, code]]); return worker(); } wrong.push(`${scene}: ${error.message}`); } // Chromium now and then forgets to answer: once more, in a new tab.
   }
 }
-await Promise.all(Array.from({length: 6}, worker));
+await Promise.all(Array.from({length: 12}, worker));
 console.log([...new Set(wrong)].join('\n'));
 process.exit(0);
 """

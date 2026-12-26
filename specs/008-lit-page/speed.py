@@ -9,9 +9,8 @@ from pathlib import Path
 ROOT = Path(__file__).parents[2]
 sys.path[:0] = [str(ROOT / "tests"), str(ROOT / "src")]
 
-from page_browser import chromium, serve  # noqa: E402
+from page_browser import BROWSER, chromium, serve  # noqa: E402
 from test_accessibility import MUSIC, RECENT, STATE  # noqa: E402
-from test_redraw import BROWSER  # noqa: E402
 
 COUNT = int(sys.argv[1]) if len(sys.argv) > 1 else 3000
 ROUNDS = 5

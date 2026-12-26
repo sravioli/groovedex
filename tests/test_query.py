@@ -32,8 +32,8 @@ def test_searches(library, text, titles):
 
 
 def test_the_examples_of_the_page(library):
-    from groovedex import ui
-    script = (ui.PAGE / "page.js").read_text()
+    from page_script import source
+    script = source()
     examples = [text for text, _ in ast.literal_eval(re.search(r"^const EXAMPLES = (\[\[.*\]\]);$", script, re.MULTILINE)[1])]
     assert len(examples) > 5 and [query.songs(library, text) for text in examples]
 

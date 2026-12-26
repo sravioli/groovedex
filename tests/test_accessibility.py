@@ -351,6 +351,22 @@ def test_what_went_wrong_beside_a_task_is_said():
     assert "The music server does not answer" in more and "Kodi &#60;i&#62;is off" in more
 
 
+@pytest.mark.parametrize(("address", "path"), [("#match/%2Fin%2FFour", "/api/matches"), ("#rematch/1", "/api/matches"), (f"#discover/{ID.format(8)}", "/api/discography")])
+def test_a_page_asks_once(address, path):
+    code = ANSWERED + f"answers['/api/matches'] = {{matches: [], song_list: ''}}; answers['/api/discography'] = {{groups: [], time: 1}}; location.hash = {json.dumps(address)}; draw(); draw(); await settle(); draw(); await settle(); return [asked_for.filter(one => one[0] === {json.dumps(path)}).length, view()];"
+    times, html = page(code, job=NEW["job"])
+    assert times == 1 and "<h1" in html
+
+
+def test_a_row_and_its_buttons():
+    names = """const row = item({title: '<b>Uno</b> & "x"', status: 'A <i>', actions: name => [button('Import', 'primary', {'data-x': '<"&>', 'aria-expanded': false, title: null, 'data-yes': true}, {name}), '', button('Off', 'outline', {}, {off: true, name}), menu(dots, [entry('Remove', {}, {alone: true, name})], {name}), link('Open', 'https://x/?a&b', 'ghost', name)]}); """
+    html, bare, twice = page(names + "return [row, item({src: null, title: 'x', actions: () => ['', nothing]}), section('T', '', [row, row], '')];")
+    said = '<b>Uno</b> & "x"'
+    assert Names(html).found == [f"Import: {said}", f"Off: {said}", f"More: {said}", f"Remove (groovedex is busy): {said}"]
+    assert "<i>" not in html and 'data-x="&#60;&#34;&#38;&#62;" data-yes>' in html and "title=" not in html and html.count(" disabled") == 2 and "https://x/?a&#38;b" in html
+    assert "actions" not in bare and 'class="art"' not in bare and twice.count('<div class="item">') == 2
+
+
 def test_each_icon_is_there():
     """A name without a drawing shows nothing, and no error."""
     there = set(re.findall(r'<symbol id="i-([\w-]+)"', (ui.PAGE / "index.html").read_text()))
@@ -408,7 +424,7 @@ def test_past_imports():
 
 
 def test_a_name_begins_with_what_is_seen_and_is_safe():
-    names = Names(page("return item('', '<b>Uno</b> & $& \"x\"', '', button('Import', 'primary', 'data-x'));")).found
+    names = Names(page("return itemText('', '<b>Uno</b> & $& \"x\"', '', buttonText('Import', 'primary', 'data-x'));")).found
     assert names == ['Import: <b>Uno</b> & $& "x"']
 
 

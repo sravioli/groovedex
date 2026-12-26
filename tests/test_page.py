@@ -26,6 +26,7 @@ from types import SimpleNamespace
 import pytest
 from beets.library import Item, Library
 from mutagen.flac import FLAC, Picture
+from page_script import source
 from PIL import Image
 from test_config import as_words, wrong_values
 from test_groovedex import flac, noise
@@ -140,7 +141,7 @@ with records.recording("import", "--json" in sys.argv):
 
 
 def test_the_page_has_a_text_for_every_name():
-    script = (ui.PAGE / "page.js").read_text()
+    script = source()
 
     def keys(name):
         table = re.search(rf"^const {name} = \{{(.*?)\}};", script, re.MULTILINE | re.DOTALL)[1]
@@ -457,7 +458,7 @@ def test_duplicates_with_a_reason_against_them(person):
     found = {row["album"]: row for row in site.state()["duplicates"]}
     assert set(found) == {"Part", "Small"} and found["Small"]["reasons"] == [] and "incomplete (2 of 5" in found["Part"]["reasons"][0]
     assert found["Part"]["kept"]["album"] == "Whole" and found["Part"]["songs"][0]["title"] == "a"
-    assert "Also incomplete" not in (ui.PAGE / "page.js").read_text()  # They are always in the list.
+    assert "Also incomplete" not in source()  # They are always in the list.
 
 
 def test_the_results_stay_for_their_pages(person):

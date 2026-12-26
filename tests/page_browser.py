@@ -3,14 +3,18 @@
 import contextlib
 import http.server
 import json
+import re
+import shutil
 import subprocess
 import tempfile
 import threading
 import time
+from html import unescape
 from pathlib import Path
 
 from groovedex import ui
 
+BROWSER = next(filter(None, map(shutil.which, ("chromium", "chromium-browser", "google-chrome"))), None)
 PIXEL = b'<svg xmlns="http://www.w3.org/2000/svg" width="250" height="250"><rect width="250" height="250" fill="#4a7"/><circle cx="125" cy="125" r="80" fill="#fc5"/></svg>'
 
 
@@ -70,3 +74,13 @@ def chromium(program: str, *more: str):
         finally:
             browser.terminate()
             browser.wait()
+
+
+def checked(tmp_path, address, checks, answers, *more):
+    """What the script `checks` found out on the page: it leaves it in the title."""
+    with serve(answers, checks) as url:
+        shown = subprocess.run([BROWSER, "--headless=new", "--no-sandbox", "--disable-gpu", *(more or ["--force-prefers-reduced-motion"]), f"--user-data-dir={tmp_path / 'profile'}", "--virtual-time-budget=8000", "--dump-dom", url + address],
+                               capture_output=True, text=True, timeout=60, check=True).stdout
+    title = unescape(re.search("<title>(.*?)</title>", shown)[1])
+    assert title.startswith("{"), title  # Else the checks did not come to their end.
+    return json.loads(title)
