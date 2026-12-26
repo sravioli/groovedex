@@ -48,8 +48,11 @@ def test_the_country_of_the_first_artist():
 def plugin():
     before = Item._types
     Item._types = before | more_tags.MoreTagsPlugin.item_types  # As beets does when it loads plugins.
-    yield more_tags.MoreTagsPlugin()  # Once: it adds its fields to MediaFile.
+    yield more_tags.MoreTagsPlugin()
     Item._types = before
+    for field in more_tags.MEDIA:  # A field can be added only once, and tests in parallel may come back to this file.
+        delattr(MediaFile, field)
+        Item._media_fields.discard(field)
 
 
 def test_beets_gets_them_with_the_match(plugin):
