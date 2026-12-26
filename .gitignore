@@ -1,2 +1,5 @@
 __pycache__/
 .venv/
+# Impeccable, the design tool: each developer installs it.
+.claude/skills/impeccable/
+.claude/agents/impeccable-*.md
