@@ -1291,6 +1291,13 @@ class Site:
         except (OSError, MutagenError):  # Not a song that can be read.
             return []
 
+    def language(self, query: dict[str, str]) -> str:
+        """The language that the song says it has, such as `ita`."""
+        try:
+            return MediaFile(self.audio_file(query)).language or ""
+        except (OSError, UnreadableFileError, TypeError):  # Not a song that can be read, or gone meanwhile.
+            return ""
+
     def spectrogram(self, path: str) -> bytes | None:
         # Only tracks groovedex has analyzed: the page cannot make ffmpeg read any other file.
         if path not in Verdicts(self.verdicts_record).entries:
@@ -1429,7 +1436,7 @@ def handler(site: Site, port: int) -> type[BaseHTTPRequestHandler]:
                 if url.path == "/api/job":
                     return self.json(site.job_state(int(query.get("number", -1)), int(query.get("known", 0))))
                 if url.path == "/api/lyrics" and (lines := site.lyrics(query)) is not None:
-                    return self.json({"lines": lines})
+                    return self.json({"lines": lines, "language": site.language(query)})
                 if url.path == "/audio" and (path := site.audio_file(query)):
                     with suppress(FileNotFoundError, PermissionError):
                         return self.audio(path)

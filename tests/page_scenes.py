@@ -17,7 +17,7 @@ ANSWERS = {
     "/api/matches": {"matches": [made.release(at) for at in (1, 2, 3)], "song_list": "1. Uno", "unanswered": ["Discogs"]}, "/api/playlist": CHECKED, "/api/picture": "",
     "/api/discography": {"groups": made.DISCO["groups"], "time": 1e9}, "/api/artists": [one | {"exact": False} for one in made.RECENT], "/api/editions": [EDITION, EDITION | {"year": 2001}],
     "/api/covers": [{"number": 1, "source": "iTunes <i>", "width": 1400, "height": 1400}], "/api/scans": {"scans": [{"what": "Back", "note": "<i>", "small": "/cover?id=1", "large": "/cover?id=1"}]},
-    "/api/lyrics": {"lines": [{"at": 0, "parts": [[0, "Uno "], [1, "two"]]}, {"at": 5, "parts": [[5, "Three <i>"]]}, {"at": None, "parts": []}]}, "/api/auto-log": "\x1b[1;32mDone\x1b[0m <i>"}
+    "/api/lyrics": {"lines": [{"at": 0, "parts": [[0, "Uno "], [1, "two"]]}, {"at": 5, "parts": [[5, "Three <i>"]]}, {"at": None, "parts": []}], "language": "ita"}, "/api/auto-log": "\x1b[1;32mDone\x1b[0m <i>"}
 BUSY = ANSWERS | {"/api/state": STATE | {"job": made.STATE["job"] | {"lines": ["\x1b[1;31mOne\x1b[0m", "Two <i>"], "albums": [{"folder": "/in/One", "step": "gain"}, {"folder": "/in/Two", "step": "failed"}]}}, "/api/job": lambda query, sent: BUSY["/api/state"]["job"]}
 FAILED = ANSWERS | {"/api/state": STATE | {"job": IDLE | {"title": "check", "failed": True, "problems": {"server": [{"path": None, "text": "Kodi <i>"}], "no cover": [{"path": "Muse/Showbiz/01-01 - Uno.flac", "text": ""}]}}}}
 NEW = ANSWERS | {"/api/state": made.NEW}

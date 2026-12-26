@@ -198,13 +198,13 @@ def test_groovedex_goes_away_and_comes_back(tmp_path):
 
 BOXES = """
 const found = {}, $ = one => document.querySelector(one), until = async (what, done) => { for (let i = 0; i < 300 && !done(); i++) await new Promise(go => setTimeout(go, 10)); if (!done()) throw Error(what); };
-const press = data => $(`#view [${data}]`).click(), heading = () => $('#edit-title').textContent;
+const press = data => $(`#view [${data}]`).click(), heading = () => $('#edit-heading').textContent;
 await until('the first album', () => $('#view [data-edit]'));
 
 // Opened again, a dialog shows the second album, and nothing of what was typed for the first.
 press('data-edit'); await until('the dialog', () => $('#edit').open); const first = heading(), name = $('#edit-album').value;
 $('#edit-album').value = 'Typed'; $('#edit-album').dispatchEvent(new Event('input', {bubbles: true}));
-$('#edit-song').value = $('#edit-song').options[1].value; $('#edit-song').dispatchEvent(new Event('input', {bubbles: true})); await until('the song', () => $('#edit-title') && $('#edit-track'));
+$('#edit-song').value = $('#edit-song').options[1].value; $('#edit-song').dispatchEvent(new Event('input', {bubbles: true})); await until('the song', () => $('#edit-heading') && $('#edit-track'));
 found.song = $('#edit-song').selectedIndex === 1 && document.activeElement === $('#edit-song'); $('#edit [data-close]').click(); found.closed = !$('#edit').open;
 location.hash = '#album/2'; await until('the second album', () => $('#view [data-edit="2"]')); press('data-edit'); await until('the dialog again', () => $('#edit').open);
 found.second = heading() !== first && $('#edit-album').value !== 'Typed' && $('#edit-album').value !== name && heading().includes($('#edit-album').value) && $('#edit-song').selectedIndex === 0; $('#edit [data-close]').click();

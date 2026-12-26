@@ -109,21 +109,23 @@ function showVolume() {
 export let lyrics = null;
 let frame = 0, reading = 0;
 const lyricsOf = (lines, translated = []) => !lines.length ? html`<p class="muted">This file has no lyrics. “Get lyrics” in <a href="#library/maintenance">Maintenance</a> looks for them.</p>` : lines.map(({at, parts}, i) => {
-  const words = [...parts.map(([from, text]) => html`<span data-from="${from ?? nothing}">${text}</span>`), ...(translated[i] ? [html`<small>${translated[i]}</small>`] : [])];
+  const words = [...parts.map(([from, text]) => html`<span data-from="${from ?? nothing}">${text}</span>`), ...(translated[i] ? [html`<small lang="${state.settings.values.translate_to || ''}">${translated[i]}</small>`] : [])];
   return at === null ? html`<p>${words.length ? words : '\u00a0'}</p>` : html`<button type="button" data-line="${at}" aria-label="${words.length ? nothing : 'No words'}">${words.length ? words : html`<span>♪</span>`}</button>`;
 });
+// For a screen reader: MusicBrainz says `ita`, a page `it`. Empty is unknown, and not English as the page around it.
+const spoken = language => { try { return ['', 'mul', 'zxx'].includes(language ?? '') ? '' : Intl.getCanonicalLocales(language)[0]; } catch { return ''; } };
 const lineAt = (lines, now) => lines.findLastIndex(({at}) => at !== null && at <= now);
 export async function showLyrics() {
   const song = player.songs[player.at], mine = lyrics = {lines: null, at: -1}, panel = $('lyrics');
   const {translator_key: key, translate_to: to} = state.settings.values, words = () => key && to && mine.lines?.some(line => line.parts.length) ? button(mine.translated ? 'Hide the translation' : 'Translate', 'outline', {'data-translate': true}) : nothing;
-  const show = content => render(html`<h1 class="sr-only">${`Lyrics of ${by(song.title, song.artist)}`}</h1>${words()}<div class="${mine.lines?.some(line => line.at !== null) ? 'timed' : ''}">${content}</div>`, panel);
+  const show = content => render(html`<h1 class="sr-only">${`Lyrics of ${by(song.title, song.artist)}`}</h1>${words()}<div lang="${mine.language ?? nothing}" class="${mine.lines?.some(line => line.at !== null) ? 'timed' : ''}">${content}</div>`, panel);
   panel.hidden = false; $('view').inert = true; reading = 0;
   $('player-lyrics').setAttribute('aria-pressed', true);
   show(html`<p class="muted">Reading the lyrics…</p>`);
-  let lines = [], problem = '';
-  try { ({lines} = await call(song.url.replace('/audio', '/api/lyrics'))); } catch (error) { problem = error.message; }
+  let lines = [], language = '', problem = '';
+  try { ({lines, language} = await call(song.url.replace('/audio', '/api/lyrics'))); } catch (error) { problem = error.message; }
   if (lyrics !== mine) return;
-  mine.lines = lines; mine.url = song.url;
+  mine.lines = lines; if (lines.length) mine.language = spoken(language); mine.url = song.url;
   mine.redraw = () => { show(lyricsOf(lines, mine.translated)); mine.shown = -1; followLyrics(); };
   show(problem ? html`<p class="muted">${`The lyrics cannot be read: ${problem}`}</p>` : lyricsOf(lines));
   if (problem || !lines.length) $('live').textContent = panel.querySelector('div').textContent;

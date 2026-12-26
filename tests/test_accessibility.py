@@ -873,7 +873,7 @@ def test_a_translation_is_under_its_line():
         return [without, plain, under, back, panel.innerHTML, paths.slice(before)];"""
     without, plain, both, back, failed, asked = page(code)
     assert "data-translate" not in without and "Translate" in Names(plain).found and "<small>" not in plain
-    assert "<small>Erste &#60;i&#62;</small>" in both and both.count("<small>") == 2 and "Hide the translation" in Names(both).found
+    assert '<small lang="de">Erste &#60;i&#62;</small>' in both and both.count('<small lang="de">') == 2 and "Hide the translation" in Names(both).found
     assert back == plain == failed and asked[0] == ["/api/translate", {"id": "11"}] and len(asked) == 2
 
 

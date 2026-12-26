@@ -60,7 +60,8 @@ window.measure = (() => {
       for (const [at, a] of boxes.entries()) for (let next = at + 1; next < boxes.length && boxes[next].box.top < a.box.bottom - 4; next++) { const b = boxes[next]; if (a.el !== b.el && a.on === b.on && Math.min(a.box.right, b.box.right) - Math.max(a.box.left, b.box.left) > 2 && Math.min(a.box.bottom, b.box.bottom) - b.box.top > 4) found.push(`${text(a.el)} on ${text(b.el)}`); }
       return [...new Set(found)]; },
     outline: () => { const seen = [...document.querySelectorAll('h1,h2,h3,h4')].filter(el => el.checkVisibility() && !el.closest('dialog,[inert],[data-away]')), levels = seen.map(el => +el.tagName[1]), main = [...document.querySelectorAll('main,[role=main]')].filter(el => el.checkVisibility() && !el.inert);
-      return [...levels.filter(level => level === 1).length === 1 && levels[0] === 1 ? [] : [`h1: ${levels}`], ...seen.filter((el, at) => at && levels[at] > levels[at - 1] + 1).map(text), ...main.length === 1 ? [] : [`${main.length} main`]]; },
+      return [...levels.filter(level => level === 1).length === 1 && levels[0] === 1 ? [] : [`h1: ${levels}`], ...seen.filter((el, at) => at && levels[at] > levels[at - 1] + 1).map(text), ...main.length === 1 ? [] : [`${main.length} main`],
+        ...Object.entries(Object.groupBy(document.querySelectorAll('[id]'), el => el.id)).filter(([, many]) => many.length > 1).map(([id]) => `id twice: ${id}`)]; },
     // With forced colors, what a background said needs an edge.
     marks: () => all().filter(el => el.matches('nav a[aria-current],[aria-pressed=true],.progress,[role=switch],.btn')).flatMap(el => { const edge = part => { const style = getComputedStyle(el, part); return style.content !== 'none' && parseFloat(style.borderTopWidth) && style.borderTopStyle !== 'none' && style.borderTopColor !== 'rgba(0, 0, 0, 0)'; };
       return edge() || edge('::before') || el.querySelector('.tick') ? [] : [text(el)]; }),
@@ -171,7 +172,7 @@ await press('Enter'); await enter('[data-edit]'); await press('Escape'); await t
 await js('const real = window.setTimeout; window.timers = []; window.setTimeout = (work, time, ...more) => { timers.push(time); return real(work, time, ...more); };');
 await enter('[data-ok]'); await tell('undo'); found.undo.push(await js("return [...document.querySelectorAll('#notice button')].map(b => b.innerText).join() + ' ' + timers.includes(8000);"));
 await enter('[data-hush]'); found.undo.push(await js("return document.getElementById('notice').matches(':popover-open');"));
-await enter('[data-playalbum]'); await tell('play'); await enter('#player-lyrics'); await tell('lyrics'); await press('Tab'); await press('Escape'); await tell('lyrics closed');
+await enter('[data-playalbum]'); await tell('play'); await enter('#player-lyrics'); await tell('lyrics'); found.lyrics.push(await js("return document.querySelector('#lyrics [lang]').lang;")); await press('Tab'); await press('Escape'); await tell('lyrics closed');
 await enter('[data-closeplayer]'); await tell('player closed');
 return found;
 """
@@ -185,7 +186,7 @@ def test_the_focus_goes_where_the_person_is_and_what_changes_is_said():
         "back": ["A Choose a match", "#inbox"], "search": ["INPUT#find Search albums, songs or genres", "#library", "1 album"], "nothing": ["INPUT#find Search albums, songs or genres", "#library", "Nothing fits “zzzz”"],
         "all": ["INPUT#find Search albums, songs or genres", "#library", "3 albums"], "album": ["MAIN#view Showbiz", "#album/1"], "menu": ["SUMMARY More", "#album/1"], "edit": ["SUMMARY More", "#album/1"],
         "undo": ["BUTTON Undo", "#album/1", "“Uno” is hidden", "Undo,Close false", False],
-        "play": ["BUTTON Stop", "#album/1", "Playing: Uno by Muse, 16/44.1"], "lyrics": ["DIV#lyrics Lyrics", "#album/1"], "lyrics closed": ["BUTTON#player-lyrics Lyrics", "#album/1"], "player closed": ["MAIN#view Showbiz", "#album/1"]}
+        "play": ["BUTTON Stop", "#album/1", "Playing: Uno by Muse, 16/44.1"], "lyrics": ["DIV#lyrics Lyrics", "#album/1", "it"], "lyrics closed": ["BUTTON#player-lyrics Lyrics", "#album/1"], "player closed": ["MAIN#view Showbiz", "#album/1"]}
 
 
 # Each option in Settings, by hand: it works at once, stays after a reload, and has nothing to do with "Save".

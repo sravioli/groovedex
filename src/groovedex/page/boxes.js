@@ -86,7 +86,7 @@ export function drawEdit() {
   const names = Object.keys(editing.before), byHand = names.filter(name => (s ? [s] : a.songs).some(s => s.edited.includes(name)));
   for (const name of names) form[`edit-${name}`] = editing.before[name];
   const more = name => ({value: editing.before[name], ...(['year', 'track', 'disc'].includes(name) ? {inputmode: 'numeric', pattern: '[0-9]+'} : {}), required: ['title', 'artist', 'album', 'albumartist'].includes(name)});
-  render(html`<header><h2 id="edit-title">${`Edit “${a.album}”`}</h2><p class="muted">The files, the folder and the playlists follow. Your change stays when groovedex gets new tags or a better copy.</p></header>
+  render(html`<header><h2 id="edit-heading">${`Edit “${a.album}”`}</h2><p class="muted">The files, the folder and the playlists follow. Your change stays when groovedex gets new tags or a better copy.</p></header>
     <form id="editor"><div class="field"><label for="edit-song">What to change</label><select id="edit-song"><option value="">The album</option>${a.songs.map(s => html`<option value="${s.id}" ?selected=${String(s.id) === editing.song}>${`${s.number || '?'}. ${s.title}`}</option>`)}</select></div>
     ${names.map(name => html`${field(`edit-${name}`, EDITS[name], name === 'genres' ? 'Separate them with a semicolon.' : byHand.includes(name) ? 'You changed this.' : '', more(name))}${byHand.includes(name) ? html`<div>${button('Take back', 'outline', {'data-takeback': name}, {off: busy(), name: EDITS[name]})}</div>` : nothing}`)}
     <footer>${shut('ghost', 'Cancel')}<button class="btn" ?disabled=${!!busy()}>${busy() ? 'groovedex is busy' : 'Save'}</button></footer></form>`, cleared($('edit')));

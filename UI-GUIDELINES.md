@@ -44,6 +44,7 @@ All in `src/groovedex/page/`. A new file also goes into `PAGE_FILES` of `ui.py` 
 | `grid.js`                                                                                        | The lists of albums, drawn in parts                       |
 | `boxes.js`                                                                                       | The dialogs                                               |
 | `player.js`                                                                                      | The player and the lyrics                                 |
+| `looks.js`                                                                                       | The choices in Accessibility, before the first drawing    |
 | `page.js`                                                                                        | `draw()`, the task box, notices, requests, presses        |
 
 ## Icons

@@ -1122,11 +1122,11 @@ def test_only_what_the_page_lists_can_be_heard(songs, person):
 @pytest.mark.skipif(not shutil.which("ffmpeg"), reason="needs ffmpeg")
 def test_the_lyrics_of_a_song(songs, person):
     (person / "lib/Alb/1.flac").unlink()
-    noise(person / "lib/Alb/1.flac", seconds=1, title="One", lyrics="[00:01.00]<00:01.00>One <00:01.50>two")
+    noise(person / "lib/Alb/1.flac", seconds=1, title="One", lyrics="[00:01.00]<00:01.00>One <00:01.50>two", language="ita")
     with served(songs.site) as ask:
         status, found, _ = fetch(ask, "/api/lyrics?id=1")
-        assert (status, json.loads(found)) == (200, {"lines": [{"at": 1.0, "parts": [[1.0, "One "], [1.5, "two"]]}]})
-        assert json.loads(fetch(ask, "/api/lyrics?replaced=Art/Old/1%20%26%202.mp3")[1]) == {"lines": []}  # Not a real song.
+        assert (status, json.loads(found)) == (200, {"lines": [{"at": 1.0, "parts": [[1.0, "One "], [1.5, "two"]]}], "language": "ita"})
+        assert json.loads(fetch(ask, "/api/lyrics?replaced=Art/Old/1%20%26%202.mp3")[1]) == {"lines": [], "language": ""}  # Not a real song.
         for query in ("id=2", "id=3", "id=99", "", "replaced=record.json", "path=1.flac"):  # As for the sound.
             assert fetch(ask, f"/api/lyrics?{query}")[0] == 404, query
 
@@ -1147,7 +1147,7 @@ def test_songs_that_wait_for_the_import(person):
             ("Uno", "Art", "16/44.1", str(new), "b.flac"), ("Two", "Guest", "16/44.1", str(new), "CD2/a & b.flac"), ("x", "Art", "MP3", str(other), "x.mp3")]
         where = urllib.parse.urlencode({"folder": str(new), "file": "CD2/a & b.flac"})
         assert fetch(ask, f"/audio?{where}", "bytes=0-3")[:2] == (206, b"fLaC")
-        assert json.loads(fetch(ask, f"/api/lyrics?{where}")[1]) == {"lines": [{"at": None, "parts": [[None, "Hi"]]}]}
+        assert json.loads(fetch(ask, f"/api/lyrics?{where}")[1]) == {"lines": [{"at": None, "parts": [[None, "Hi"]]}], "language": ""}
         for folder, file in ((new, "../../private.flac"), (new, str(person / "private.flac")), (new, "link.flac"), (person, "private.flac"), (new, ""), (new, "CD2"), (new, "gone.flac"), ("", "private.flac"),
                              (person / "in/../", "private.flac")):
             assert fetch(ask, f"/audio?{urllib.parse.urlencode({'folder': folder, 'file': file})}")[0] == 404, (folder, file)
