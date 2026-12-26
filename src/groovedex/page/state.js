@@ -133,6 +133,7 @@ export const answered = (name, value) => answers[name]?.path === PATHS[name](val
 
 // What the player can play, and the buttons for it.
 export const songAt = (title, artist, quality, at, album) => ({title, artist, quality, album, url: `/audio?${at}`}); // `album`: its name, and its number in the library or its cover.
+export const awaited = key => player?.key === key && !player.songs.length; // groovedex still looks for the songs.
 export const plays = song => !player?.compare && player?.songs[player.at]?.url === song.url;
 export const songsIn = a => a.songs.map(s => songAt(s.title, s.artist || a.artist, s.quality, `id=${s.id}`, {id: a.id, name: a.album}));
 export const suspectSong = s => songAt(s.title, s.artist, s.quality, `id=${s.item}`, {id: s.album_id, name: s.album});

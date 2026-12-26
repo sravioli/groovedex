@@ -5,7 +5,7 @@ from collections import Counter
 
 from groovedex import ui
 
-MODULES = ("state.js", "parts.js", "settings.js", "playlists.js")  # Each one after those that it imports.
+MODULES = ("state.js", "parts.js", "settings.js", "playlists.js", "discover.js")  # Each one after those that it imports.
 # Lit draws into a real document. Here a template gives its text. test_lit.py has the real one.
 LIT = r"""
 export const nothing = Symbol('nothing');

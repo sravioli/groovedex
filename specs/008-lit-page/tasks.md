@@ -51,7 +51,7 @@ With the first section that needs it, a part that several sections use goes to `
 `page/state.js` (research 6).
 
 - [x] T008 [US1] Move Playlists to `page/playlists.js`: `playlist`, `songLists`, `result`, `fromConcert`, `recommended`, `playlistTools`. Take out `part`, if nothing uses it
-- [ ] T009 [US1] Move Discover to `page/discover.js`: `discover`, `forYou`, `lackingAlbums`, `listenTo`, `LOADING`. Key of a release or an artist: its ID
+- [x] T009 [US1] Move Discover to `page/discover.js`: `discover`, `forYou`, `lackingAlbums`, `listenTo`, `LOADING`. Key of a release or an artist: its ID
 - [ ] T010 [US1] Move the Inbox to `page/inbox.js`: `inbox`, `importRows`, `onTheWay`, `lookingRows`, `imports`, `replaced`, `otherFolders`, `hearOld`. Key of a row: its folder, or the ID of the download
 - [ ] T011 [US1] Move the choice of a release to `page/matches.js`: `match`, `rematch`, `releases`, `reasonsOf`
 - [ ] T012 [US1] Move the tabs of Library to `page/library.js`: `attention`, `duplicates`, `checkedLibrary`, `compared`, `numbers`, `maintenance`, "Left to rebuild", `libraryTabs`, `noLibrary`. Key of a row: the path or the folder
