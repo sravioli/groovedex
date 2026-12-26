@@ -45,11 +45,12 @@ function noticesOf(a) {
 
 function songsOfAlbum(a) {
   const several = a.songs.at(-1)?.disc > 1, place = (disc, number) => `${several ? `${disc}-` : ''}${number || ''}`, songs = songsIn(a), row = missing().find(row => row.of === a);
+  const suspect = s => html`<span class="badge warn" data-variant="outline" title="${s.notes.join('; ')}">${icon('alert')}Suspect</span>`, lost = html`<span class="badge warn" data-variant="outline">${icon('missing')}Missing</span>`;
   // The missing songs in their places. Their titles only if there is one for each gap.
   const gaps = a.holes.map((hole, i) => ({at: hole.includes('-') ? hole.split('-').map(Number) : [1, Number(hole)], title: row?.songs.length === a.holes.length ? row.songs[i].title : 'Missing song'}));
-  const lines = [...a.songs.map((s, i) => ({at: [s.disc, s.number], row: html`<tr><td>${hearFrom(a, songs[i], i, place(s.disc, s.number))}</td><td>${s.title}${s.artist ? html` <span class="muted">${s.artist}</span>` : nothing}</td><td>${s.notes.length ? html`<span class="badge warn" data-variant="outline" title="${s.notes.join('; ')}">${icon('alert')}Suspect</span>` : nothing}</td><td>${s.quality}</td><td>${clock(s.seconds)}</td><td class="muted">${s.plays === null ? nothing : html`<span class="sr-only">Played </span>${`${s.plays}×`}`}</td><td>${marksOf(s, 'song', s.title)}</td></tr>`})),
-    ...gaps.map(({at, title}) => ({at, row: html`<tr><td>${place(...at)}</td><td class="lost">${title}</td><td><span class="badge warn" data-variant="outline">${icon('missing')}Missing</span></td><td></td><td></td><td></td><td></td></tr>`}))].sort((p, q) => p.at[0] - q.at[0] || p.at[1] - q.at[1]);
-  return html`<table class="songs heard">${columns('Number', 'Title', 'Note', 'Quality', 'Length', 'Stars')}<tbody>${kept(lines.map(({at, row}) => keyed(at.join('-'), row)))}</tbody></table>`;
+  const lines = [...a.songs.map((s, i) => ({at: [s.disc, s.number], row: html`<tr><td>${hearFrom(a, songs[i], i, place(s.disc, s.number))}</td><td>${s.title}${s.artist ? html` <span class="muted">${s.artist}</span>` : nothing}<span class="under">${s.notes.length ? suspect(s) : nothing}${s.quality}</span></td><td>${s.notes.length ? suspect(s) : nothing}</td><td>${s.quality}</td><td>${clock(s.seconds)}</td><td class="muted">${s.plays === null ? nothing : html`<span class="sr-only">Played </span>${`${s.plays}×`}`}</td><td>${marksOf(s, 'song', s.title)}</td></tr>`})),
+    ...gaps.map(({at, title}) => ({at, row: html`<tr><td>${place(...at)}</td><td class="lost">${title}<span class="under">${lost}</span></td><td>${lost}</td><td></td><td></td><td></td><td></td></tr>`}))].sort((p, q) => p.at[0] - q.at[0] || p.at[1] - q.at[1]);
+  return html`<div class="fit"><table class="songs heard">${columns('Number', 'Title', 'Note', 'Quality', 'Length', 'Stars')}<tbody>${kept(lines.map(({at, row}) => keyed(at.join('-'), row)))}</tbody></table></div>`;
 }
 
 function aboutOf(a, known) {

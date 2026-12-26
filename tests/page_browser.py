@@ -121,7 +121,7 @@ async function worker() {
   for (const domain of ['Page', 'Runtime', 'Accessibility']) await send(`${domain}.enable`);
   await send('Page.addScriptToEvaluateOnNewDocument', {source: FIRST});
   await send('Emulation.setTimezoneOverride', {timezoneId: 'UTC'}); await send('Emulation.setFocusEmulationEnabled', {enabled: true});
-  const look = (width, theme, {touch = false, ...media} = {}) => Promise.all([send('Emulation.setDeviceMetricsOverride', {width, height: 1000, deviceScaleFactor: 1, mobile: touch}), send('Emulation.setTouchEmulationEnabled', {enabled: touch}),
+  const look = (width, theme, {touch = false, height = 1000, ...media} = {}) => Promise.all([send('Emulation.setDeviceMetricsOverride', {width, height, deviceScaleFactor: 1, mobile: touch}), send('Emulation.setTouchEmulationEnabled', {enabled: touch}),
     send('Emulation.setEmulatedMedia', {features: Object.entries({'prefers-color-scheme': theme, 'prefers-reduced-motion': 'reduce', 'prefers-contrast': 'no-preference', 'forced-colors': 'none', ...media}).map(([name, value]) => ({name, value}))})]);
   while (left.length) {
     const [scene, [server, address, steps]] = left.shift();

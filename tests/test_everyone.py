@@ -14,6 +14,7 @@ pytestmark = pytest.mark.skipif(not BROWSER or not shutil.which("node"), reason=
 # Runs in the page. Each function gives back what is below its limit.
 MEASURE = r"""
 window.measure = (() => {
+  let sizes;
   const name = el => el.tagName.toLowerCase() + (el.id ? '#' + el.id : '') + [...el.classList].map(one => '.' + one).join('') + (el.dataset.variant ? `[${el.dataset.variant}]` : ''), text = el => `${name(el)} "${(el.innerText || el.value || el.getAttribute('aria-label') || '').trim().slice(0, 24)}"`;
   const up = function* (el) { for (; el; el = el.parentElement) yield el; };
   // In a dialog only the dialog counts: the page behind it cannot be used.
@@ -35,18 +36,31 @@ window.measure = (() => {
       return el.matches('input:not([type=range],[type=checkbox],[type=radio],[type=file]),select,textarea') ? against(el, style.borderTopColor, 3, around) : el.matches('svg.icon') && !el.closest('.art') ? against(el, style.color, 3) : []; }),
     targets: least => all().filter(el => el.matches('a[href],button,input,select,textarea,summary') && !off(el)).flatMap(el => {
       // The label of a tick box can be pressed too. A link in the middle of a sentence may be as high as its line.
-      const sentence = getComputedStyle(el).display === 'inline' && says(el.parentElement), box = (el.matches('[type=checkbox],[type=radio],[type=file]') && el.closest('label') || el).getBoundingClientRect();
+      const sentence = getComputedStyle(el).display === 'inline' && says(el.parentElement), wide = getComputedStyle(el, '::after'), row = wide.content !== 'none' && wide.position === 'absolute' && wide.inset === '0px' && el.offsetParent; // Such as a row that can be pressed anywhere.
+      const box = (el.matches('[type=checkbox],[type=radio],[type=file]') && el.closest('label') || row || el).getBoundingClientRect();
+      if (el.id === 'player-album' && least > 24) return []; // The song above it leads to the same place.
       return !sentence && Math.min(box.width, box.height) < least - .5 ? [`${text(el)} ${Math.round(box.width)}x${Math.round(box.height)}`] : []; }),
     wide: () => { const clipped = el => [...up(el.parentElement)].some(one => getComputedStyle(one).overflowX !== 'visible');
-      return document.documentElement.scrollWidth > innerWidth ? [`page ${document.documentElement.scrollWidth}`, ...all().filter(el => el.getBoundingClientRect().right > innerWidth + 1 && !clipped(el)).map(text)] : []; },
+      // The text too: a long address runs out of its box. What is fixed does not make the page wider.
+      const range = document.createRange(), right = el => Math.max(el.getBoundingClientRect().right, ...[...el.childNodes].filter(node => node.nodeType === 3 && node.data.trim()).map(node => { range.selectNodeContents(node); return range.getBoundingClientRect().right; }));
+      return [...document.documentElement.scrollWidth > innerWidth ? [`page ${document.documentElement.scrollWidth}`] : [], ...all().filter(el => right(el) > innerWidth + 1 && !clipped(el)).map(text)]; },
+    // How much of the window the bars cover that stay in place.
+    bars: () => { const high = all().filter(el => getComputedStyle(el).position === 'fixed' && !el.matches('dialog,#notice,#lyrics,.menu *')).reduce((sum, el) => sum + el.offsetHeight, 0); return high > innerHeight * .42 ? [`${high} of ${innerHeight}`] : []; },
     // Text that its own box or one around it cuts off, without a way to scroll there.
     cut: () => all().filter(el => says(el) && !el.matches('select,.art *')).flatMap(el => { const range = document.createRange(); range.selectNodeContents(el); const mine = range.getBoundingClientRect();
       for (const one of up(el)) { const style = getComputedStyle(one), box = one.getBoundingClientRect(); if (style.position === 'fixed' && one !== el) break;
         const x = ['hidden', 'clip'].includes(style.overflowX), y = ['hidden', 'clip'].includes(style.overflowY); if (one.matches('html,body')) break;
         if (/auto|scroll/.test(style.overflowX + style.overflowY)) break;
         if (x && (mine.right > box.right + 1.5 || mine.left < box.left - 1.5) || y && (mine.bottom > box.bottom + 3 || mine.top < box.top - 3)) return [`${text(el)} in ${name(one)}`]; }
-      return []; }),
-    sizes: () => all().filter(says).map(el => [text(el), parseFloat(getComputedStyle(el).fontSize)]),
+      const words = [...el.childNodes].filter(node => node.nodeType === 3 && node.data.trim()).flatMap(node => { range.selectNodeContents(node); return [...range.getClientRects()]; }), lines = new Set(words.map(one => Math.round(one.top))).size; // A column so narrow that words break into letters.
+      return lines > 2 && Math.max(...words.map(one => one.width)) < 2.5 * parseFloat(getComputedStyle(el).fontSize) ? [`${text(el)} squeezed`] : []; }),
+    // Texts that lie on each other. What floats above the page (a menu, the bar of a phone) may cover it.
+    over: () => { const layer = el => [...up(el)].find(one => /fixed|sticky/.test(getComputedStyle(one).position) || one.matches('.menu>div')), found = [];
+      const boxes = all().filter(el => says(el) && !el.matches('select,.number *')).flatMap(el => [...el.childNodes].filter(node => node.nodeType === 3 && node.data.trim()).flatMap(node => { const range = document.createRange(); range.selectNodeContents(node); return [...range.getClientRects()].map(box => ({el, box, on: layer(el)})); })).sort((a, b) => a.box.top - b.box.top);
+      for (const [at, a] of boxes.entries()) for (let next = at + 1; next < boxes.length && boxes[next].box.top < a.box.bottom - 4; next++) { const b = boxes[next]; if (a.el !== b.el && a.on === b.on && Math.min(a.box.right, b.box.right) - Math.max(a.box.left, b.box.left) > 2 && Math.min(a.box.bottom, b.box.bottom) - b.box.top > 4) found.push(`${text(a.el)} on ${text(b.el)}`); }
+      return [...new Set(found)]; },
+    remember: () => { sizes = new Map(all().filter(says).map(el => [el, parseFloat(getComputedStyle(el).fontSize)])); },
+    small: () => [...sizes].filter(([el, size]) => el.checkVisibility() && parseFloat(getComputedStyle(el).fontSize) < size * 1.99).map(([el]) => text(el)),
   };
 })();
 """
@@ -55,15 +69,15 @@ const found = {}, ask = code => js(`return ${code};`), rest = () => js('await ne
 await send('Runtime.evaluate', {expression: more});
 for (const theme of ['light', 'dark']) { await look(1440, theme); await rest(); found[`texts ${theme}`] = await ask('measure.texts()'); found[`edges ${theme}`] = await ask('measure.edges()'); }
 await look(1440, 'light'); await rest(); found.mouse = await ask('measure.targets(24)');
-await look(390, 'light', {touch: true}); await rest(); found.coarse = await ask("matchMedia('(pointer: coarse)').matches"); found.touch = await ask('measure.targets(44)');
-await look(320, 'light'); await rest(); found.wide = await ask('measure.wide()'); found['cut 320'] = await ask('measure.cut()');
+await look(390, 'light', {touch: true}); await rest(); found.coarse = await ask("matchMedia('(pointer: coarse)').matches"); found.touch = await ask('measure.targets(44)'); found['cut touch'] = await ask('measure.cut()');
+await look(320, 'light'); await rest(); found.wide = await ask('measure.wide()'); await look(320, 'light', {height: 256}); await rest(); found['bars 400%'] = await ask('measure.bars()'); found['cut 320'] = [...await ask('measure.cut()'), ...await ask('measure.over()')];
 for (const width of [1440, 390]) {
-  await look(width, 'light'); await rest(); const before = await ask('measure.sizes()');
+  await look(width, 'light'); await rest(); await ask('measure.remember()');
   await js("document.documentElement.style.fontSize = '200%'"); await rest();
-  const after = await ask('measure.sizes()'); found[`small ${width}`] = before.filter(([, size], at) => !(after[at]?.[1] >= size * 1.99)).map(([name]) => name);
-  found[`cut large ${width}`] = await ask('measure.cut()'); found[`wide large ${width}`] = await ask('measure.wide()');
+  found[`small ${width}`] = await ask('measure.small()');
+  found[`cut large ${width}`] = [...await ask('measure.cut()'), ...await ask('measure.over()')]; found[`wide large ${width}`] = await ask('measure.wide()'); if (width === 390) found['bars large'] = await ask('measure.bars()');
   await js(`document.documentElement.style.fontSize = ''; const sheet = new CSSStyleSheet(); sheet.replaceSync('*{line-height:1.5!important;letter-spacing:.12em!important;word-spacing:.16em!important}p{margin-bottom:2em!important}'); document.adoptedStyleSheets = [sheet];`); await rest();
-  found[`cut apart ${width}`] = await ask('measure.cut()'); await js('document.adoptedStyleSheets = [];');
+  found[`cut apart ${width}`] = [...await ask('measure.cut()'), ...await ask('measure.over()')]; await js('document.adoptedStyleSheets = [];');
 }
 return found;
 """
@@ -83,13 +97,8 @@ def found(tmp_path_factory):
     return scenes
 
 
-def later(*names: str, task: str):
-    return [pytest.param(name, marks=pytest.mark.xfail(strict=True, reason=f"{task} of specs/009-polish/tasks.md")) for name in names]
-
-
-@pytest.mark.parametrize("what", [
-    "texts light", "texts dark", "edges light", "edges dark", *later("mouse", "touch", task="T008"), *later("wide", "cut 320", task="T007"),
-    *later("small 1440", "small 390", task="T005"), "cut large 1440", "wide large 1440", *later("cut large 390", "wide large 390", task="T006"), "cut apart 1440", "cut apart 390"])
+@pytest.mark.parametrize("what", ["texts light", "texts dark", "edges light", "edges dark", "mouse", "touch", "wide", "cut 320", "cut touch", "small 1440", "small 390", "cut large 1440", "cut large 390",
+                                  "wide large 1440", "wide large 390", "cut apart 1440", "cut apart 390", "bars large", "bars 400%"])
 def test_everyone_can_use_it(found, what):
     below = {}
     for scene, limits in found.items():

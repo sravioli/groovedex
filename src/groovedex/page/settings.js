@@ -40,7 +40,7 @@ export function settings({state, form, edited, busy}) {
     ${byItself(state.setup ? state.setup.timer : true)}
     ${state.setup ? nothing : card('archive', 'Old library', 'The library that this one replaces. Sets up the “Left to rebuild” filter in Library.', ['old'], {fields: only(input('old'))})}`);
   const byItself = timer => card('import', 'Import new folders by themselves', timer ? 'Every 5 minutes, sure matches only. Folders wait until nothing new arrived for half an hour.' : 'This needs systemd, which is not here.', ['auto'],
-    {control: html`<input class="input" type="checkbox" role="switch" id="set-auto" ?disabled=${!timer} .checked=${live(!!(form['set-auto'] ?? state.settings.auto))}>`});
+    {control: html`<label class="hit"><input class="input" type="checkbox" role="switch" id="set-auto" ?disabled=${!timer} .checked=${live(!!(form['set-auto'] ?? state.settings.auto))}></label>`});
   const versions = () => topic('What to keep', 'When a song or album exists in several versions', html`
     ${choice('note', 'Version of a song', 'For missing songs and duplicate albums.', 'keep', [['', 'No preference'], ['explicit', 'Explicit (album version)'], ['clean', 'Clean'], ['radio', 'Radio edit']])}
     ${choice('double', 'Edition of an album', 'For duplicate albums.', 'prefer', [['', 'Default (the larger edition)'], ['deluxe', 'The larger edition'], ['standard', 'The standard edition']])}`);

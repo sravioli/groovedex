@@ -826,7 +826,10 @@ document.addEventListener('keydown', event => {
   if (step) { event.preventDefault(); $('audio').currentTime = Math.max(0, $('audio').currentTime + step); }
 });
 $('log').addEventListener('close', () => { oldLog = null; drawJob(job); });
-new ResizeObserver(() => document.documentElement.style.setProperty('--below', `${$('side').offsetHeight}px`)).observe($('side')); // On a phone, "Save" stays above it.
+// On a phone, "Save" stays above the bars. Where they would cover too much of a small window, or with large text, they stand at the top instead.
+const measureBars = () => { const high = $('side').offsetHeight, root = document.documentElement, tall = high > innerHeight * .4; root.toggleAttribute('data-tall', tall); root.style.setProperty('--below', `${tall ? 0 : high}px`); };
+new ResizeObserver(measureBars).observe($('side'));
+addEventListener('resize', measureBars);
 setInterval(look, 5000);
 setInterval(() => { if (state?.automatic && !document.hidden && !busy()) load(); }, 60000); // The timer imports without this page.
 // Until the library is there: the page in its shape, so that nothing jumps.

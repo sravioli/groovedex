@@ -78,8 +78,8 @@ export function cards({groups, group, news}, there = new Map(groups)) {
 
 function songsThatFit(ids, albums) {
   const places = new Map(albums.flatMap(a => { const songs = songsIn(a); return a.songs.map((s, i) => [s.id, {a, s, i, song: songs[i]}]); })), rows = ids.filter(id => places.has(id)).map(id => places.get(id));
-  return rows.length ? html`<section class="section"><div class="title"><h2>Songs</h2><span class="muted">${plural(rows.length, 'song')}</span></div><table class="songs heard">${columns('Play', 'Title', 'Album', 'Quality', 'Length')}<tbody>${kept(firstOf('songs that fit', rows).map(({a, s, i, song}) => keyed(s.id,
-    html`<tr><td>${hearFrom(a, {...song, title: songName({title: s.title, album: a.album})}, i, s.number || '')}</td><td>${s.title} <span class="muted">${s.artist || a.artist}</span></td><td><a class="inline" href="#album/${a.id}">${a.album}</a></td><td>${s.quality}</td><td>${clock(s.seconds)}</td></tr>`)))}</tbody></table>${rest('songs that fit', rows)}</section>` : nothing;
+  return rows.length ? html`<section class="section"><div class="title"><h2>Songs</h2><span class="muted">${plural(rows.length, 'song')}</span></div><div class="fit"><table class="songs heard">${columns('Play', 'Title', 'Album', 'Quality', 'Length')}<tbody>${kept(firstOf('songs that fit', rows).map(({a, s, i, song}) => keyed(s.id,
+    html`<tr><td>${hearFrom(a, {...song, title: songName({title: s.title, album: a.album})}, i, s.number || '')}</td><td>${s.title} <span class="muted">${s.artist || a.artist}</span><span class="under"><a class="inline" href="#album/${a.id}">${a.album}</a>${s.quality}</span></td><td><a class="inline" href="#album/${a.id}">${a.album}</a></td><td>${s.quality}</td><td>${clock(s.seconds)}</td></tr>`)))}</tbody></table></div>${rest('songs that fit', rows)}</section>` : nothing;
 }
 
 // ---- What needs a look
@@ -119,7 +119,7 @@ function duplicates() {
   return page(html`${waitNote()}<div class="section">${kept(rows.map(row => {
     const id = `dup ${row.folder}`, open = unfolded.has(id), name = by(row.album, row.artist);
     const line = [row.year || '', plural(row.tracks, 'song'), row.lost.length ? `in place of it: ${row.kept.album}, ${plural(row.kept.tracks, 'song')}` : `all are also in ${row.kept.album}, ${plural(row.kept.tracks, 'song')}`].filter(Boolean).join(' · ');
-    return keyed(row.folder, html`<div class="pick"><input class="input" type="checkbox" data-tick="${row.folder}" aria-label="Remove ${name}" .checked=${live(ticked(row))}><div class="item open">${art(cover(row))}<div class="text"><b>${name}</b><span class="muted">${line}</span>
+    return keyed(row.folder, html`<div class="pick"><label class="hit"><input class="input" type="checkbox" data-tick="${row.folder}" aria-label="Remove ${name}" .checked=${live(ticked(row))}></label><div class="item open">${art(cover(row))}<div class="text"><b>${name}</b><span class="muted">${line}</span>
       ${row.reasons.length ? html`<span class="warn">${upper(row.reasons.join('; '))}</span>` : nothing}${row.lost.length ? html`<span class="warn">${`You would lose: ${list(row.lost)}`}</span>` : nothing}</div><div class="actions">${button(open ? 'Hide songs' : 'Compare songs', 'outline', {'data-unfold': id, 'aria-expanded': String(open)}, {name})}</div>${open ? html`<div class="inner">${row.songs.map(s => html`<div><b>${s.title}</b><span class="${s.kept ? 'muted' : 'warn'}">${s.kept ? `${s.quality} here, ${s.kept} there` : `${s.quality}, only here`}</span></div>`)}</div>` : nothing}</div></div>`);
   }))}</div><p class="muted">Removed files go to the Inbox, under Replaced files. You can restore them from there.</p>`);
 }

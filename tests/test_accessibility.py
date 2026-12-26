@@ -74,7 +74,7 @@ def test_a_count_has_the_color_of_its_link():
 
 def test_the_focus_is_not_behind_the_bar_of_a_phone():
     phone = CSS.split("@media(max-width:767px){")[1]
-    room, bar = (int(re.search(pattern, phone)[1]) for pattern in (r"scroll-padding-bottom:(\d+)px", r"main{padding:20px 16px (\d+)px"))
+    room, bar = (int(re.search(pattern, phone)[1]) for pattern in (r"scroll-padding-bottom:(\d+)rem", r"main{padding:20px 16px (\d+)rem"))
     assert room >= bar
 
 

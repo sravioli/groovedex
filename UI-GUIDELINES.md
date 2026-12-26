@@ -126,7 +126,10 @@ even AAA does not reach every person. So a report that someone cannot use someth
 | A window 320 px wide, which is also 400% zoom         | No scrolling sideways         | 1.4.10      |
 | Wider lines, words and letters, set by the person     | Nothing is cut off or covered | 1.4.12      |
 
-- Sizes of text are in `rem`, so that they follow the text size of the browser.
+- Sizes of text, its lines, icons and what holds text are in `rem`, so that they follow the text size of the browser. Borders, gaps and
+  covers are in `px`.
+- The bars of a phone stay in view only while they take less than 40% of the window: `measureBars()` in `page.js`.
+- A table of songs asks for its own width, in `rem` (`.fit`): with little room, note and quality stand below the title.
 - Color is never the only sign: "Suspect" also has an icon and a word.
 - A picture that says something has a text. One that only decorates is hidden from screen readers.
 
@@ -176,9 +179,6 @@ Found on 2026-12-26. Whoever repairs one takes it off this list. New work must n
 
 - "Accessibility" in Settings does not exist; only the theme can be chosen.
 - `prefers-contrast` and `forced-colors` have no rules and were never tried.
-- Text is sized in `px`, so it follows zoom but not the text size of the browser.
-- Targets on a phone are at least 40 px high, not 44. With a mouse, some links and tick boxes are 16 to 20 px high, not 24.
-- At 320 px, the songs of an album and a download in progress need scrolling sideways.
 - There is no "Skip to the content".
 - Nobody has used the page with a screen reader. The tests check names, not how it is to use.
 
