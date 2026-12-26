@@ -18,7 +18,7 @@ BASE = (ui.PAGE / "vendor/basecoat.css").read_text()
 ID = "{}c9f1380-2516-4fc9-a3e6-f9f61941d090"
 
 
-# ---- Contrast (WCAG 2.2, 1.4.3)
+# ---- Contrast (WCAG 2.2, 1.4.6)
 
 def variables(theme: str) -> dict[str, str]:
     """The colors of the theme: those of Basecoat, with ours on top."""
@@ -62,7 +62,7 @@ def test_small_text_can_be_read(theme):
     for rule, backgrounds in TEXTS.items():
         name = re.search(rf"{re.escape(rule)}{{[^}}]*?(?<![\w-])color:var\(--([\w-]+)\)", CSS)[1]
         for background in backgrounds:
-            assert contrast(colors[name], colors[background]) >= 4.5, (rule, name, background)
+            assert contrast(colors[name], colors[background]) >= 7, (rule, name, background)
 
 
 def test_a_count_has_the_color_of_its_link():

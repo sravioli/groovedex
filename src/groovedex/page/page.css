@@ -1,9 +1,10 @@
 /* The layout of groovedex. Buttons, fields, badges, tabs and colors come from Basecoat (basecoat.css). */
 @font-face{font-family:Geist;src:url(/geist.woff2) format("woff2");font-weight:100 900;font-display:swap}
 @font-face{font-family:"Geist Mono";src:url(/geist-mono.woff2) format("woff2");font-weight:100 900;font-display:swap}
-:root{--warning:#b45309}
+/* Text has 7:1 to all that it stands on (WCAG 1.4.6). */
+:root{--warning:#8a3b0c;--muted-foreground:#525252;--destructive:#a51515}
 :root:not(.dark){--ring:#737373}
-.dark{--warning:#fbbf24}
+.dark{--warning:#fbbf24;--muted-foreground:#b3b3b3;--destructive:#ff8a8c}
 [hidden]{display:none!important}
 html{scroll-behavior:auto} /* Basecoat scrolls smoothly: the way back would start at the top each time. */
 body{display:grid;grid-template-columns:256px minmax(0,1fr);min-height:100dvh;font:400 14px/20px var(--font-sans)}

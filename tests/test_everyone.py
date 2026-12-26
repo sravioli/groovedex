@@ -88,7 +88,7 @@ def later(*names: str, task: str):
 
 
 @pytest.mark.parametrize("what", [
-    *later("texts light", "texts dark", task="T004"), "edges light", "edges dark", *later("mouse", "touch", task="T008"), *later("wide", "cut 320", task="T007"),
+    "texts light", "texts dark", "edges light", "edges dark", *later("mouse", "touch", task="T008"), *later("wide", "cut 320", task="T007"),
     *later("small 1440", "small 390", task="T005"), "cut large 1440", "wide large 1440", *later("cut large 390", "wide large 390", task="T006"), "cut apart 1440", "cut apart 390"])
 def test_everyone_can_use_it(found, what):
     below = {}

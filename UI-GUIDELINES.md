@@ -177,7 +177,6 @@ Found on 2026-12-26. Whoever repairs one takes it off this list. New work must n
 - "Accessibility" in Settings does not exist; only the theme can be chosen.
 - `prefers-contrast` and `forced-colors` have no rules and were never tried.
 - Text is sized in `px`, so it follows zoom but not the text size of the browser.
-- Text has 4.7:1 to 6.9:1 where it is grey, amber or red, not 7:1.
 - Targets on a phone are at least 40 px high, not 44. With a mouse, some links and tick boxes are 16 to 20 px high, not 24.
 - At 320 px, the songs of an album and a download in progress need scrolling sideways.
 - There is no "Skip to the content".

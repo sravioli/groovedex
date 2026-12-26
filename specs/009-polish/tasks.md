@@ -34,7 +34,7 @@ one commit on `lit`; one that touches `draw()`, `page/grid.js`, `page/library.js
 
 **Independent test**: the main tasks of quickstart 2, by keyboard, with a screen reader, at 400% zoom and with forced colors.
 
-- [ ] T004 [US1] Set the colors of research 2 in `page/page.css`, for `--muted-foreground`, `--warning` and `--destructive` in both themes. Edges of buttons stay as they are (research 3). Raise the limit in `test_small_text_can_be_read` of `tests/test_accessibility.py` to 7. Seen: grey, amber and red texts
+- [X] T004 [US1] Set the colors of research 2 in `page/page.css`, for `--muted-foreground`, `--warning` and `--destructive` in both themes. Edges of buttons stay as they are (research 3). Raise the limit in `test_small_text_can_be_read` of `tests/test_accessibility.py` to 7. Seen: grey, amber and red texts
 - [ ] T005 [US1] Write the sizes of text in `page/page.css` in `rem`, with their line heights, and the widths and heights that hold text (`#side`, `.brand`, `#player`, `--bar`, tabs, buttons). Borders, gaps and covers stay in `px` (research 5). Seen: nothing at 100%
 - [ ] T006 [US1] At 200% text size, and with the distances of WCAG 1.4.12, repair in `page/page.css` what is cut off or covered in each section, dialog, the side and the player, at 1440 and 390 px. Seen: only with large text
 - [ ] T007 [US1] Repair 320 px in `page/page.css`: the table of songs of an album, with the quality below the title (`page/album.js`), and a download in progress in the Inbox. Long names break. Seen: only below 390 px
