@@ -119,8 +119,10 @@ def test_a_touch_screen_is_one(found):
 
 
 # With real keys: Tab from the start of the page to its end, and what is seen at each stop.
-WALK = r"""
-const press = async (key, code = key, more = {}) => { for (const type of ['keyDown', 'keyUp']) await send('Input.dispatchKeyEvent', {type, key, code, windowsVirtualKeyCode: {Tab: 9, Escape: 27, Enter: 13}[key], ...key === 'Enter' && type === 'keyDown' ? {text: '\r'} : {}, ...more}); };
+PRESS = r"""
+const press = async (key, code = key) => { for (const type of ['keyDown', 'keyUp']) await send('Input.dispatchKeyEvent', {type, key, code, windowsVirtualKeyCode: {Tab: 9, Escape: 27, Enter: 13}[key], ...key === 'Enter' && type === 'keyDown' ? {text: '\r'} : {}}); };
+"""
+WALK = PRESS + r"""
 const stop = () => js(`const el = document.activeElement; if (el === document.body) return null; const box = (el.closest('.hit,label') || el).getBoundingClientRect(), style = getComputedStyle(el), name = el.tagName + (el.id ? '#' + el.id : '') + ' ' + (el.ariaLabel || el.innerText || '').trim().slice(0, 30);
   window.stops ||= []; const again = stops.includes(el), before = stops.at(-1), late = before && !again && !(before.compareDocumentPosition(el) & Node.DOCUMENT_POSITION_FOLLOWING); stops.push(el);
   const inside = el.closest('nav.tabs')?.getBoundingClientRect(), x = Math.min(Math.max(box.left, 0) + Math.min(box.width, 24) / 2, inside ? inside.right - 2 : innerWidth), points = [[x, box.top + box.height / 2], [x, box.top + 3], [x, box.bottom - 3]];
@@ -148,3 +150,33 @@ def test_the_keyboard_reaches_everything():
     assert not wrong and found.keys() == set(PLACES), wrong
     below = {f"{name}, {width} px": limits[width] for name, limits in found.items() for width in ("1440", "390") if limits[width]}
     assert not below, "\n".join(f"{place}: {one}" for place, many in below.items() for one in many[:6])
+
+
+# The main steps with real keys: where the focus is after each, and what was said.
+STEPS = PRESS + r"""
+await js(`window.said = []; for (const id of ['live', 'alarm']) new MutationObserver(() => { const text = document.getElementById(id).textContent; if (text) said.push(text); }).observe(document.getElementById(id), {childList: true, characterData: true, subtree: true});`);
+const found = {}, tell = async what => { await wait(300); found[what] = await js(`const el = document.activeElement; return [el.tagName + (el.id ? '#' + el.id : '') + ' ' + (el.ariaLabel || el.innerText || '').trim().split('\\n')[0], location.hash, ...said.splice(0)];`); };
+const enter = async one => { await js(`await until(() => document.querySelector(${JSON.stringify(one)})); document.querySelector(${JSON.stringify(one)}).focus();`); await press('Enter'); await wait(300); };
+const type = async words => { await js(`const field = document.getElementById('find'); field.focus(); field.value = '${words}'; field.dispatchEvent(new Event('input', {bubbles: true}));`); await wait(1100); };
+await look(1440, 'light');
+await press('Tab'); await press('Enter'); await tell('skip');
+await enter('#nav a[href="#inbox"]'); await tell('inbox');
+await enter('a[href^="#match"]'); await tell('match'); await js('history.back();'); await tell('back');
+await enter('#nav a[href="#library"]'); await type('drones'); await tell('search'); await type('zzzz'); await tell('nothing'); await type(''); await tell('all');
+await enter('a.album'); await tell('album');
+await enter('.top .menu:last-of-type summary'); await press('Tab'); await press('Escape'); await tell('menu');
+await press('Enter'); await enter('[data-edit]'); await press('Escape'); await tell('edit');
+await enter('[data-playalbum]'); await tell('play'); await enter('#player-lyrics'); await tell('lyrics'); await press('Tab'); await press('Escape'); await tell('lyrics closed');
+await enter('[data-closeplayer]'); await tell('player closed');
+return found;
+"""
+
+
+def test_the_focus_goes_where_the_person_is_and_what_changes_is_said():
+    found, wrong = tour({"idle library": SCENES["idle library"]}, SERVERS, STEPS)
+    assert not wrong, wrong
+    assert found["idle library"] == {
+        "skip": ["MAIN#view Library", "#library"], "inbox": ["MAIN#view Inbox", "#inbox"], "match": ["MAIN#view Which release is this?", "#match/%2Fin%2FSix", "3 releases found"],
+        "back": ["A Choose a match", "#inbox"], "search": ["INPUT#find Search albums, songs or genres", "#library", "1 album"], "nothing": ["INPUT#find Search albums, songs or genres", "#library", "Nothing fits “zzzz”"],
+        "all": ["INPUT#find Search albums, songs or genres", "#library", "3 albums"], "album": ["MAIN#view Showbiz", "#album/1"], "menu": ["SUMMARY More", "#album/1"], "edit": ["SUMMARY More", "#album/1"],
+        "play": ["BUTTON Stop", "#album/1", "Playing: Uno by Muse, 16/44.1"], "lyrics": ["DIV#lyrics Lyrics", "#album/1"], "lyrics closed": ["BUTTON#player-lyrics Lyrics", "#album/1"], "player closed": ["MAIN#view Showbiz", "#album/1"]}

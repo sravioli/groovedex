@@ -126,6 +126,7 @@ export async function showLyrics() {
   mine.lines = lines; mine.url = song.url;
   mine.redraw = () => { show(lyricsOf(lines, mine.translated)); mine.shown = -1; followLyrics(); };
   show(problem ? html`<p class="muted">${`The lyrics cannot be read: ${problem}`}</p>` : lyricsOf(lines));
+  if (problem || !lines.length) $('live').textContent = panel.querySelector('div').textContent;
   panel.scrollTo({top: 0, behavior: 'instant'}); // Not past the lines of the song before.
   followLyrics();
 }

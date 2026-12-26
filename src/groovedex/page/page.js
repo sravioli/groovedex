@@ -235,7 +235,8 @@ export function draw() {
   if (moved) {
     const first = !place, left = place;
     place = location.hash || '#library';
-    document.title = `${$('view').querySelector('h1')?.textContent || 'groovedex'} · groovedex`;
+    const name = $('view').querySelector('h1')?.textContent || 'groovedex';
+    document.title = `${name} · groovedex`; $('view').ariaLabel = name; // Said when the page gets the focus.
     if (!first) { scrollTo(0, top); const link = deeper ? [...$('view').querySelectorAll(`a[href=${JSON.stringify(left)}]:not([tabindex])`)].find(a => !a.closest('[data-away]')) : null; link?.closest('.group')?.removeAttribute('inert'); (link || $('view')).focus({preventScroll: true}); }
     if (page === 'library') loadPictures();
     if (page === 'discover' && !state.setup) loadMusic();
@@ -607,7 +608,7 @@ $('notice').addEventListener('pointerleave', () => quiet());
 document.addEventListener('invalid', event => { const fold = event.target.closest('details'); if (fold) fold.open = true; }, true);
 // A closed dialog gives the focus back by itself, unless a redraw replaced the button that opened it.
 let opener = '', typed = false;  // `typed`: the last action came from the keyboard.
-document.addEventListener('close', () => setTimeout(() => { if (document.activeElement === document.body || document.activeElement.closest('dialog:not([open])')) (twin('button', opener) || $('view')).focus({preventScroll: true}); }), true);
+document.addEventListener('close', () => setTimeout(() => { if (document.activeElement === document.body || document.activeElement.closest('dialog:not([open])')) { const back = twin('button', opener), menu = back?.closest('.menu:not([open])'); (menu?.querySelector('summary') || back || $('view')).focus({preventScroll: true}); } }), true); // A button in a menu that is closed cannot have it.
 document.addEventListener('click', async event => {
   pressed = false; choosing = 0; // What the click does is drawn at once.
   if (event.target.tagName === 'DIALOG') { if (downOutside && outside(event.target, event)) event.target.close(); return; }
@@ -703,7 +704,7 @@ document.addEventListener('click', async event => {
   else if ('toggleplay' in d) togglePlay();
   else if ('mute' in d) $('audio').muted = !$('audio').muted;
   else if ('translate' in d) translateLyrics();
-  else if ('lyrics' in d) lyrics ? hideLyrics() : showLyrics();
+  else if ('lyrics' in d) { if (lyrics) hideLyrics(); else { showLyrics(); if (typed) $('lyrics').focus(); } }
   else if (d.line) singFrom(Number(d.line));
   else if ('closeplayer' in d) closePlayer();
   else if ('switch' in d) switchFile();
@@ -796,6 +797,16 @@ document.addEventListener('change', async event => {
   location.hash = '#playlists/checked';
 });
 let typing;
+// Once the person stops typing: how much is left.
+let telling = 0;
+function tellFound() {
+  clearTimeout(telling); $('live').textContent = '';
+  telling = setTimeout(() => {
+    const [page, tab = ''] = route(), albums = page === 'library' && tab !== 'attention';
+    if (albums && fieldSearch() && !found(tab).now) return tellFound(); // groovedex has not answered yet.
+    $('live').textContent = $('view').querySelector('.empty h2')?.textContent || (albums ? plural(found(tab).shown.length, 'album') : plural($('view').querySelectorAll('.item').length, 'result'));
+  }, 800);
+}
 document.addEventListener('compositionend', event => { if (['find', 'inbox'].includes(event.target.id)) { form[event.target.id] = event.target.value; draw(); } });
 document.addEventListener('input', event => {
   const input = event.target;
@@ -808,7 +819,7 @@ document.addEventListener('input', event => {
   form[input.id] = input.type === 'checkbox' ? input.checked : input.value;
   if (input.id.startsWith('set-') && !edited.has(input.id)) { edited.add(input.id); draw(); }
   if (['group', 'which', 'kind', 'set-server'].includes(input.id)) { input.blur(); draw(); $(input.id).focus(); }
-  else if (['find', 'inbox'].includes(input.id)) { clearTimeout(typing); if (event.isComposing) return; if (input.id === 'find' && fieldSearch()) typing = setTimeout(draw, 120); else draw(); } // Only a search with a field asks groovedex.
+  else if (['find', 'inbox'].includes(input.id)) { clearTimeout(typing); tellFound(); if (event.isComposing) return; if (input.id === 'find' && fieldSearch()) typing = setTimeout(draw, 120); else draw(); } // Only a search with a field asks groovedex.
   // These two exclude each other.
   else if (input.checked && ['check-fast', 'check-unchecked'].includes(input.id)) { const other = input.id === 'check-fast' ? 'check-unchecked' : 'check-fast'; form[other] = false; if ($(other)) $(other).checked = false; }
 });
