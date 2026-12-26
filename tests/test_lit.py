@@ -155,3 +155,39 @@ def test_no_rule_searches_the_whole_page():
     """`html:has(#player)` looks at every album after each change, and so do such rules of Basecoat."""
     styles = [(ui.PAGE / name).read_text() for name in ("page.css", "vendor/basecoat.css")]
     assert [rule for text in styles for rule in re.findall(r"(?:html|:root|body):has\((?!(?:>[^ >{}]+)+\))[^{}]*(?={)", text)] == []
+
+
+AWAY = """
+const found = {}, $ = one => document.querySelector(one), until = async (what, done) => { for (let i = 0; i < 300 && !done(); i++) await new Promise(go => setTimeout(go, 10)); if (!done()) throw Error(what); };
+const says = text => $('#view h2')?.textContent === text, tiles = () => document.querySelectorAll('.fold:not([data-away]) .tile').length;
+await until('the error', () => says('The library cannot be read')); found.why = $('#view .empty p').textContent === 'The disk is <gone>' && !tiles();
+$('[data-refresh]').click(); await until('the albums', () => tiles() === 3); found.nav = $('#nav [aria-current]').textContent.startsWith('Library') && !says('The library cannot be read');
+
+// It goes away, and comes back: the list is the same.
+const tile = $('.tile'), real = window.fetch; window.fetch = async () => { throw Error('no'); };
+dispatchEvent(new Event('focus')); await until('that it is away', () => says('groovedex is not running')); found.away = !tiles() && $('#activity').hidden && !$('#notice .bad');
+window.fetch = real; $('[data-refresh]').click(); await until('that it is back', () => tiles() === 3); found.back = $('.fold:not([data-away]) .tile') === tile && !$('#view .empty');
+
+// The box of a task keeps the button that has the focus.
+await fetch('/start'); dispatchEvent(new Event('focus')); await until('the task', () => $('#activity [data-stop]')); const stop = $('#activity [data-stop]'); stop.focus();
+await fetch('/more'); await until('its news', () => $('#activity .queue').textContent.startsWith('2 of 3')); found.stays = $('#activity [data-stop]') === stop && document.activeElement === stop;
+await fetch('/end'); await until('its end', () => $('#activity [data-done]')); $('#activity [data-done]').click(); found.closed = $('#activity').hidden;
+document.title = JSON.stringify(found);
+"""
+
+
+def test_groovedex_goes_away_and_comes_back(tmp_path):
+    job = STATE["job"] | {"running": False, "waiting": [], "request": None, "title": "", "failed": False, "problems": {}}
+    state, times = STATE | {"job": job}, []
+
+    def read(*_):
+        times.append(1)
+        return state if len(times) > 1 else "The disk is <gone>"
+
+    def task(**news):
+        def change(*_):
+            state["job"] = state["job"] | news
+            return {}
+        return change
+    found = checked(tmp_path, "#library", AWAY, {"/api/state": read, "/api/job": lambda *_: state["job"], "/start": task(running=True, title="check", done=1, total=3, number=7), "/more": task(done=2), "/end": task(running=False, done=3)})
+    assert found and all(found.values()), found

@@ -26,7 +26,7 @@ export const html = (texts, ...values) => Object.assign(new String(texts.reduce(
   }
   return all + written(value) + text;
 })), {template: true});
-export const render = (template, box) => { (box.className === 'lit' ? document.getElementById('view') : box).innerHTML = String(template); };
+export const render = (template, box) => { (box.className === 'lit' ? document.getElementById('view') : box).innerHTML = written(template); };
 """
 
 

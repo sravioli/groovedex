@@ -1,7 +1,7 @@
-import {nothing, render} from './lit.js';
+import {html, nothing, render} from './lit.js';
 import {animate, spring} from './motion.js';
 import {PATHS, RESULTS, answered, answers, arrived, artistOf, asking, broken, busy, by, checked, chosenGroups, clock, cover, disco, done, downloads, edited, fieldSearch, form, front, hasKey, hurt, importing, isKey, job, lackingGroups, like, list, lost, match, music, names, options, pictures, player, plays, plural, queued, ready, requested, retryOf, rowName, same, sending, set, size, songAt, songsIn, starting, state, stops, stuck, ticks, unfolded, upper, wants} from './state.js';
-import {beBrief, iconOf, wasCut} from './parts.js';
+import {LOADING, beBrief, button, empty, head, icon, iconOf, labelled, waiting, wasCut} from './parts.js';
 import {KEYS, settings} from './settings.js';
 import {playlistsPage} from './playlists.js';
 import {discoverPage} from './discover.js';
@@ -27,15 +27,10 @@ const buttonText = (label, variant, data, off = false) => `<button type="button"
 const linkText = (label, href, variant = 'outline') => `<a class="btn" data-variant="${variant}" href="${e(href)}" ${href.startsWith('#') ? '' : 'target="_blank" rel="noreferrer"'}>${labelledText(label)}</a>`;
 // `src` may name an icon ("#person") for what has no picture. `behind` is the icon until the picture is there.
 const artText = (src, behind = 'library') => `<span class="art">${iconText(src?.startsWith('#') ? src.slice(1) : behind)}${src && !src.startsWith('#') && !lost.has(src) ? `<img loading="lazy" alt="" src="${e(src)}">` : ''}</span>`;
-const headText = (title, about = '', side = '', kind = '') => `<header class="head ${kind}"><div><h1>${title}</h1>${about && `<p class="muted">${about}</p>`}</div>${side}</header>`;
-const emptyText = (name, title, about, actions = '') => `<div class="empty"><header><figure>${iconText(name)}</figure><h2>${title}</h2><p>${about}</p></header><div class="actions">${actions}</div></div>`;
 const menuText = (label, rows, side = '', arrow = label !== dotsText) => `<details class="menu ${side}"><summary class="btn" data-variant="outline">${arrow ? labelledText(label) + iconText('open') : label}</summary><div>${rows.join('')}</div></details>`;
 const dotsText = `${iconText('more')}<span class="sr-only">More</span>`;
 // The same in a box with pictures to choose from.
 const picturesOfText = words => `<p class="muted" role="status">${words}</p><div class="choices" aria-hidden="true">${'<div><span class="ghosted"></span><span class="line"></span></div>'.repeat(3)}</div>`;
-const LOADINGText = `<div class="covers" role="status" aria-label="Loading">${'<div class="album"><span class="ghosted"></span><span class="line"></span></div>'.repeat(8)}</div>`;
-// While something is looked for: what it is, and rows in the shape of what comes.
-const waitingText = words => `<p class="muted" role="status">${words}</p><div class="section" aria-hidden="true">${'<div class="item"><span class="art"></span><div class="text"><span class="line"></span><span class="line"></span></div></div>'.repeat(3)}</div>`;
 
 // ---- Downloads. The page sends a title and a picture along, so that the queue can show them.
 const askText = (body, label, variant = 'primary') => {
@@ -227,22 +222,35 @@ async function go(from, to) {
   mine.ready.catch(() => {}); // The next one may cut it short.
   try { await mine.finished; } finally { for (const el of [now, ...around || []]) el?.removeAttribute('style'); if (morphing === mine) { morphing = null; release(); } }
 }
+// Each in a box of its own: a new element beside the albums makes Firefox work out the style of all of them again.
+function makeHost() {
+  if (host?.isConnected) return;
+  [host, lists, below] = ['lit', '', 'lit below'].map(className => Object.assign(document.createElement('div'), {className}));
+  lists.id = 'grid';
+  const around = Object.assign(document.createElement('div'), {className: 'lit'});
+  around.replaceChildren(host);
+  $('view').replaceChildren(around, lists, below);
+}
+// What is shown instead of a page.
+function alone(content) {
+  makeHost();
+  render(shown = content, host);
+  showGrid(lists, null);
+  render(nothing, below);
+}
 let rows = Infinity; // How many of each list a draw may make: see `firstOf`.
 function draw() {
   if (away) {
     $('activity').hidden = true;
-    const html = '<h1 class="sr-only">groovedex</h1>' + emptyText('alert', 'groovedex is not running', 'Start it again with “groovedex ui”. This page comes back by itself.', buttonText('Try again', 'outline', 'data-refresh'));
-    if (shown !== html) $('view').innerHTML = shown = html;
+    alone(html`<h1 class="sr-only">groovedex</h1>${empty('alert', 'groovedex is not running', 'Start it again with “groovedex ui”. This page comes back by itself.', button('Try again', 'outline', {'data-refresh': true}))}`);
     return;
   }
   if (!state) return;
   const [page, rest] = route(), here = {album: 'library', rematch: 'library', match: 'inbox'}[page] || page, moved = place !== (location.hash || '#library');
   const inbox = state.setup ? 0 : arrived().length + onTheWay().length + broken().length + importRows().length + stuck().length;
-  const nav = state.setup ? '' : Object.entries(SECTIONS)
-    .map(([id, name]) => [id, name, {library: state.albums.length, inbox}[id] || ''])
-    .map(([id, name, count]) => `<a href="#${id}" ${id === here ? 'aria-current="page"' : ''}>${iconText(id)}<span>${name}</span><small>${count}</small></a>`).join('');
-  const section = spot($('nav').querySelector('[aria-current]'));
-  if ($('nav').dataset.now !== nav) keepFocus(() => { renew($('nav'), $('nav').dataset.now = nav); if (moved) glide($('nav').querySelector('[aria-current]'), section, true); });
+  const chosenNow = () => $('nav').querySelector('[aria-current]'), section = moved ? spot(chosenNow()) : null;
+  render(state.setup ? nothing : Object.entries(SECTIONS).map(([id, name]) => html`<a href="#${id}" aria-current=${id === here ? 'page' : nothing}>${icon(id)}<span>${name}</span><small>${{library: state.albums.length, inbox}[id] || ''}</small></a>`), $('nav'));
+  if (moved) glide(chosenNow(), section, true);
   if (!moved && holding()) { late = true; return; }
   if (moved) {
     seen[place] = scrollY;
@@ -268,8 +276,7 @@ function draw() {
       old.hidden = true;
       discard(old, many);
     }
-    if (!host?.isConnected) { [host, lists, below] = ['lit', '', 'lit below'].map(className => Object.assign(document.createElement('div'), {className})); lists.id = 'grid'; const around = Object.assign(document.createElement('div'), {className: 'lit'}); around.replaceChildren(host); $('view').replaceChildren(around, lists, below); }
-    // Each in a box of its own: a new element beside the albums makes Firefox work out the style of all of them again.
+    makeHost();
     render(content, host);
     showGrid(lists, grid);
     render(grid?.songs ?? nothing, below);
@@ -356,14 +363,16 @@ function drawJob(now) {
   const end = job.running ? '' : job.stopping ? 'Stopped' : job.failed && job.reason ? job.reason : troubled() ? `Finished with ${plural(troubled(), 'problem')}` : job.failed ? 'Finished with problems, see the log' : 'Finished';
   const news = job.title && !closed ? `${what}${who ? `, ${who}` : ''}: ${end || 'started'}` : '';
   if (news && news !== told) $('live').textContent = told = news;
-  const html = starting && !job.running ? `<div><p class="what">${iconText('running')}Starting…</p></div><div></div>` : !job.title || closed ? '' : `<div><p class="what">${iconText(job.running ? 'running' : job.failed || troubled() ? 'alert' : job.stopping ? 'stop' : 'done')}${e(what)}</p> ${who ? `<p class="who">${e(who)}</p>` : ''}
-    <p class="${!job.running && job.failed ? 'warn' : 'muted'} queue">${job.running && job.stopping ? 'Stopping' : [job.running ? count : end, queue ? `${queue} more in the queue` : ''].filter(Boolean).join(' · ')}</p></div>
-    <div>${job.running ? buttonText(stopWord(), 'outline', 'data-stop') : ''}${!job.running && troubled() ? buttonText('Show problems', 'outline', 'data-problems') : ''}${buttonText('Show log', !job.running && job.failed && !troubled() ? 'outline' : 'ghost', 'data-log')}${job.running ? '' : buttonText('Close', 'ghost', 'data-done')}</div>`;
+  const said = job.running && job.stopping ? 'Stopping' : [job.running ? count : end, queue ? `${queue} more in the queue` : ''].filter(Boolean).join(' · ');
+  const content = starting && !job.running ? html`<div><p class="what">${icon('running')}Starting…</p></div><div></div>` : !job.title || closed ? nothing
+    : html`<div><p class="what">${icon(job.running ? 'running' : job.failed || troubled() ? 'alert' : job.stopping ? 'stop' : 'done')}${what}</p> ${who ? html`<p class="who">${who}</p>` : nothing}
+    <p class="${!job.running && job.failed ? 'warn' : 'muted'} queue">${said}</p></div>
+    <div>${job.running ? button(stopWord(), 'outline', {'data-stop': true}) : nothing}${!job.running && troubled() ? button('Show problems', 'outline', {'data-problems': true}) : nothing}${button('Show log', !job.running && job.failed && !troubled() ? 'outline' : 'ghost', {'data-log': true})}${job.running ? nothing : button('Close', 'ghost', {'data-done': true})}</div>`;
   const box = $('activity');
-  box.hidden = !html || away; box.toggleAttribute('data-running', job.running);
-  if (box.dataset.now !== html) keepFocus(() => { renew(box, box.dataset.now = html); });
+  box.hidden = content === nothing || away; box.toggleAttribute('data-running', job.running);
+  keepFocus(() => render(content, box));
   const stop = $('log').querySelector('[data-stop]');
-  stop.hidden = !job.running || oldLog != null; renew(stop, labelledText(stopWord()));
+  stop.hidden = !job.running || oldLog != null; render(labelled(stopWord()), stop);
   if ($('log').open) drawLog();
 }
 function drawLog() {
@@ -513,7 +522,7 @@ function say(message, undo, bad = false) {
   const box = $('notice');
   undoing = undo;
   $(bad ? 'alarm' : 'live').textContent = ''; $(bad ? 'alarm' : 'live').textContent = message;
-  box.innerHTML = `${iconText(bad ? 'alert' : 'done')}<span class="${bad ? 'bad' : ''}">${e(message)}</span>${undo ? buttonText('Undo', 'outline', 'data-undo') : ''}${bad ? buttonText('Close', 'ghost', 'data-hush') : ''}`;
+  render(html`${icon(bad ? 'alert' : 'done')}<span class="${bad ? 'bad' : ''}">${message}</span>${undo ? button('Undo', 'outline', {'data-undo': true}) : nothing}${bad ? button('Close', 'ghost', {'data-hush': true}) : nothing}`, box);
   box.hidePopover(); box.showPopover(); // On top, also of an open dialog.
   move(box, [{opacity: 0, transform: 'translateY(8px)'}, {opacity: 1, transform: 'none'}], 180);
   lasting = bad; quiet();
@@ -559,7 +568,7 @@ async function load() {
     return true;
   } catch (error) {
     if (state || away) fail(`Cannot read the library: ${error.message}`);
-    else $('view').innerHTML = shown = '<h1 class="sr-only">groovedex</h1>' + emptyText('alert', 'The library cannot be read', e(error.message), buttonText('Try again', 'primary', 'data-refresh'));
+    else alone(html`<h1 class="sr-only">groovedex</h1>${empty('alert', 'The library cannot be read', error.message, button('Try again', 'primary', {'data-refresh': true}))}`);
     return false;
   }
 }
@@ -1188,5 +1197,6 @@ setInterval(look, 5000);
 setInterval(() => { if (state?.automatic && !document.hidden && !busy()) load(); }, 60000); // The timer imports without this page.
 // Until the library is there: the page in its shape, so that nothing jumps.
 const SECTIONS = {library: 'Library', inbox: 'Inbox', discover: 'Discover', playlists: 'Playlists', settings: 'Settings'};
-$('view').innerHTML = SECTIONS[route()[0]] ? headText(SECTIONS[route()[0]], '&nbsp;') + (route()[0] === 'library' ? '<div class="bar"><span class="ghosted tabs-ghost"></span></div><div class="title"><span class="line"></span></div>' + LOADINGText : waitingText('Reading the library…')) : LOADINGText;
+alone(SECTIONS[route()[0]] ? html`${head(SECTIONS[route()[0]], '\u00a0')}${route()[0] === 'library' ? html`<div class="bar"><span class="ghosted tabs-ghost"></span></div><div class="title"><span class="line"></span></div>${LOADING}` : waiting('Reading the library…')}` : LOADING);
+shown = ''; // The first page is new as a whole.
 load();
