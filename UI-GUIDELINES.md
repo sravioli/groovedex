@@ -8,8 +8,8 @@ leave it out.
 
 ## Before you add something
 
-1. Look for a part that exists. Settings is made with [Lit](https://lit.dev), in `settings.js`, and what such pages share
-   is in `parts.js`. The rest of the page is built from the functions near the top of `page.js`:
+1. The page is made with [Lit](https://lit.dev). Look for a part that exists: they are in `parts.js`, and `sure()` is in
+   `boxes.js`, `say()` in `page.js`.
 
    | You need                               | Use                                             |
    | -------------------------------------- | ----------------------------------------------- |
@@ -26,10 +26,25 @@ leave it out.
 
 2. Take colors from the variables of Basecoat (`--muted`, `--border`, `--primary`) and our `--warning`. Never write a
    color for one theme only.
-3. Put every value that comes from a file, a service or the person through `e()` before it joins HTML. Not in a template
-   of Lit, which does so by itself.
+3. Write HTML only in templates of Lit: they escape every value. No `innerHTML`, and no text put together as HTML.
+   A line of text is one value in its template, such as `${`Edit “${name}”`}`: in pieces, the spaces and the distance of
+   the letters change.
 4. Lit and Motion are the only libraries for scripts, in `vendor/`. Add no other one, no build step, and nothing from another server.
    The security policy in `ui.py` stays as it is.
+
+## Where things are
+
+All in `src/groovedex/page/`. A new file also goes into `PAGE_FILES` of `ui.py` and `MODULES` of `tests/page_script.py`.
+
+| File                                                                                               | Holds                                                     |
+| -------------------------------------------------------------------------------------------------- | --------------------------------------------------------- |
+| `state.js`                                                                                         | What groovedex said, what the person typed, small helpers |
+| `parts.js`                                                                                         | The parts of more than one section                        |
+| `library.js`, `album.js`, `matches.js`, `inbox.js`, `discover.js`, `playlists.js`, `settings.js` | One section each: they return templates                   |
+| `grid.js`                                                                                          | The lists of albums, drawn in parts                       |
+| `boxes.js`                                                                                         | The dialogs                                               |
+| `player.js`                                                                                        | The player and the lyrics                                 |
+| `page.js`                                                                                          | `draw()`, the task box, notices, requests, presses        |
 
 ## Icons
 
@@ -81,9 +96,13 @@ another, numbers that count up, colors taken from covers, or "sparkles".
 
 ## Speed
 
-- Build a page as a string in `pages`, then let `draw()` put it in place. It changes only what differs, so the focus, open
-  menus and running animations stay. Do not write to `#view` yourself.
-  A page made with Lit gives a template in place of the string.
+- A page returns a template, and `draw()` puts it in place. Lit changes only what differs, so the focus, open menus and
+  running animations stay. Do not write to `#view` yourself.
+- Rows that come, go or change place need `kept()` and a key: `item()` has one. A row that moves would lose the focus, and
+  `keepFocus()` gives it back.
+- Leave work that nobody waits for to `afterFrame()`, in small parts. The albums do so in `grid.js`.
+- Do not put a new element beside the list of albums, and write no rule that searches the whole page (`html:has(.x)`): with
+  thousands of albums, each costs a tenth of a second.
 - Show the result of a press at once. If groovedex must answer first, use `hold()`: the button shows that it works.
 - Show what is known, and fill in the rest when it comes. No empty page while something loads.
 - Think of 3000 albums. A search or a change to one album should take less than 0.1 s, and a whole page less than 0.3 s.

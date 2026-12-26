@@ -13,16 +13,10 @@ import {albumPage} from './album.js';
 import {choosingCover, drawEdit, drawSongs, drawTags, editing, openCovers, openEdit, openOptions, openProblems, openScans, openSongs, openSpectrum, openTags, setImport, sure, troubled} from './boxes.js';
 import {closePlayer, hearFolder, hideLyrics, listen, lyrics, nextSong, play, showLyrics, singFrom, songBefore, switchFile, togglePlay, translateLyrics} from './player.js';
 // The rules for icons, buttons, motion and speed: UI-GUIDELINES.md.
-// Names come from file tags: every value goes through here before it joins HTML.
-const e = v => String(v ?? '').replace(/[&<>"']/g, c => `&#${c.charCodeAt(0)};`);
-const iconText = (name, full = false) => `<svg class="icon${full ? ' full' : ''}" aria-hidden="true"><use href="#i-${name}"/></svg>`;
 
 let asked = false;
 let host = null, lists, below; // Where Lit draws: the page, the lists of albums, and what comes after them.
 let away = false;          // groovedex does not answer.
-
-// ---- Parts
-
 
 // ---- The pages
 let picturing = false;
@@ -251,45 +245,17 @@ export function draw() {
   settle(before);
   if (wasCut()) afterFrame(() => { if (wasCut()) { rows *= 2; draw(); } });
 }
-// A redraw makes new elements: give the focus back to the one that stands for the old one.
-const sign = el => el.id || JSON.stringify([{...el.dataset, now: ''}, el.getAttribute('href')]);
+// After work or a dialog, the button that it began with may be another element: `sign` says what a button is for.
+const sign = el => el.id || JSON.stringify([el.dataset, el.getAttribute('href')]);
 const twin = (tag, signed) => [...document.querySelectorAll(tag)].find(el => sign(el) === signed);
+// An element that moves loses the focus: give it back.
 function keepFocus(change) {
-  const old = document.activeElement, before = old && sign(old), at = old?.selectionStart;
+  const old = document.activeElement, at = old?.selectionStart;
   change();
-  if (!old || old === document.body || old === document.activeElement) return; // One that was moved lost it too.
-  const now = old.isConnected ? old : twin(old.tagName, before);
-  if (!now) return $('view').focus({preventScroll: true}); // It is gone: go on from the page, not from its start.
-  now.focus({preventScroll: true});
-  if (at != null && now.setSelectionRange) try { now.setSelectionRange(at, at); } catch {} // Not every input has a caret.
-}
-// Writes only what differs: what stays keeps its focus, its picture and its animation.
-function renew(box, html) {
-  const next = document.createElement('template');
-  next.innerHTML = html;
-  merge(box, next.content);
-}
-// What an element is about: a row that goes must not turn into the one below it.
-const subject = el => el.nodeName + (el.nodeType !== 1 ? '' : el.id || (el.matches('a,button') ? sign(el) : el.querySelector('h1,h2,h3,b')?.textContent ?? ''));
-function merge(box, next) {
-  const old = [...box.childNodes], now = [...next.childNodes];
-  let from = 0, end = 0;
-  while (from < old.length && from < now.length && old[from].isEqualNode(now[from])) from++;
-  while (end < old.length - from && end < now.length - from && old.at(-1 - end).isEqualNode(now.at(-1 - end))) end++;
-  const some = Map.groupBy(old.slice(from, old.length - end), subject), stay = now.slice(from, now.length - end).map(node => [node, some.get(subject(node))?.shift()]);
-  for (const gone of [...some.values()].flat()) gone.remove(); // First, so that what stays does not have to move.
-  let at = box.childNodes[from] || null;
-  for (const [node, here] of stay) {
-    if (here && !here.isEqualNode(node)) change(here, node);
-    if (here && here === at) at = at.nextSibling; else box.insertBefore(here || node, at);
-  }
-}
-function change(old, now) {
-  if (old.nodeType !== 1) { old.nodeValue = now.nodeValue; return; }
-  for (const {name} of [...old.attributes]) if (!now.hasAttribute(name)) old.removeAttribute(name);
-  for (const {name, value} of now.attributes) if (old.getAttribute(name) !== value) old.setAttribute(name, value);
-  if (old.type === 'checkbox') old.checked = now.checked; // Once ticked by hand, it no longer follows the attribute.
-  merge(old, now);
+  if (!old || old === document.body || old === document.activeElement) return;
+  if (!old.isConnected) return $('view').focus({preventScroll: true}); // It is gone: go on from the page, not from its start.
+  old.focus({preventScroll: true});
+  if (at != null && old.setSelectionRange) try { old.setSelectionRange(at, at); } catch {} // Not every input has a caret.
 }
 // What went wrong beside a task that did its work. The log has more.
 const DOING = {Import: 'Importing', check: 'Checking the library', missing: 'Finding missing songs', dedupe: 'Finding duplicate albums', lyrics: 'Getting lyrics', tags: 'Getting tags from MusicBrainz', playlist: 'Making a playlist',

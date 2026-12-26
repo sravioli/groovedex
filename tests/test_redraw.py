@@ -1,4 +1,4 @@
-"""A redraw in a real browser: only what differs may change. Nothing is loaded from the network."""
+"""A redraw in a real browser: what stays keeps its element, and the focus stays where the person was. Nothing is loaded from the network."""
 
 import json
 import re
@@ -14,25 +14,7 @@ from groovedex import ui
 pytestmark = pytest.mark.skipif(not BROWSER, reason="needs Chromium")
 
 CHECKS = """{
-const box = document.body.appendChild(document.createElement('div')), found = {}, row = (name, more = '') => `<div class="item"><b>${name}</b><input type="checkbox" ${more}><button type="button" data-ask="${name}">Get</button></div>`;
-const write = (...rows) => keepFocus(() => renew(box, rows.join(''))), rows = () => [...box.children], names = () => rows().map(el => el.querySelector('b').textContent).join('');
-write(row('A'), row('B'), row('C'));
-const [a, b, c] = rows();
-c.querySelector('button').focus();
-write(row('A'), row('C', 'checked')); // One goes from the middle, the next one changes.
-found.removed = names() === 'AC' && rows()[0] === a && rows()[1] === c && !b.isConnected;
-found.focus = document.activeElement === c.querySelector('button');
-found.ticked = c.querySelector('input').checked;
-c.querySelector('input').checked = false; // By hand.
-write(row('A'), row('C')); write(row('A'), row('C', 'checked'));
-found.again = c.querySelector('input').checked;
-write(row('C'), row('A'), row('D')); // Another order, and one more.
-found.order = names() === 'CAD' && rows()[0] === c && rows()[1] === a && document.activeElement === c.querySelector('button');
-write(row('D'));
-found.gone = names() === 'D' && document.activeElement === $('view'); // Not on the button of another row.
-renew(box, 'one <b>two</b> three'); renew(box, 'one <b class="x">2</b> 3 <i>4</i>');
-found.text = box.innerHTML === 'one <b class="x">2</b> 3 <i>4</i>';
-renew(box, ''); found.empty = !box.childNodes.length;
+const box = document.body.appendChild(document.createElement('div')), found = {};
 // Albums on the screen, found without a look at each: at the top, in the middle and at the end.
 box.innerHTML = '<p style="height:90px;margin:0"></p>'.repeat(200);
 found.seen = [0, 5000, 1e6].every(at => { scrollTo(0, box.offsetTop + at); const seen = [...box.children].filter(el => { const {top, bottom} = el.getBoundingClientRect(); return bottom > 0 && top < innerHeight; }), got = onScreen(box.children);
@@ -42,7 +24,7 @@ document.title = JSON.stringify(found);
 }"""
 
 
-def test_a_redraw_changes_only_what_differs(tmp_path):
+def test_what_is_on_the_screen(tmp_path):
     html = (ui.PAGE / "index.html").read_text()
     html = re.sub(r'<(link|script)[^>]*(href|src)="/[^>]*>(</script>)?', "", html)
     (tmp_path / "page.html").write_text(html.replace("</body>", f"<script>{script()}\n{CHECKS}</script></body>"))
@@ -101,3 +83,29 @@ def test_the_parts_with_lit(tmp_path):
         return {}
     found = checked(tmp_path, "#settings", PARTS, {"/api/state": lambda *_: state, "/news": news})
     assert found and all(found.values()), json.dumps(found)
+
+
+FOCUS = """
+const found = {}, $ = one => document.querySelector(one), until = async (what, done) => { for (let i = 0; i < 300 && !done(); i++) await new Promise(go => setTimeout(go, 10)); if (!done()) throw Error(what); };
+const news = async suspects => { await fetch('/news', {method: 'POST', body: JSON.stringify(suspects)}); dispatchEvent(new Event('focus')); }, paths = () => [...document.querySelectorAll('#view .item [data-spectrum]')].map(el => el.dataset.spectrum).join();
+await until('the songs', () => paths().includes(',')); const [one, two] = paths().split(',');
+// A browser takes the focus from an element that moves. Lit moves one of the two: either may have the focus.
+for (const [path, order] of [[one, [two, one]], [one, [one, two]], [two, [two, one]], [two, [one, two]]]) {
+  const button = $(`[data-spectrum="${path}"]`); button.focus(); await news(order); await until('the other order', () => paths() === order.join());
+  found[`${Object.keys(found).length} moved`] = document.activeElement === button;
+}
+// Its row is gone: not to the button of the next row, nor to the start of the page.
+$(`[data-spectrum="${one}"]`).focus(); await news([two]); await until('one row', () => paths() === two); found.gone = document.activeElement === $('#view');
+document.title = JSON.stringify(found);
+"""
+
+
+def test_a_redraw_keeps_the_focus(tmp_path):
+    state = STATE | {"job": STATE["job"] | {"running": False, "waiting": [], "request": None}}
+    songs = {song["path"]: song for song in STATE["suspects"]}
+
+    def news(_, paths):
+        state["suspects"] = [songs[path] for path in paths]
+        return {}
+    found = checked(tmp_path, "#library/attention", FOCUS, {"/api/state": lambda *_: state, "/news": news})
+    assert found and all(found.values()), found

@@ -100,9 +100,9 @@ With the first section that needs it, a part that several sections use goes to `
 **Independent test**: `grep -nE "\b(e|renew|merge|change|subject|named)\(|Text\(|innerHTML" src/groovedex/page/*.js` finds only
 what this phase says may stay.
 
-- [ ] T022 [US3] Test in `tests/test_redraw.py`, with the real Lit, when the focus is lost without `keepFocus()`. Then keep of `keepFocus()`, `sign` and `twin` in `page/page.js` only what such a test needs
-- [ ] T023 [US3] Delete `e()`, `named()`, `renew()`, `merge()`, `change()`, `subject()`, the parts for text and `host` from `page/page.js`, and what tests them or stands in for them from `tests/test_redraw.py` and `tests/test_accessibility.py` (SC-001)
-- [ ] T024 [US3] Update `UI-GUIDELINES.md`: the table of parts, the rule about `e()`, "Speed", and where each section is
+- [x] T022 [US3] Test in `tests/test_redraw.py`, with the real Lit, when the focus is lost without `keepFocus()`. Then keep of `keepFocus()`, `sign` and `twin` in `page/page.js` only what such a test needs
+- [x] T023 [US3] Delete `e()`, `named()`, `renew()`, `merge()`, `change()`, `subject()`, and the parts for text from `page/page.js` (`host` stays: it is the box that a page is drawn in), and what tests them or stands in for them from `tests/test_redraw.py` and `tests/test_accessibility.py` (SC-001)
+- [x] T024 [US3] Update `UI-GUIDELINES.md`: the table of parts, the rule about `e()`, "Speed", and where each section is
 
 ---
 

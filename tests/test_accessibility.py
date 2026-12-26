@@ -162,7 +162,6 @@ const document = {...element(), getElementById: id => made[id] ??= element(), bo
 const world = vm.createContext({document, ResizeObserver: class { observe() {} }, URL, console, innerWidth: 1440, innerHeight: 1000, scrollY: 0, location: {hash: ''}, history: {replaceState() {}}, addEventListener() {}, matchMedia: () => ({matches: true}), setInterval() {}, setTimeout() {}, clearTimeout() {}, requestAnimationFrame() {}, cancelAnimationFrame() {}, scrollTo() {}, scrollY: 0, fetch: () => new Promise(() => {}), data, made});
 vm.runInContext(script, world);
 vm.runInContext('pages.library = tab => { const main = libraryPage(tab), laid = takeAlbums(); return html`${main}${laid?.shown?.length ? cards({...laid, groups: sorted(laid)}) : nothing}${laid?.songs ?? nothing}`; }', world); // As `draw` does.
-vm.runInContext('renew = (box, html) => { box.innerHTML = html; }', world); // It needs a real document: test_redraw.py.
 Promise.resolve(vm.runInContext(`(async () => { state = data.state; job = data.state.job; job.end = 0; downloads = data.downloads; asked = true; recent = data.recent; music = JSON.parse(JSON.stringify(data.music)); disco = {...data.disco, chosen: new Set()}; ${code} })()`, world))
   .then(found => { process.stdout.write(JSON.stringify(found), () => process.exit(0)); }, error => { console.error(error); process.exit(1); });
 """
