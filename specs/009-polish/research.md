@@ -5,18 +5,18 @@
 Measured on 2026-12-26 in the 111 scenes of `specs/008-lit-page/pictures.py`, in Chromium, with axe-core and with checks of our own. Axe
 is not part of the project: it was run from outside.
 
-| What                                  | Found                                                                                                       |
-| ------------------------------------- | ----------------------------------------------------------------------------------------------------------- |
-| Text at 4.5:1 (AA)                    | Met everywhere                                                                                              |
-| Text at 7:1 (AAA), light              | Missed in all scenes: grey 4.7, amber 5.0                                                                   |
-| Text at 7:1 (AAA), dark               | Missed in 30 scenes: grey on cards 6.9, red 6.9                                                             |
-| Edges of fields at 3:1                | Met. `UI-GUIDELINES.md` says 1.3:1, which is no longer true                                                 |
-| Edges of outlined buttons             | 1.3 (light), 1.5 (dark): see 3                                                                              |
+| What                                  | Found                                                                                                        |
+| ------------------------------------- | ------------------------------------------------------------------------------------------------------------ |
+| Text at 4.5:1 (AA)                    | Met everywhere                                                                                               |
+| Text at 7:1 (AAA), light              | Missed in all scenes: grey 4.7, amber 5.0                                                                    |
+| Text at 7:1 (AAA), dark               | Missed in 30 scenes: grey on cards 6.9, red 6.9                                                              |
+| Edges of fields at 3:1                | Met. `UI-GUIDELINES.md` says 1.3:1, which is no longer true                                                  |
+| Edges of outlined buttons             | 1.3 (light), 1.5 (dark): see 3                                                                               |
 | 320 px wide                           | The album page is 370 px wide because of its table of songs, and the Inbox because of a download in progress |
-| Text size of the browser              | About half of the texts do not follow: 23 rules have sizes in `px`                                          |
-| Targets on a phone                    | 40 px high almost everywhere, some links 18 px                                                              |
-| Order of headings                     | A level is left out in 3 scenes                                                                             |
-| Names of buttons, roles, the language | Nothing found                                                                                               |
+| Text size of the browser              | About half of the texts do not follow: 23 rules have sizes in `px`                                           |
+| Targets on a phone                    | 40 px high almost everywhere, some links 18 px                                                               |
+| Order of headings                     | A level is left out in 3 scenes                                                                              |
+| Names of buttons, roles, the language | Nothing found                                                                                                |
 
 ## 2. Colors
 
@@ -46,11 +46,14 @@ The fields keep their 3:1, as an empty field has nothing else.
   `prefers-contrast`. Rejected: each rule twice.
 - Text size sets the size of `<html>` in percent, on top of that of the browser: 100, 115, 130, 150 or 200%.
 - Another tab follows by the event `storage`.
+- Basecoat has 31 rules of its own for less movement. They ask the computer, so the option "Full" would not win there. For the parts
+  that the page uses, the copy in `vendor/` asks for `data-still` too. It is changed already, and `LICENSES.txt` says how.
 - `forced-colors` and `prefers-reduced-transparency` stay media queries: they have no option.
 
 ## 5. Sizes
 
-- Text and what holds it in `rem`; lines, gaps and covers stay in `px`. At 100% nothing changes, so the pictures must be the same.
+- Text, the height of its lines and what holds it in `rem`; borders, gaps and covers stay in `px`. Line heights in `px` would let large
+  text overlap. At 100% nothing changes, so the pictures must be the same.
 - 44 px for `pointer: coarse`, not for narrow windows: a narrow window on a computer has a mouse.
 - The table of songs at 320 px: the quality goes below the title, as other details do already.
 
@@ -59,6 +62,9 @@ The fields keep their 3:1, as an empty field has nothing else.
 `test_everyone.py` has the few checks that matter here: contrast of each text on what is behind it, height of targets, width of the page,
 growth of the text. They found the same as axe for contrast. Rejected: axe in `vendor/` for tests (0.5 MB, and a second way to update
 libraries). It is run by hand from outside at the end of A and at the end of the feature.
+
+Emulated touch, forced colors and real key presses need the protocol of the browser, which `checked()` of `tests/page_browser.py` does not
+speak. `pictures.py` and `speed.py` do, by Node. The tests get a small driver of the same kind.
 
 A screen reader cannot be tested by a script in a way that says how it is to use. Orca with Firefox is tried by hand for each main task.
 

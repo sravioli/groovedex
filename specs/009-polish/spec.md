@@ -4,7 +4,7 @@
 
 **Created**: 2026-12-26
 
-**Status**: Approved by the maintainer on 2026-12-26. The plan is next
+**Status**: Approved by the maintainer on 2026-12-26. Plan and tasks are written
 
 **Input**: "maximum accessibility [...] literally everyone must be able to use the product"; "ui must feel snappy, responsive and
 polished. cool animations and effect NO slop. everything must feel thought out, every detail"
@@ -58,8 +58,8 @@ and text size.
 
 ### User Story 3 - The rules for the look are in one place (Priority: P2)
 
-Whoever changes the page finds the rules for look, motion, icons and feel in `DESIGN.md`, and those for code and tests in
-`UI-GUIDELINES.md`.
+Whoever changes the page finds the rules for look, motion, icons and feel in `DESIGN.md`, and those for code, tests, speed and
+accessibility in `UI-GUIDELINES.md`.
 
 **Independent Test**: take ten rules at random and look for each: it is in one file only.
 
@@ -125,7 +125,8 @@ feels the same everywhere.
   They apply at once, belong to this browser, and are reachable from the setup.
 - **FR-005**: The page MUST follow the settings of the computer for theme, contrast, forced colors, movement, transparency and
   text size.
-- **FR-006**: `DESIGN.md` MUST hold the rules for look, motion, icons and feel, and `UI-GUIDELINES.md` only those for code and tests.
+- **FR-006**: `DESIGN.md` MUST hold the rules for look, motion, icons, words and feel, and `UI-GUIDELINES.md` those for code, tests, speed and
+  accessibility, which tests check.
 - **FR-007**: The maintainer MUST choose what is fixed in each section, and approve each animation, before the next one begins.
 - **FR-008**: Each animation MUST have one line that says what it explains. Without an answer it is not built.
 - **FR-009**: Only what is on the screen moves, nothing waits for an animation, and an animation MUST NOT make the page stutter.

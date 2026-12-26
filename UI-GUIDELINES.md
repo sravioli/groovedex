@@ -36,15 +36,15 @@ leave it out.
 
 All in `src/groovedex/page/`. A new file also goes into `PAGE_FILES` of `ui.py` and `MODULES` of `tests/page_script.py`.
 
-| File                                                                                               | Holds                                                     |
-| -------------------------------------------------------------------------------------------------- | --------------------------------------------------------- |
-| `state.js`                                                                                         | What groovedex said, what the person typed, small helpers |
-| `parts.js`                                                                                         | The parts of more than one section                        |
+| File                                                                                             | Holds                                                     |
+| ------------------------------------------------------------------------------------------------ | --------------------------------------------------------- |
+| `state.js`                                                                                       | What groovedex said, what the person typed, small helpers |
+| `parts.js`                                                                                       | The parts of more than one section                        |
 | `library.js`, `album.js`, `matches.js`, `inbox.js`, `discover.js`, `playlists.js`, `settings.js` | One section each: they return templates                   |
-| `grid.js`                                                                                          | The lists of albums, drawn in parts                       |
-| `boxes.js`                                                                                         | The dialogs                                               |
-| `player.js`                                                                                        | The player and the lyrics                                 |
-| `page.js`                                                                                          | `draw()`, the task box, notices, requests, presses        |
+| `grid.js`                                                                                        | The lists of albums, drawn in parts                       |
+| `boxes.js`                                                                                       | The dialogs                                               |
+| `player.js`                                                                                      | The player and the lyrics                                 |
+| `page.js`                                                                                        | `draw()`, the task box, notices, requests, presses        |
 
 ## Icons
 
@@ -167,7 +167,7 @@ The page follows them without being asked:
 ### Options of the page
 
 Not everyone knows these settings or may change them. So Settings has "Accessibility", also reachable during the setup, with
-theme, contrast, motion and text size. Each one begins with "As on the computer". They only add to the rules above, and
+theme, contrast, movement and text size. Each one begins with "As on the computer". They only add to the rules above, and
 never stand in for them: the page is accessible with none of them touched.
 
 ### Not met yet

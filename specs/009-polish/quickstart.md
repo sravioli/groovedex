@@ -15,15 +15,15 @@ All pass, and each step of the timings is within its limit.
 Import what arrived, choose a match, correct an album, play a song and read its lyrics. Each one from start to end, on a made-up
 library, never the real one:
 
-| With                                   | Good is                                                                    |
-| -------------------------------------- | -------------------------------------------------------------------------- |
-| The keyboard alone                     | The focus is always seen, and never lost                                   |
-| Orca and Firefox, with the screen off  | Each step is told, once                                                    |
-| 400% zoom at 1280 px                   | No scrolling sideways, nothing covered                                     |
-| Text at 200% in the browser            | Nothing cut off                                                            |
-| Forced colors, light and dark          | Edges, focus, states and icons are seen                                    |
-| More contrast, light and dark          | No grey text                                                               |
-| A touch screen, or one that is emulated | Nothing is pressed by mistake                                             |
+| With                                    | Good is                                  |
+| --------------------------------------- | ---------------------------------------- |
+| The keyboard alone                      | The focus is always seen, and never lost |
+| Orca and Firefox, with the screen off   | Each step is told, once                  |
+| 400% zoom at 1280 px                    | No scrolling sideways, nothing covered   |
+| Text at 200% in the browser             | Nothing cut off                          |
+| Forced colors, light and dark           | Edges, focus, states and icons are seen  |
+| More contrast, light and dark           | No grey text                             |
+| A touch screen, or one that is emulated | Nothing is pressed by mistake            |
 
 ## 3. The options
 
