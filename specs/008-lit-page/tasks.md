@@ -52,8 +52,8 @@ With the first section that needs it, a part that several sections use goes to `
 
 - [x] T008 [US1] Move Playlists to `page/playlists.js`: `playlist`, `songLists`, `result`, `fromConcert`, `recommended`, `playlistTools`. Take out `part`, if nothing uses it
 - [x] T009 [US1] Move Discover to `page/discover.js`: `discover`, `forYou`, `lackingAlbums`, `listenTo`, `LOADING`. Key of a release or an artist: its ID
-- [ ] T010 [US1] Move the Inbox to `page/inbox.js`: `inbox`, `importRows`, `onTheWay`, `lookingRows`, `imports`, `replaced`, `otherFolders`, `hearOld`. Key of a row: its folder, or the ID of the download
-- [ ] T011 [US1] Move the choice of a release to `page/matches.js`: `match`, `rematch`, `releases`, `reasonsOf`
+- [x] T010 [US1] Move the Inbox to `page/inbox.js`: `inbox`, `importRows`, `onTheWay`, `lookingRows`, `imports`, `replaced`, `otherFolders`, `hearOld`. Key of a row: its folder, or the ID of the download
+- [x] T011 [US1] Move the choice of a release to `page/matches.js`: `match`, `rematch`, `releases`, `reasonsOf`
 - [ ] T012 [US1] Move the tabs of Library to `page/library.js`: `attention`, `duplicates`, `checkedLibrary`, `compared`, `numbers`, `maintenance`, "Left to rebuild", `libraryTabs`, `noLibrary`. Key of a row: the path or the folder
 - [ ] T013 [US1] Move the album to `page/album.js`: `album`, `creditRows`, `marksOf`, `hearFrom`. Test in `tests/test_lit.py`, with motion, that a redraw waits while a cover moves to its album
 

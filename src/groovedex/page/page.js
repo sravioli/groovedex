@@ -1,10 +1,12 @@
 import {render} from './lit.js';
 import {animate, spring} from './motion.js';
-import {KINDS, PATHS, RESULTS, ago, albumOf, answered, answers, arrived, artistOf, asking, broken, busy, by, checked, chosenGroups, clock, country, cover, dated, day, disco, done, downloads, edited, few, fieldQuery, fieldSearch, form, front, hasKey, hurt, importing, importsWaiting, isImport, isKey, job, kindsOf, lackingGroups, lacks, like, list, lost, low, match, missing, moment, music, nameOf, names, nowOn, oldSong, options, pictures, player, plays, plural, progress, queued, ready, requested, retryOf, rowName, same, sending, set, shownDownload, size, songAt, songName, songsIn, starting, state, stops, stuck, suspectSong, suspects, ticks, titles, turn, under, unfolded, upper, wants, why} from './state.js';
+import {KINDS, PATHS, RESULTS, answered, answers, arrived, artistOf, asking, broken, busy, by, checked, chosenGroups, clock, country, cover, dated, day, disco, done, downloads, edited, few, fieldQuery, fieldSearch, form, front, hasKey, hurt, importing, isKey, job, kindsOf, lackingGroups, lacks, like, list, lost, low, match, missing, moment, music, nameOf, names, options, pictures, player, plays, plural, progress, queued, ready, requested, retryOf, rowName, same, sending, set, size, songAt, songName, songsIn, starting, state, stops, stuck, suspectSong, suspects, ticks, titles, under, unfolded, upper, wants, why} from './state.js';
 import {TOOLS, WAIT, firstOf, iconOf, isAlbumList, isBackup, ofLibrary} from './parts.js';
 import {KEYS, settings} from './settings.js';
 import {playlistsPage} from './playlists.js';
 import {discoverPage} from './discover.js';
+import {AFTER, ENDS, importRows, inboxPage, onTheWay} from './inbox.js';
+import {LESS, matchPage, rematchPage} from './matches.js';
 // The rules for icons, buttons, motion and speed: UI-GUIDELINES.md.
 const $ = id => document.getElementById(id);
 // Names come from file tags: every value goes through here before it joins HTML.
@@ -51,14 +53,6 @@ const betterOfText = (a, variant) => askText({tool: 'better', folder: a.folder, 
 const songsOfText = (row, variant) => askText({tool: 'download', songs: row.songs.map(s => s.id), title: `${plural(row.songs.length, 'song')} of ${by(row.album, row.artist)}`, art: row.of ? cover(row.of) : ''}, `Download ${plural(row.songs.length, 'song')}`, variant);
 const findMissingText = () => buttonText('Find missing songs', 'outline', 'data-findmissing', busy());
 const noKeyText = () => hasKey() ? '' : noteText('Downloads are off', 'Add an slskd API key to get songs from Soulseek. Everything else works without it.', linkText('Open Settings', '#settings/services'));
-const STEPS = {'': 'Waiting for its turn', lookup: 'Looking for the match', matched: 'Match found', gain: 'Measuring the loudness', cover: 'Getting the cover', files: 'Writing the files', done: 'Imported'};
-const SIGNS = {'': 'queued', done: 'done', found: 'done', skip: 'question', unchanged: 'done', failed: 'failed'};
-const ENDS = {done: 'Imported', found: 'Match found', skip: 'Needs your choice after this import', unchanged: 'Nothing new or better to import', failed: 'Not imported, the log says why'};
-const importRows = () => [...importing().map(({folder, step}) => {
-  const [title, into] = names[folder] || [folder.split('/').pop()], what = (into ? `Goes into ${into} · ` : '') + (ENDS[step] || STEPS[step]), keys = Object.keys(STEPS), percent = step in ENDS ? 100 : Math.round(100 * keys.indexOf(step) / (keys.length - 1));
-  return itemText(`/cover?folder=${encodeURIComponent(folder)}`, title, (step in SIGNS ? iconText(SIGNS[step]) : '') + e(what),
-    step in ENDS && !['done', 'found'].includes(step) ? '' : `<div class="progress" role="progressbar" aria-label="${e(title)}" aria-valuemin="0" aria-valuemax="100" aria-valuenow="${percent}" aria-valuetext="${e(ENDS[step] || STEPS[step])}"><span style="width:${percent}%"></span></div>`, ['skip', 'failed'].includes(step) ? 'warn' : 'muted');
-}), ...importsWaiting().map(r => itemText(r.art || '', r.title, `${iconText('queued')}In the queue`, buttonText('Remove from queue', 'outline', `data-stop="${e(JSON.stringify(r))}"`)))];
 // By the names of records.py. The two about loudness go together.
 const PROBLEMS = {
   'no track gain': ['No loudness value', 'They play, but may sound louder or quieter than the rest.'], 'no album gain': ['No loudness value', 'They play, but may sound louder or quieter than the rest.'],
@@ -88,13 +82,8 @@ function openProblems() {
     <footer>${buttonText('Close', 'outline', 'data-close')}</footer>`;
   $('problems').showModal();
 }
-const AFTER = {lyrics: 'Getting lyrics for the new songs', check: 'Checking the new songs'};
 // The page has the address of a Qobuz search: the other shop gets the same words.
 const searchForText = (url, label = 'Buy') => url ? menuText(label, [['Qobuz', url], ['Bandcamp', `https://bandcamp.com/search?q=${encodeURIComponent(new URL(url).searchParams.get('q'))}`]].map(([name, href]) => `<a href="${e(href)}" target="_blank" rel="noreferrer">${labelledText(`Search on ${name}`)}</a>`), 'end-side') : '';
-// What nobody shared. One that slskd has by now is under "On the way" or "Did not arrive".
-const lookingRows = fits => state.looking.filter(l => !downloads[l.id] && fits(l.title, l.artist, l.album)).map(l => itemText(l.album ? (a => a ? cover(a) : '')(albumOf(l.artist, l.album)) : front(l.id), by(l.title, l.artist),
-  `${l.album ? `Song of ${e(l.album)} · ` : ''}Last search ${ago(l.last)}`, buttonText('Stop looking', 'ghost', `data-hide="${e(l.id)}"`) + searchForText(l.search)
-  + askText({tool: l.album ? 'download' : 'repair', [l.album ? 'songs' : 'albums']: [l.id], title: by(l.title, l.artist), art: l.album ? '' : front(l.id)}, 'Look now', 'outline')));
 
 // ---- The pages
 const GROUPS = {
@@ -238,68 +227,9 @@ const pages = {
         ${more.credits?.length ? `<h2>Credits</h2><dl>${creditRows(more.credits)}</dl>` : ''}${known?.error ? `<p class="bad">${e(known.error)}</p>` : ''}</aside>` : ''}</div>`;
   },
 
-  inbox(tab = '') {
-    const all = arrived(), coming = onTheWay(), bad = broken(), now = importRows(), halted = stuck().map(r => itemText(r.art || '', r.title || 'Task', iconText('failed') + e(r.error), buttonText('Remove from queue', 'outline', `data-stop="${e(JSON.stringify(r))}"`), 'warn'));
-    const top = headText('Inbox', 'New music on its way into your library', tabsText('Inbox', [['', '#inbox', 'Now', all.length + coming.length + bad.length + now.length + halted.length], ['replaced', '#inbox/replaced', 'Replaced files', state.replaced.length], ...(state.imports.length ? [['automatic', '#inbox/automatic', 'Past imports', state.imports.length]] : []), ['folders', '#inbox/folders', 'Other folders']], tab));
-    if (tab === 'automatic') return top + imports();
-    if (tab === 'folders') return top + otherFolders();
-    if (tab === 'replaced') return top + waitNoteText() + replaced();
-    const gone = state.sources.filter(s => !s.found).map(s => s.path);
-    const problem = (gone.length ? noteText(gone.length === 1 ? 'A source folder is not there' : `${gone.length} source folders are not there`, `${e(gone.join(', '))}. Connect the disk, or change the folder in Settings.`, linkText('Open Settings', '#settings')) : '')
-      + (downloads.error ? noteText('slskd does not answer', e(downloads.error), linkText('Open Settings', '#settings/services')) : '')
-      + (state.automatic ? `<p class="muted">Automatic import is on. ${state.automatic.last ? `Last look ${ago(state.automatic.last)}. ` : ''}<a class="inline" href="#settings">Change in Settings</a></p>` : '');
-    const more = (rows, w) => menuText(dotsText, [...(w.albums > 1 ? [`<button type="button" data-bytags="${rows}">${labelledText('Import by the album tags')}</button>`] : []), `<button type="button" data-hidefolders="${rows}">${labelledText('Remove from the list')}</button>`, `<hr><button type="button" data-trash="${rows}" data-tone="danger">${labelledText('Delete the files')}</button>`], 'end-side');
-    const hidden = sectionText('Hidden by you', 'Not offered for import. The files are still there.', state.hidden.map(h => itemText(`/cover?folder=${encodeURIComponent(h.folder)}`, h.name, e(h.folder.slice(0, -h.name.length - 1)), buttonText('Show again', 'outline', `data-showfolder="${e(h.folder)}"`))))
-      + sectionText('Downloads that you took off the list', 'groovedex does not look for these', (state.hiddenDownloads || []).map(h => itemText(null, by(h.title, h.artist), h.id.includes(' / ') ? 'Song' : 'Album', buttonText('Show again', 'outline', `data-showdownload="${e(h.id)}"`))));
-    const refresh = variant => buttonText('Look for new folders', variant, 'data-refresh');
-    if (!all.length && !coming.length && !bad.length && !now.length && !halted.length && !state.looking.length) return top + problem + (state.sources.length ? emptyText('inbox', 'Everything is imported', 'New downloads and new folders in your source folders show up here.', refresh('outline') + linkText('Find an artist', '#discover')) + hidden
-      : emptyText('inbox', 'No source folder', 'Set the folders where your music arrives, and they show up here.', linkText('Open Settings', '#settings')));
-    const words = (form.inbox || '').trim().toLowerCase(), fits = (...values) => values.some(v => (v || '').toLowerCase().includes(words));
-    const rows = all.filter(w => fits(w.artist, w.album, w.name, by(w.album, w.artist), ...w.extra)), damaged = rows.filter(hurt), choose = rows.filter(w => w.skipped && !hurt(w)), sure = rows.filter(w => !w.skipped && !hurt(w));
-    const status = w => {
-      const [artist, album] = [w.joins.split(' – ')[0], w.joins.split(' – ').slice(1).join(' – ')];
-      const fake = w.joins && suspects().some(s => s.artist === artist && s.album === album && w.extra.some(t => t.toLowerCase() === s.title.toLowerCase()));
-      return [hurt(w) ? `Damaged: ${plural(w.damaged.length, 'song')} (${few(w.damaged)})` : '', fake ? `Replaces the suspect song in ${album}, if this copy is better` : w.joins ? `Adds ${list(w.extra)} to ${album}` : [w.skipped || hurt(w) ? '' : 'New album', w.zip ? 'Zip' : '', plural(w.tracks, 'song'), w.albums > 1 ? `of ${w.albums} albums` : ''].filter(Boolean).join(' · '),
-        !w.joins && w.extra.length ? `includes ${list(w.extra)} from another folder` : '', w.holes.length ? `track ${w.holes.join(', ')} missing` : '', hurt(w) ? '' : turn(w)].filter(Boolean).join(' · ');
-    };
-    const heard = w => w.zip ? '' : buttonText(player?.key === `folder ${w.folders[0]}` ? 'Stop' : 'Play', 'ghost', `data-hearfolder="${e(w.folders[0])}" ${waits(`folder ${w.folders[0]}`)}`);
-    const row = (w, actions) => itemText(`/cover?folder=${encodeURIComponent(w.folders[0])}`, rowName(w), `${e(status(w))}<br>${e(w.folders.join(', '))}`, heard(w) + actions);
-    const pick = (w, variant) => linkText('Choose a match', `#match/${encodeURIComponent(w.folders[0])}`, variant);
-    const take = (some, label, variant, full = '') => buttonText(label, variant, `${full && `aria-label="${e(full)}"`} data-import="${e(JSON.stringify(some.flatMap(w => w.folders)))}"`);
-    const many = n => n === 2 ? 'both' : `all ${n}`;
-    const artists = Object.entries(Object.groupBy(sure, w => w.artist || 'Unknown artist')).sort(([a], [b]) => a.localeCompare(b));
-    const broke = bad.map(([id, d]) => [id, d, shownDownload(id, d)]).filter(([, , shown]) => fits(shown.title));
-    const shown = (words ? '' : sectionText('Did not start', 'They were in the queue when groovedex stopped. It tries them again at its next start', halted) + sectionText('Importing', AFTER[job.after] || 'You can close this page, the import goes on', now)) + sectionText('Did not arrive', 'The other person went offline or kept you waiting for a day, or the virus check stopped the file', broke.map(([id, d, {title, words, art}]) => itemText(art, title, iconText('failed') + e(progress(d)),
-        askText(retryOf([id, d]), 'Try another copy', 'outline') + menuText(dotsText, [`<button type="button" data-copy="${e(words)}" data-said="Search words copied">${labelledText('Copy the search words')}</button>`, `<button type="button" data-hide="${e(id)}" data-tone="danger">${labelledText('Remove from the list')}</button>`], 'end-side'), 'warn')),
-        broke.length > 1 ? buttonText(`Try ${many(broke.length)} again`, 'outline', 'data-retryall') : '')
-      + sectionText('Damaged', 'Some songs do not play as they should. Get another copy, or import them as they are', damaged.map(w => row(w, pick(w, 'outline') + take([w], 'Import anyway', 'outline') + more(e(JSON.stringify(w.folders)), w))))
-      + sectionText('Needs your choice', 'No match was sure enough', choose.map(w => row(w, pick(w, choose.length > 1 ? 'outline' : 'primary') + more(e(JSON.stringify(w.folders)), w))))
-      + sectionText('Ready to import', sure.length && sure.every(w => w.auto) ? 'These import by themselves' : 'In your source folders', artists.map(([artist, some]) => (artists.length > 1 ? `<div class="sub"><b>${e(artist)}</b>${some.length > 1 ? take(some, `Import ${many(some.length)}`, 'ghost', `Import ${many(some.length)} by ${artist}`) : ''}</div>` : '') + some.map(w => row(w, pick(w, 'outline') + take([w], w.auto ? 'Import now' : 'Import', w.auto || sure.length > 1 ? 'outline' : 'primary') + more(e(JSON.stringify(w.folders)), w))).join('')),
-        sure.length > 1 ? take(sure, `Import ${many(sure.length)}${sure.every(w => w.auto) ? ' now' : ''}`, sure.every(w => w.auto) ? 'outline' : 'primary') : '')
-      + (words ? '' : sectionText('On the way', 'You can close this page, downloads go on', coming)
-        + sectionText('Not found yet', 'Nobody shared these. groovedex looks again every day.', lookingRows(fits)) + hidden);
-    const set = Object.values(options('import')).filter(Boolean).length;
-    return top + `<div class="bar">${finderText('inbox', 'Search the Inbox')}<div class="actions">${refresh('ghost')}${buttonText(set ? `Import options (${set})` : 'Import options', 'outline', 'data-options')}</div></div>` + problem + (shown || nothingFitsText(form.inbox.trim(), 'inbox'));
-  },
-
-  match(folder) {
-    const w = state.waiting.find(w => w.folders?.[0] === folder);
-    if (!w) return pages.inbox();
-    return releases({of: folder, back: ['Inbox', '#inbox'], title: 'Which release is this?', about: `${by(w.album || w.name, w.artist)} · ${plural(w.tracks, 'song')} in the folder${hurt(w) ? `, ${w.damaged.length} damaged` : ''}`,
-      take: (x, variant) => buttonText('Import as this', variant, `data-release="${e(x.release)}"`), extra: 'not on it, so not imported',
-      aside: `<b>Import it as it is</b><p class="muted">Keeps the tags of the files, without MusicBrainz.</p>${buttonText('Import as it is', 'outline', 'data-asis')}`});
-  },
-
-  rematch(id) {
-    const a = state.albums.find(a => String(a.id) === id);
-    if (!a) return pages.library();
-    const x = a.edition, page = `https://musicbrainz.org/release/${encodeURIComponent(a.release)}`;
-    return releases({of: a.folder, back: [e(a.album), `#album/${a.id}`], title: 'Which release is this album?', about: `${by(a.album, a.artist)} · ${plural(a.tracks, 'song')} in your library`, current: a.release,
-      first: itemText(cover(a), a.album, e(['In use now', a.year || '', [x.media, x.country && country(x.country)].filter(Boolean).join(', '), plural(a.tracks, 'song')].filter(Boolean).join(' · ')), a.release ? linkText('MusicBrainz', page) : ''),
-      take: (x, variant) => buttonText('Use this release', variant, `data-rematch="${e(x.release)}"`, busy()), extra: 'not on it, so they stay in the old album',
-      aside: '<b>What happens</b><p class="muted">The songs get the names, tags and folder of the release you choose. Songs that are not on it stay in the old album.</p>'});
-  },
-
+  inbox: inboxPage,
+  match: folder => matchPage(folder) || inboxPage(),
+  rematch: id => rematchPage(id) || pages.library(),
   discover: discoverPage,
   playlists: playlistsPage,
 
@@ -310,45 +240,6 @@ const hearText = song => buttonText(plays(song) ? 'Stop' : 'Play', 'outline', `d
 const hearFrom = (a, song, at, number) => `<button type="button" class="number" data-playalbum="${a.id}" data-at="${at}" ${plays(song) ? 'data-plays' : ''} aria-label="${plays(song) ? 'Stop' : 'Play'}: ${e(song.title)}"><span>${plays(song) ? '<span class="bars"><i></i><i></i><i></i></span>' : number}</span>${iconText(plays(song) ? 'stop' : 'play')}</button>`;
 // On a cover, for the pointer: the keyboard has "Play" on the album, and half as many stops here.
 const hearCover = (a, on = player?.key === `album ${a.id}`) => `<button type="button" class="btn play" data-size="icon" data-playalbum="${a.id}" tabindex="-1" ${on ? 'data-on' : ''} aria-label="${on ? 'Stop' : 'Play'}: ${e(by(a.album, a.artist))}">${iconText(on ? 'stop' : 'play')}</button>`;
-const hearOld = (f, r) => hearText(oldSong(f, r)) + (f.now_id ? buttonText(player?.key === `compare ${f.path}` ? 'Stop comparing' : 'Compare', 'outline',
-  `data-both="${e(JSON.stringify({key: `compare ${f.path}`, songs: [oldSong(f, r), songAt(f.title, r.artist, f.now, `id=${f.now_id}`, nowOn(f, r))]}))}"`) : '');
-
-const waits = key => player?.key === key && !player.songs.length ? 'aria-busy="true"' : ''; // groovedex still looks for the songs.
-
-// What cost a release or a song points: the names in `distance_weights` of beets.
-const REASONS = {data_source: 'source of the tags', artist: 'artist', album: 'album name', media: 'kind of medium', mediums: 'number of discs', year: 'year', country: 'country', label: 'label', catalognum: 'catalogue number', albumdisambig: 'edition',
-  album_id: 'release that the tags name', tracks: 'songs', missing_tracks: 'missing songs', unmatched_tracks: 'songs that are not on it', track_title: 'title', track_artist: 'artist of the song', track_index: 'number of the song', track_length: 'length',
-  track_id: 'recording that the tags name', medium: 'number of the disc'};
-// Why a release is before others with nearly the same score.
-const HINTS = {barcode: 'the folder names its barcode', catalognum: 'the folder names its catalogue number', year: 'the folder names its year', country: 'the folder names its country', prefer_country: 'you prefer its country', prefer_original: 'you prefer the first edition'};
-const reasonsOf = x => [x.reasons.length ? `Points lost: ${x.reasons.map(r => `${REASONS[r.name] || r.name} ${r.share}`).join(', ')}` : '', x.hint.length ? `Higher in the list because ${x.hint.map(h => HINTS[h] || h).join(', ')}` : ''].filter(Boolean).map(line => `<br>${e(line)}`).join('');
-// Bandcamp and Discogs get the artist and the album only after a press.
-const SOURCES = ['Bandcamp', 'Discogs'], LESS = 'groovedex cannot find its missing songs, get its tags again or show its booklet, as MusicBrainz does not know it.';
-// The releases that MusicBrainz offers for a folder of the Inbox, or for an album of the library.
-function releases({of, back: [from, href], title, about, take, extra, aside, first = '', current}) {
-  const m = match?.folder === of ? match : {loading: true, list: [], open: new Set()}, where = x => x.details.map((v, i) => !i && v === x.country ? country(v) : v === 'Digital Media' ? 'Digital' : v); // The country is the first, if it is known.
-  const other = x => x.source && x.source !== 'MusicBrainz', picture = x => other(x) ? '' : `https://coverartarchive.org/release/${encodeURIComponent(x.release)}/front-250`;
-  const edition = x => [x.album, x.year || '', ...where(x), plural(x.total, 'song')].filter(Boolean).join(', '); // Several have the same title.
-  const open = (x, best) => {
-    const differs = Object.fromEntries(x.song_reasons.map(s => [s.number, s.reasons.filter(r => !['track_title', 'track_length'].includes(r.name)).map(r => REASONS[r.name] || r.name).join(', ')])); // The row says those two already.
-    const songs = [...x.tracks.map(t => [t.number, t.title, [t.file === t.title ? 'Same title' : `Your file: ${t.file}`, Math.abs(t.seconds) > 5 ? `${Math.abs(t.seconds)} s ${t.seconds > 0 ? 'longer' : 'shorter'}` : '', differs[t.number] ? `differs in: ${differs[t.number]}` : ''].filter(Boolean).join(', '), Math.abs(t.seconds) > 5]),
-      ...x.missing.map(t => [...t.match(/^([\d-]+)\. (.*)$/s)?.slice(1) ?? ['', t], 'You don’t have it', true])].sort((a, b) => String(a[0]).localeCompare(String(b[0]), undefined, {numeric: true}));
-    const flaws = [x.missing.length ? `${plural(x.missing.length, 'song')} missing` : '', x.extra.length ? `${x.extra.length} of your songs ${x.extra.length === 1 ? 'is' : 'are'} not on it` : ''].filter(Boolean);
-    return `<article class="release"><div>${artText(picture(x))}<div class="text"><h2>${e(x.album)}</h2><span class="muted">${e([x.artist, x.year || '', ...where(x), plural(x.total, 'song')].filter(Boolean).join(' · '))}</span>
-      <div class="badges"><span class="badge" data-variant="secondary">${Math.round(x.score)}% match</span>${best ? '<span class="badge" data-variant="outline">Best match</span>' : ''}</div>${flaws.length ? `<span class="warn">${iconText('alert')}${e(upper(flaws.join(', ')))}</span>` : ''}<span class="muted">${reasonsOf(x).replace('<br>', '')}</span>${other(x) ? `<span class="warn">${iconText('alert')}From ${e(x.source)}. ${LESS}</span>` : ''}</div>
-      ${named(e(edition(x)), (best ? '' : buttonText('Close', 'ghost', `data-compare="${e(x.release)}"`)) + (/^https:\/\//.test(x.url) ? linkText(x.source || 'MusicBrainz', x.url, 'ghost') : '') + take(x, best ? 'primary' : 'outline'))}</div>
-      <table class="songs names">${columnsText('Number', 'Title', 'Your file')}<tbody>${[...songs, ...x.extra.map(t => ['', t, upper(extra), true])].map(([number, title, about, bad]) => `<tr><td>${e(number)}</td><td>${e(title)}</td><td class="${bad ? 'warn' : ''}">${e(about)}</td></tr>`).join('')}</tbody></table></article>`;
-  };
-  const asked = SOURCES.filter(name => (form.also || []).includes(name.toLowerCase())), silent = (m.unanswered || []).length ? `<p class="warn">${iconText('alert')} ${e(list(m.unanswered))} did not answer.</p>` : '';
-  const more = current !== undefined ? '' : SOURCES.filter(name => !asked.includes(name)).map(name => name === 'Discogs' && !state.settings.values.discogs_token ? '' : buttonText(`Ask ${name} too`, 'outline', `data-asktoo="${name.toLowerCase()}" ${m.loading ? 'disabled' : ''}`)).join('');
-  const found = m.list.filter(x => x.release !== current);
-  const results = m.error ? `<p class="bad">${e(m.error)}</p>` : m.loading ? waitingText(`Searching ${list(['MusicBrainz', ...asked])}…`) : !found.length ? `<p class="muted">No ${m.list.length ? 'other ' : ''}release found. Change the artist or album, or paste a MusicBrainz link.</p>`
-    : found.map((x, i) => i === 0 || m.open.has(x.release) ? open(x, i === 0) : itemText(picture(x), x.album, e([x.year || '', where(x).slice(0, 2).join(', '), plural(x.total, 'song'), `${Math.round(x.score)}% match`, other(x) ? `from ${x.source}` : ''].filter(Boolean).join(' · ')) + reasonsOf(x), buttonText('Compare songs', 'outline', `data-compare="${e(x.release)}"`) + take(x, 'outline'), 'muted', edition(x))).join('');
-  return `<a class="back" href="${href}">${iconText('back')}${from}</a>${headText(title, e(about))}${current === undefined ? '' : waitNoteText()}
-    <div class="columns match"><div class="section">${first}${results}${silent}${more ? `<div class="actions">${more}</div>` : ''}</div><form class="panel" id="research"><h2>Not in the list?</h2>
-    ${fieldText('match-artist', 'Artist')}${fieldText('match-album', 'Album')}${fieldText('match-release', current === undefined ? 'or link' : 'or MusicBrainz link', current === undefined ? 'Of a release at MusicBrainz, Bandcamp or Discogs' : '', 'placeholder="https://musicbrainz.org/…"')}
-    <button class="btn" data-variant="outline" ${m.loading ? 'disabled' : ''}>${labelledText('Search again')}</button>${m.songs ? `<hr><b>MusicBrainz lacks it?</b><p class="muted">Anyone with an account can add a release. Paste the song list into the track parser there, one disc at a time.</p>${buttonText('Copy the song list', 'outline', `data-copy="${e(m.songs)}" data-said="The song list is copied"`)}${linkText('Add it to MusicBrainz', 'https://musicbrainz.org/release/add')}` : ''}<hr>${aside}</form></div>`;
-}
 
 function attention() {
   const words = (form.find || '').trim().toLowerCase(), fits = (...values) => values.some(v => (v || '').toLowerCase().includes(words)), get = hasKey();
@@ -369,38 +260,9 @@ function attention() {
     + sectionText('Under 24-bit', 'A better version may exist', beginText('under 24-bit', poor, a => itemText(cover(a), by(a.album, a.artist), e(mixed(a)), buttonText('No better version exists', 'outline', `data-nohires="${e(nameOf(a))}"`) + searchForText(a.search, 'Buy in 24-bit') + (get ? betterOfText(a, 'outline') : ''), 'muted', undefined, to(a.id)))) + hidden;
 }
 
-function replaced() {
-  const all = state.replaced, count = all.reduce((n, r) => n + r.files.length, 0);
-  const paths = files => e(JSON.stringify(files.map(f => f.path))), n = files => files.length > 1 ? ` all ${files.length}` : '';
-  const hearIt = (f, r) => f.cover ? '' : hearOld(f, r);
-  const actions = (files, what, some = '') => buttonText(some ? 'Delete' : 'Delete for good', 'ghost', `data-tone="danger" data-delete="${paths(files)}" data-what="${e(what)}"`, busy()) + buttonText(`Restore${n(files)}`, 'outline', `data-restore="${paths(files)}"`, busy());
-  return sectionText('Replaced files', `${plural(all.length, 'album')}, ${size(all.reduce((n, r) => n + r.size, 0))}. Nothing is deleted until you say so.`, all.map(r => {
-    const open = unfolded.has(r.folder), of = albumOf(r.artist, r.album), several = r.files.length > 1;
-    return `<div class="item open">${artText(of ? cover(of) : '')}<div class="text"><b>${e(by(r.album, r.artist))}</b><span class="muted">${plural(r.files.length, 'old file')} · ${size(r.size)} · ${day(r.when)}</span></div>
-      <div class="actions">${named(e(by(r.album, r.artist)), (several ? buttonText(open ? 'Hide songs' : 'Show songs', 'ghost', `data-unfold="${e(r.folder)}" aria-expanded="${open}"`) : hearIt(r.files[0], r)) + actions(r.files, `${plural(r.files.length, 'old file')} of ${r.album}`))}</div>
-      ${several && open ? `<div class="inner">${r.files.map(f => `<div><b>${e(f.title)}</b><span class="muted">${e([f.quality, size(f.size)].filter(Boolean).join(' · '))}</span>${named(e(by(f.title, r.album)), hearIt(f, r) + actions([f], `the old file of “${f.title}”`, 'one'))}</div>`).join('')}</div>` : ''}</div>`;
-  }), count > 1 ? buttonText('Delete all for good', 'ghost', `data-tone="danger" data-deleteall`, busy()) : '')
-    || emptyText('inbox', 'No replaced files', 'When a better copy replaces a song, or you remove an album, the old files show up here.');
-}
 async function loadImported() {
   try { set.done(await call('/api/imported')); } catch (error) { fail(error.message); }
   draw();
-}
-function otherFolders() {
-  const set = Object.values(options('import')).filter(Boolean).length;
-  return sectionText('Import another folder', 'It does not need to be in your source folders', [`<form class="tool" data-tool="folder"><div><h3>Folder with music</h3><p class="muted">An album, an artist or more, or one zip or song. Sure matches are imported, the others wait in the Inbox for your choice.</p>${fieldText('folder-path', 'Folder', '', 'placeholder="/home/…" required')}</div>
-    <div class="actions">${buttonText(set ? `Import options (${set})` : 'Import options', 'ghost', 'data-options')}<button class="btn" data-variant="outline">${labelledText('Import')}</button></div></form>`])
-    + (!done ? waitingText('Reading your source folders…') : sectionText('Imported before', 'Still in your source folders', done.map(folder => { const name = folder.split('/').pop(), rows = e(JSON.stringify([folder]));
-      return itemText(`/cover?folder=${encodeURIComponent(folder)}`, name, e(folder.slice(0, -name.length - 1)), menuText(dotsText, [`<button type="button" data-trash="${rows}" data-tone="danger">${labelledText('Delete the files')}</button>`], 'end-side') + buttonText('Import again', 'outline', `data-again="${e(folder)}"`), 'muted', folder); }))
-      || '<p class="muted">Folders that are imported show up here, as long as they are in your source folders.</p>');
-}
-function imports() {
-  return sectionText('Past imports', 'Newest first. Those that you started here stay until groovedex stops.', state.imports.map(r => {
-    const open = r.waiting.map(folder => state.waiting.find(w => w.folders?.includes(folder))).filter(Boolean), n = r.waiting.length;
-    const about = [r.here ? '' : 'Automatic', r.failed ? 'Finished with problems' : '', r.added.length ? `${plural(r.added.length, 'album')} added: ${list(r.added)}` : 'Nothing added', n ? `${n} ${open.length ? n === 1 ? 'needs' : 'need' : 'needed'} your choice` : '', r.videos ? `${plural(r.videos, 'video')} left out` : ''].filter(Boolean).join(' · ');
-    return itemText(r.failed ? '#alert' : n && open.length ? '#question' : '#done', moment(r.when), e(about), (r.log ? buttonText('Show log', r.failed ? 'outline' : 'ghost', `data-autolog="${e(r.log)}"`) : '')
-      + (open.length ? linkText('Choose a match', open.length === 1 ? `#match/${encodeURIComponent(open[0].folders[0])}` : '#inbox') : ''), r.failed ? 'warn' : 'muted');
-  }));
 }
 
 const ticked = row => ticks.get(row.folder) ?? !row.reasons.length;
@@ -468,17 +330,6 @@ function compared() {
       + sectionText('Better in the other folder', '', better('second')) + sectionText('Better in your library', '', better('first'))
       || emptyText('check', 'No difference', 'Both have the same albums, with the same songs in the same quality.');
   });
-}
-
-// The searches that run and wait, then the downloads, then the folders that still grow.
-function onTheWay() {
-  const asked = (request, status, actions) => itemText(request.art || '', request.title || 'Download', status, actions);
-  const send = request => `data-stop="${e(JSON.stringify(request))}"`;
-  const searches = [...(job.request && !isImport(job.request) ? [asked(job.request, `${iconText('running')}Searching Soulseek${job.request.tool === 'better' ? ' for a better copy' : ''}`, buttonText(job.stopping ? 'Stop at once' : 'Stop', 'outline', send(job.request)))] : []),
-    ...queued().filter(request => !isImport(request)).map(request => asked(request, `${iconText('queued')}In the queue`, buttonText('Remove from queue', 'outline', send(request))))];
-  return [...(downloads.error ? [] : Object.entries(downloads)).filter(([, d]) => ['active', 'checking'].includes(d.state)).map(([id, d]) => { const {title, art} = shownDownload(id, d); return itemText(art, title, e(progress(d)),
-      d.state === 'active' ? `<div class="progress" role="progressbar" aria-label="${e(title)}" aria-valuemin="0" aria-valuemax="100" aria-valuenow="${d.percent}"><span style="width:${d.percent}%"></span></div>` : ''); }), ...searches,
-    ...state.waiting.filter(w => w.downloading).map(w => itemText('', w.name, `Still downloading<br>${e(w.path)}`))];
 }
 
 // ---- Settings
