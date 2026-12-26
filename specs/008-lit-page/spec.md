@@ -4,13 +4,13 @@
 
 **Created**: 2026-12-26
 
-**Status**: Draft, from the plan of 2026-12-26
+**Status**: Draft. Nothing in `src/groovedex/page/` changes before the maintainer has approved this spec and the plan
 
 **Input**: "plan the full migration of the ui to lit [...] migrate first the whole ui to lit and then fix it"
 
 Settings is made with Lit already. The rest of the page joins HTML as text, escapes each value by hand and has its own code
 for redraws. After this change there is one way to build the page. What a person sees and does stays the same, only
-faster: fixes and animations come after it, in 009.
+faster: accessibility, fixes and animations come after it, in 009.
 
 ## Clarifications
 
@@ -32,13 +32,14 @@ and 390 px.
 **Acceptance Scenarios**:
 
 1. **Given** any section, **When** it is opened, **Then** it shows the same content, names, links and actions as before.
-2. **Given** a list with the focus on a button, **When** another row goes, comes or changes place, **Then** the focus stays
-   on that button. If its own row goes, the focus is on the page.
+2. **Given** a list with the focus on a button, **When** another row goes, comes or changes place in it, **Then** the focus
+   stays on that button. If its own row goes, the focus is on the page.
 3. **Given** a text that is being typed, a tick, an open menu or open "More options", **When** a task sends news, **Then**
    all of them stay as they are.
 4. **Given** a song that plays, **When** the person changes the section, **Then** it plays on, and the player shows it.
 5. **Given** the way back from an album, **Then** the list is where the person left it.
-6. **Given** a name with `<`, `&` or quotes in the tags of a file, **Then** it is shown as text everywhere.
+6. **Given** any section, **When** a screen reader reads it, **Then** it gets the same parts, names and states as before.
+7. **Given** a name with `<`, `&` or quotes in the tags of a file, **Then** it is shown as text everywhere.
 
 ---
 
@@ -58,8 +59,10 @@ Today most steps are over the limits, so this story makes the page faster than i
    scrolling, for the search of the browser, for a screen reader and for the way back.
 4. **Given** a list that is still being filled, **When** the person types the next key, **Then** the old one ends, and only
    the new result is shown.
-5. **Given** a search with a field, such as `year:1990`, **Then** groovedex is asked only after a pause of 120 ms, and an
-   answer to an older search is not shown as the new one.
+5. **Given** 3000 albums, **When** news comes that changes nothing that is seen, **Then** the redraw takes at most 110 ms, so
+   that typing and scrolling do not stop.
+6. **Given** a search with a field, such as `year:1990`, **Then** groovedex is asked only after a pause of 120 ms. Until
+   the answer comes, the result of the search before stays, as today. An answer that comes too late is left out.
 
 ---
 
@@ -70,7 +73,8 @@ Today most steps are over the limits, so this story makes the page faster than i
 **Acceptance Scenarios**:
 
 1. **Given** the finished change, **Then** no value is escaped by hand, and no own code compares or merges elements.
-2. **Given** a section, **Then** its templates are in a file of its own, and what sections share is in `parts.js`.
+2. **Given** a section, **Then** its templates are in a file of its own, what sections show in common is in
+   `parts.js`, and the values that they share are in `state.js`.
 
 ### Edge Cases
 
@@ -83,9 +87,11 @@ Today most steps are over the limits, so this story makes the page faster than i
 ## Requirements
 
 - **FR-001**: Every part of the page that shows changing content MUST be drawn by Lit. Exceptions: the `<audio>` element,
-  the lines of the log and the light of the sung word, which change many times a second.
-- **FR-002**: Content, names for screen readers, addresses and keyboard use MUST stay the same.
-- **FR-003**: Rows of a list MUST keep their elements when others come, go or change place.
+  the lines of the log, the place in the song and the light of the sung word, which change many times a second.
+- **FR-002**: Content, names for screen readers, addresses and keyboard use MUST stay the same, except as FR-008 and FR-009
+  say.
+- **FR-003**: Rows of a list MUST keep their elements when others come, go or change place in the same list. An album that
+  goes to another group may get a new element.
 - **FR-004**: The security policy in `ui.py` MUST stay as it is. No build step, and no new library.
 - **FR-005**: The two draws, by text and by Lit, MUST work beside each other until the last section has moved.
 - **FR-006**: The album glide MUST keep working. It is polished in 009.
@@ -95,17 +101,22 @@ Today most steps are over the limits, so this story makes the page faster than i
   that does not work at all.
 - **FR-009**: The search fields of Library and the Inbox MUST answer each key without a pause, other than a search with a
   field. This is the one wanted change of behavior.
+- **FR-010**: No change MAY add to "Not met yet" in `UI-GUIDELINES.md`. A new part follows "Everyone can use it" as far as
+  that does not change what is seen.
 
 ## Out of scope
 
 - Any change of the look, the wording or the motion, other than the fixes of FR-008 and the search of FR-009.
+- Repairing what is under "Not met yet" in `UI-GUIDELINES.md`, and the accessibility options: the first part of 009.
 - Checks by ESLint or TypeScript.
 - Requests and the Python side, other than the list of files that the page may load.
 
 ## Success Criteria
 
-- **SC-001**: The tests of the page pass, and none was made weaker.
+- **SC-001**: All tests pass, and none was made weaker. A test of a function that is gone goes only when the real Lit is
+  tested for the same.
 - **SC-002**: With 3000 albums, the median of each step of the quickstart is within its limit, in two runs one after the
   other.
 - **SC-003**: `e()`, `named()`, `renew()`, `merge()`, `change()`, `subject()` and the parts for text are gone.
-- **SC-004**: The maintainer has used the page and found nothing that worked before and does not now.
+- **SC-004**: The pictures and what a screen reader gets are the same before and after, but for FR-008 and FR-009.
+- **SC-005**: The maintainer has used the page and found nothing that worked before and does not now.

@@ -3,11 +3,11 @@
 ## 1. Tests
 
 ```sh
-uv run pytest tests/test_accessibility.py tests/test_redraw.py tests/test_lit.py tests/test_page.py
+uv run --locked --with pytest-xdist pytest -q -rs -n auto
 uv run ruff check .
 ```
 
-All pass, and none is skipped: they need Node and Chromium.
+All pass, in about 3 minutes. None of the tests of the page is skipped: they need Node and Chromium.
 
 ## 2. Speed
 
@@ -16,21 +16,37 @@ uv run python specs/008-lit-page/speed.py
 ```
 
 It makes 3000 albums up and takes about 40 seconds. Run nothing else meanwhile. Before the change, on 2026-12-26, the medians
-of two runs in milliseconds, until the page is painted:
+of two runs in milliseconds, until the page is painted. "Nothing new" is a redraw that changes nothing:
 
-| Step            | Run 1 | Run 2 | Limit | Now  |
-| --------------- | ----- | ----- | ----- | ---- |
-| Search          | 251   | 243   | 110   | over |
-| Clear           | 506   | 425   | 110   | over |
-| Group by decade | 437   | 430   | 330   | over |
-| Group by artist | 402   | 408   | 330   | over |
-| To Settings     | 62    | 67    | 330   | ok   |
-| To Library      | 353   | 301   | 330   | both |
+| Step               | Run 1 | Run 2 | Limit | Now         |
+| ------------------ | ----- | ----- | ----- | ----------- |
+| Search             | 265   | 240   | 110   | over        |
+| Clear              | 455   | 432   | 110   | over        |
+| Group by decade    | 403   | 430   | 330   | over        |
+| Group by artist    | 397   | 372   | 330   | over        |
+| Nothing new        | 32    | 36    | 110   | ok          |
+| To Settings        | 55    | 62    | 330   | ok          |
+| To Needs attention | 251   | 281   | 330   | ok          |
+| To an album        | 84    | 80    | 330   | ok          |
+| To Inbox           | 31    | 31    | 330   | ok          |
+| To Discover        | 19    | 14    | 330   | ok          |
+| To Playlists       | 10    | 12    | 330   | ok          |
+| To Library         | 300   | 371   | 330   | over once   |
 
 The limits are those of `UI-GUIDELINES.md` with 10% leeway (SC-002). A search counts from the key. The times above
-still include the pause of 120 ms after a key, which goes (FR-009). The script names each step that is over, and then ends with code 1.
+still include the pause of 120 ms after a key, which goes (FR-009). The script names each step that is over, and then ends with
+code 1.
 
-## 3. By eye
+## 3. Pictures
+
+```sh
+uv run python specs/008-lit-page/pictures.py AFTER BEFORE
+```
+
+`AFTER` and `BEFORE` are folders outside the repository. It names each picture, and each text of what a screen reader gets, that
+is not the same in both. There are none, other than those of FR-008 and FR-009.
+
+## 4. By eye
 
 For each section, with a made-up library, never the real one: before and after, in light and dark, at 1440, 850 and 390 px.
 

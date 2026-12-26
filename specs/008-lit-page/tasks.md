@@ -5,32 +5,35 @@
 
 **Tests**: asked for by the constitution (IV) and by SC-001.
 
-**Format**: `[ID] [P?] [Story] Description`. **[P]**: can be done beside the other tasks marked so in its phase.
+**Format**: `[ID] [P?] [Story] Description`. **[P]**: needs no unfinished task and touches no file of one.
 
 **Paths**: `page/` stands for `src/groovedex/page/`.
 
-**A task that moves something is done when** its text version is gone from `page/page.js` if nothing else calls it, a new
-file is in `PAGE_FILES` (`src/groovedex/ui.py`), `MODULES` (`tests/page_script.py`) and the list in
-`tests/test_groovedex.py`, the tests of the page pass, the pictures are the same as those of T002, and it is committed.
-What was broken before goes to `specs/008-lit-page/found.md` (FR-008).
+**A task that moves something is done when** its text version is gone from `page/page.js` if nothing else calls it; a new file is
+in `PAGE_FILES` (`src/groovedex/ui.py`), `MODULES` (`tests/page_script.py`) and the list in `tests/test_groovedex.py`;
+`pictures.py` finds no difference to T002; all tests and ruff pass (`quickstart.md`, part 1), with the policy in `ui.py` as it was (FR-004); nothing joins "Not met yet" in
+`UI-GUIDELINES.md` (FR-010); and it is committed. What was
+broken before goes to `specs/008-lit-page/found.md` (FR-008).
 
 ## Phase 1: Setup
 
 **Purpose**: know how the page is, to compare with later.
 
 - [x] T001 Time the page with 3000 albums, in `specs/008-lit-page/speed.py`, and write the times to `specs/008-lit-page/quickstart.md`
-- [ ] T002 Write `specs/008-lit-page/pictures.py`: it opens each section, tab and dialog in Chromium with `STATE` of `tests/test_accessibility.py`, in light and dark, at 1440, 850 and 390 px, without motion, saves the pictures to a folder outside the repository, and names those that differ from an earlier folder. Run it once for the pictures of before
+- [ ] T002 Write `specs/008-lit-page/pictures.py`: it opens each section, tab and dialog, the player, the lyrics, the setup and the two error screens in Chromium, with the made-up answers of `tests/test_accessibility.py`, a fixed clock and no motion. It saves a picture of each in light and dark, at 1440, 850 and 390 px, and once what a screen reader gets (the accessibility tree of Chromium) as text, to a folder outside the repository. Then it names what differs from an earlier folder. Run it twice without a change: nothing may differ. Keep the first run as "before"
 
 ---
 
 ## Phase 2: Foundation
 
-**Purpose**: what every section needs. No section moves before this is done.
+**Purpose**: what every section needs. No section moves before this is done. It begins when the maintainer has approved the spec
+and the plan.
 
-- [ ] T003 Rename the functions for text in `page/page.js` that have the name of a shared part, such as `button` to `buttonText`, with their callers there and in `tests/test_accessibility.py`. Then parts and text can be used beside each other (FR-005)
-- [ ] T004 Change the stand-in in `tests/page_script.py`: `render` writes to the element that it gets, not always to `#view`; `repeat` and the directive for data values give text; all modules share one scope, so that a value that changes later is seen by each of them. For that, give the functions inside `page/settings.js` that share a name with a part another one, or use the part
-- [ ] T005 Add the parts of `contracts/parts.md` to `page/parts.js`: the directive for data values, `button`, `link`, `menu`, `art`, `item`, `section`, `note`, `head`, `tabs`, `finder`, `empty`, `waiting`. Use them in `page/settings.js`. In `tests/test_accessibility.py`, test the name of a button in a row, and values with `<`, `&` and quotes as text and in `data-…`
-- [ ] T006 [P] Test the parts with the real Lit in `tests/test_redraw.py`: a row goes, comes, changes, and changes place; the focus, the caret, a tick, an open menu and open "More options" stay. Keep the tests of `renew()` until T020
+- [ ] T003 Rename the functions for text in `page/page.js` that have the name of a shared part, such as `button` to `buttonText`, and `nothing` to `nothingFits`, with their callers there and in `tests/test_accessibility.py` (FR-005, research 7)
+- [ ] T004 Change the stand-in in `tests/page_script.py`: `render` writes to the element that it gets, not always to `#view`; `repeat`, `guard` and the directive for attributes give text; all modules share one scope, and a name that is in two of them is an error. For that, use another name for `section` in `page/settings.js`
+- [ ] T005 Add the parts of `contracts/parts.md` to `page/parts.js`, and use them in `page/settings.js`. In `page/page.js`, a picture that fails gets `hidden` (research 11). In `tests/test_accessibility.py`, test the name of a button in a row, and values with `<`, `&` and quotes as text and in attributes
+- [ ] T006 Let `askFacts` in `page/page.js` start the requests of `match`, `rematch` and `discover`, and work out `onShow` and `form.kind` (research 10). Test in `tests/test_accessibility.py` that a draw of these pages asks once, also after a second draw
+- [ ] T007 Test the parts with the real Lit in `tests/test_redraw.py`: a row goes, comes, changes, and changes place, and keeps its element (FR-003); the focus, the caret, a tick, an open menu and open "More options" stay; a redraw waits while a button is pressed; a picture that failed stays an icon; a button that `hold()` switched off is as the template says afterwards. Keep the tests of `renew()` until T023
 
 **Checkpoint**: the page looks the same, and both ways to draw work beside each other.
 
@@ -40,17 +43,19 @@ What was broken before goes to `specs/008-lit-page/found.md` (FR-008).
 
 **Goal**: each section is a template in a file of its own.
 
-**Independent test**: parts 1 and 3 of `quickstart.md`. Each task also adds a pass through its section to `tests/test_lit.py`.
+**Independent test**: parts 1, 3 and 4 of `quickstart.md`. Each task also adds a pass through its section to `tests/test_lit.py`.
 
-A helper that several sections use goes to `page/parts.js` with the first of them. A shared value goes to `page/state.js` with
-the function that sets it, only when a section needs it (research 6).
+With the first section that needs it, a part that several sections use goes to `page/parts.js`: `waitNote`, `columns`, `dots`,
+`picturesOf`, `ask`, `copyOf`, `betterOf`, `songsOf`, `findMissing`, `noKey`, `searchFor`, `hear`, `firstOf`, `rest`, `begin`,
+`tool`, `rare`, `field`, `choice`, `files`, `lastOf`, `nothingFits`. A value or a question about it that several sections need goes to
+`page/state.js` (research 6).
 
-- [ ] T007 [US1] Move Playlists to `page/playlists.js`: `playlist`, `songLists`, `result`, `fromConcert`, `recommended`, `playlistTools`, `tool`, `rare`, `field`, `choice`, `files`, `lastOf`
-- [ ] T008 [US1] Move Discover to `page/discover.js`: `discover`, `forYou`, `lackingAlbums`, `listenTo`, `LOADING`. Key of a release or an artist: its ID
-- [ ] T009 [US1] Move the Inbox to `page/inbox.js`: `inbox`, `importRows`, `onTheWay`, `lookingRows`, `imports`, `replaced`, `otherFolders`, `hearOld`. Key of a row: its folder, or the ID of the download
-- [ ] T010 [US1] Move the choice of a release to `page/matches.js`: `match`, `rematch`, `releases`, `reasonsOf`
-- [ ] T011 [US1] Move the tabs of Library to `page/library.js`: `attention`, `duplicates`, `checkedLibrary`, `compared`, `numbers`, `maintenance`, "Left to rebuild", `libraryTabs`. Key of a row: the path or the folder
-- [ ] T012 [US1] Move the album to `page/album.js`: `album`, `creditRows`, `marksOf`, `hearFrom`
+- [ ] T008 [US1] Move Playlists to `page/playlists.js`: `playlist`, `songLists`, `result`, `fromConcert`, `recommended`, `playlistTools`. Take out `part`, if nothing uses it
+- [ ] T009 [US1] Move Discover to `page/discover.js`: `discover`, `forYou`, `lackingAlbums`, `listenTo`, `LOADING`. Key of a release or an artist: its ID
+- [ ] T010 [US1] Move the Inbox to `page/inbox.js`: `inbox`, `importRows`, `onTheWay`, `lookingRows`, `imports`, `replaced`, `otherFolders`, `hearOld`. Key of a row: its folder, or the ID of the download
+- [ ] T011 [US1] Move the choice of a release to `page/matches.js`: `match`, `rematch`, `releases`, `reasonsOf`
+- [ ] T012 [US1] Move the tabs of Library to `page/library.js`: `attention`, `duplicates`, `checkedLibrary`, `compared`, `numbers`, `maintenance`, "Left to rebuild", `libraryTabs`, `noLibrary`. Key of a row: the path or the folder
+- [ ] T013 [US1] Move the album to `page/album.js`: `album`, `creditRows`, `marksOf`, `hearFrom`. Test in `tests/test_lit.py`, with motion, that a redraw waits while a cover moves to its album
 
 **Checkpoint**: all but the album grid.
 
@@ -62,9 +67,10 @@ the function that sets it, only when a section needs it (research 6).
 
 **Independent test**: `specs/008-lit-page/speed.py`, which names the steps over their limit.
 
-- [ ] T013 [US2] Move the album grid to `page/library.js`: the rest of `library`, `hearCover`, `helpToSearch`, `saveRule`, `songsThatFit`, `rest`, `noLibrary`. Key of an album: its ID; of a group: its name. The glide of `settle()` in `page/page.js` still works
-- [ ] T014 [US2] Bring each step of `specs/008-lit-page/speed.py` within its limit in `page/library.js`, as in research 9: first the screen, then the rest in small parts. In `page/page.js`, take the pause of 120 ms away from `find` and `inbox`, except for a search with a field (FR-009). Test in `tests/test_lit.py` that all albums arrive, that the next key ends the parts of the old search, and that the way back finds its place. Add the times of two runs to `specs/008-lit-page/quickstart.md`
-- [ ] T015 [US1] **The maintainer tries all sections.** Write what they find to `specs/008-lit-page/tasks.md` as new tasks
+- [ ] T014 [US2] Move the album grid to `page/library.js`: the rest of `library`, `hearCover`, `helpToSearch`, `saveRule`, `songsThatFit`. Key of an album: its ID; of a group: its name. Test in `tests/test_lit.py`, with motion, that albums still begin to glide after a search (FR-006)
+- [ ] T015 [US2] Let `specs/008-lit-page/speed.py` stop the clock when the first screen has the right albums, not when some came or went, and then check that all the others arrive
+- [ ] T016 [US2] Bring each step within its limit in `page/library.js`: first the screen, then the rest in small parts (research 9), and `guard` for a redraw without news (research 12). Test in `tests/test_lit.py` that all albums arrive, that the next key ends the parts of the old search, and that the way back finds its place
+- [ ] T017 [US2] In `page/page.js`, take the pause of 120 ms away from `find` and `inbox`, except for a search with a field (FR-009). While a letter is being composed, still nothing is searched. Test both in `tests/test_lit.py`. Then run `speed.py` twice and add the times to `specs/008-lit-page/quickstart.md`
 
 ---
 
@@ -72,11 +78,12 @@ the function that sets it, only when a section needs it (research 6).
 
 **Goal**: everything else that changes on the page is a template too.
 
-**Independent test**: `quickstart.md`, part 3, steps 1, 4 and 6.
+**Independent test**: `quickstart.md`, part 4, steps 1, 4 and 6.
 
-- [ ] T016 [US1] Draw in `page/page.js` with Lit: the navigation, the task box of `drawJob`, the notice of `say`, "groovedex is not running" in `draw`, "The library cannot be read" in `load`, and what is there before the first answer
-- [ ] T017 [US1] Move the dialogs to `page/boxes.js`: `openProblems`, `openSpectrum`, `openScans`, `sure`, `drawEdit`, `drawCovers`, `openOptions`, `drawTags`, `drawSongs`. The lines of the log stay as they are (FR-001). Test in `tests/test_lit.py` that a dialog opened twice shows the second thing, and that "Cancel" of `sure` does nothing
-- [ ] T018 [US1] Move the player and the lyrics to `page/player.js`: `playSong`, `closePlayer`, `showTime`, `showPlaying`, `showVolume`, `lyricsOf`, `showLyrics`, `translateLyrics`, `hideLyrics`, `followLyrics`. `<audio>` stays in `page/index.html`, and `followLyrics` still lights the words by itself
+- [ ] T018 [US1] **The maintainer tries all sections.** Add what they find to `specs/008-lit-page/tasks.md` as new tasks, before going on
+- [ ] T019 [US1] Draw in `page/page.js` with Lit: the navigation, the task box of `drawJob`, the notice of `say`, "groovedex is not running" in `draw`, "The library cannot be read" in `load`, and what is there before the first answer. Test in `tests/test_lit.py` that groovedex goes away and comes back, and that a first load that fails can be tried again
+- [ ] T020 [US1] Move the dialogs to `page/boxes.js`: `openProblems`, `openSpectrum`, `openScans`, `sure`, `drawEdit`, `drawCovers`, `openOptions`, `drawTags`, `drawSongs`. The lines of the log stay as they are (FR-001). Test in `tests/test_lit.py` that a dialog opened twice shows the second thing, and that "Cancel" of `sure` does nothing
+- [ ] T021 [US1] Move the player and the lyrics to `page/player.js`: `playSong`, `closePlayer`, `showTime`, `showPlaying`, `showVolume`, `lyricsOf`, `showLyrics`, `translateLyrics`, `hideLyrics`, `followLyrics`. `<audio>` stays in `page/index.html`; `showTime` and `followLyrics` still write by themselves (FR-001). Test in `tests/test_lit.py` that a song plays on when the section changes
 
 **Checkpoint**: nothing calls the functions for text any more.
 
@@ -89,31 +96,29 @@ the function that sets it, only when a section needs it (research 6).
 **Independent test**: `grep -nE "\b(e|renew|merge|change|subject|named)\(|Text\(|innerHTML" src/groovedex/page/*.js` finds only
 what this phase says may stay.
 
-- [ ] T019 [US3] Test in `tests/test_redraw.py`, with the real Lit, when the focus is lost without `keepFocus()`. Then keep of `keepFocus()`, `sign` and `twin` in `page/page.js` only what such a test needs
-- [ ] T020 [US3] Delete `e()`, `named()`, `renew()`, `merge()`, `change()`, `subject()`, the parts for text and `host` from `page/page.js`, and what tests them or stands in for them from `tests/test_redraw.py` and `tests/test_accessibility.py`
-- [ ] T021 [P] [US3] Update `UI-GUIDELINES.md`: the table of parts, the rule about `e()`, "Speed", and where each section is
+- [ ] T022 [US3] Test in `tests/test_redraw.py`, with the real Lit, when the focus is lost without `keepFocus()`. Then keep of `keepFocus()`, `sign` and `twin` in `page/page.js` only what such a test needs
+- [ ] T023 [US3] Delete `e()`, `named()`, `renew()`, `merge()`, `change()`, `subject()`, the parts for text and `host` from `page/page.js`, and what tests them or stands in for them from `tests/test_redraw.py` and `tests/test_accessibility.py` (SC-001)
+- [ ] T024 [US3] Update `UI-GUIDELINES.md`: the table of parts, the rule about `e()`, "Speed", and where each section is
 
 ---
 
 ## Phase 7: The end
 
-- [ ] T022 Go through all of `specs/008-lit-page/quickstart.md`: tests, speed twice, and by eye in Chromium and Firefox. Add the last times to it
-- [ ] T023 Run the full test suite (`uv run --with pytest-xdist pytest -q -n auto`) and `uv run ruff check .`, and look for Lit in `docs/page.md` and `README.md`, which describe only what a person sees and should need no change
-- [ ] T024 **The maintainer tries the page.** Write the result to `specs/008-lit-page/spec.md` as its status
+- [ ] T025 Go through all of `specs/008-lit-page/quickstart.md`, by eye in Chromium and Firefox. Add the last times to it
+- [ ] T026 Look for what is no longer true in `docs/page.md`, `README.md` and `PRODUCT.md`. They describe what a person sees, so little should change
+- [ ] T027 **The maintainer tries the page.** Write the result to `specs/008-lit-page/spec.md` as its status
 
 ---
 
 ## Order
 
-- Phase 1, then 2, then the rest. T002 is needed before the first change of `page/`.
-- T003, T004 and T005 follow each other. T006 can be written beside T005.
-- T007 to T013 follow each other, because each takes code out of `page/page.js`. The simple ones come first; the grid is last, as
-  it has the most to lose.
-- User Story 2 needs the parts and T011, which makes `page/library.js`. User Story 3 needs all of User Stories 1 and 2.
-- T021 can be done beside T020.
-- 009 begins after T024. Nothing is merged into `main` before the end of 009.
+- One task after the other, in the order of the list. Each one changes `page/page.js` or needs the one before, so none has [P].
+- T002 is needed before the first change of `page/`.
+- The simple sections come first; the grid is last, as it has the most to lose. T014 needs T012, which makes `page/library.js`.
+- User Story 3 needs all of User Stories 1 and 2.
+- 009 begins after T027. Nothing is merged into `main` before the end of 009.
 
 ## Smallest useful step
 
-Phases 1 and 2 and T007: one section in Lit beside the old ones shows whether the parts, the tests and the pictures work. If
-they do not, the plan changes there, not after six sections.
+T002 to T008: one section in Lit beside the old ones shows whether the parts, the tests and the pictures work. If they do
+not, the plan changes there, not after six sections.
