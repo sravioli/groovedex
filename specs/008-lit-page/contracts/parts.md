@@ -27,6 +27,7 @@ template. Never HTML as text.
 
 - `name` is what a screen reader hears after the label: "Import: Showbiz". A button in a row always has one, unless its label
   is the name itself.
+- A line of text is one value, joined before it goes in: pieces beside each other are drawn a fraction of a pixel elsewhere.
 - A function returns `nothing` of Lit, not an empty text, if there is nothing to show.
 - An attribute that a click handler reads keeps its name, so the handlers in `page.js` do not change.
 - A list whose rows can change uses `repeat`, with a key that does not depend on the place.

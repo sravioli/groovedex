@@ -1,6 +1,6 @@
 // The parts that the sections share: UI-GUIDELINES.md tells which. Lit escapes each value by itself.
 import {Directive, directive, html, live, nothing, repeat} from './lit.js';
-import {RESULTS, busy, by, cover, day, hasKey, lost, plays, plural, requested, state, unfolded, wants} from './state.js';
+import {RESULTS, busy, by, cover, day, hasKey, job, lost, moment, plays, plural, requested, state, unfolded, wants} from './state.js';
 
 export const WAIT = 'Some buttons are grey: groovedex does one task at a time. Imports and downloads can still join the queue.';
 // The icon of an action, by how its label begins: the same one on every page. The first that fits counts. Labels that are not here have none.
@@ -103,3 +103,10 @@ export const files = (which, about) => section('Files made here', about, state.f
     status: backup ? `Library database, import history and your marks · ${name}` : playlist ? 'Playlist' : name === 'missing.csv' ? 'List of missing songs' : isAlbumList(file) ? 'List of albums' : 'List of songs',
     actions: row => [backup ? button('Restore', 'outline', {'data-unzip': name}, {off: busy(), name: row}) : '', html`<a class="btn" data-variant="outline" download="${name}" href="/file?name=${encodeURIComponent(name)}">${labelled('Download')}${ofRow('', row)}</a>`]});
 }));
+
+// The last result of a task, on a page of its own. `about` and `body` get it. `from`: the page that starts it.
+export function result(id, title, from, doing, none, about, body) {
+  const last = state.results?.[id], runs = job.running && job.title === id;
+  return html`${back(`#${from[0]}`, from[1])}${head(title, last && !runs ? `${about(last)} · ${moment(last.when)}` : '')}${runs ? html`<p class="muted" role="status">${doing}</p>`
+    : last ? body(last) : empty(TOOLS[id], 'No result yet', none, link(`Open ${from[1]}`, `#${from[0]}`))}`;
+}

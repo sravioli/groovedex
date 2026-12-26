@@ -76,12 +76,20 @@ const [, port, folder, scenes, servers] = process.argv, wait = ms => new Promise
 const FIRST = `{ const Real = Date, now = 1766750400000; Date = class extends Real { constructor(...all) { super(...(all.length ? all : [now])); } static now() { return now; } };
   HTMLMediaElement.prototype.play = async () => {}; Object.defineProperty(HTMLMediaElement.prototype, 'src', {set() {}}); }`;
 const LATER = `const wait = ms => new Promise(go => setTimeout(go, ms)), until = async done => { for (let i = 0; i < 100 && !done(); i++) await wait(50); if (!done()) throw Error('Nothing came: ' + done); };`;
+// A window for each: Chromium may never draw a tab that is behind another one.
+const newWindow = async () => {
+  const browser = new WebSocket((await (await fetch(`http://127.0.0.1:${port}/json/version`)).json()).webSocketDebuggerUrl);
+  await new Promise(go => browser.onopen = go);
+  const made = new Promise(go => browser.onmessage = ({data}) => go(JSON.parse(data).result.targetId));
+  browser.send(JSON.stringify({id: 1, method: 'Target.createTarget', params: {url: 'about:blank', newWindow: true}}));
+  return made.finally(() => browser.close());
+};
 async function worker() {
-  const target = await (await fetch(`http://127.0.0.1:${port}/json/new?about:blank`, {method: 'PUT'})).json(), ws = new WebSocket(target.webSocketDebuggerUrl), open = {};
+  const ws = new WebSocket(`ws://127.0.0.1:${port}/devtools/page/${await newWindow()}`), open = {};
   let id = 0, name = '';
   await new Promise(go => ws.onopen = go);
   ws.onmessage = ({data}) => { const answer = JSON.parse(data); if (answer.method === 'Runtime.exceptionThrown') wrong.push(`${name}: ${answer.params.exceptionDetails.exception?.description || answer.params.exceptionDetails.text}`); open[answer.id]?.(answer); };
-  const send = (method, params = {}) => new Promise((go, stop) => { setTimeout(() => stop(Error(`${method}: no answer`)), 15000); open[++id] = answer => answer.error ? stop(Error(`${method}: ${answer.error.message}`)) : go(answer.result); ws.send(JSON.stringify({id, method, params})); });
+  const send = (method, params = {}) => new Promise((go, stop) => { setTimeout(() => stop(Error(`${method}: no answer`)), 10000); open[++id] = answer => answer.error ? stop(Error(`${method}: ${answer.error.message}`)) : go(answer.result); ws.send(JSON.stringify({id, method, params})); });
   const js = async code => { const {result, exceptionDetails: bad} = await send('Runtime.evaluate', {expression: `(async () => {${LATER}${code}})()`, awaitPromise: true, returnByValue: true}); if (bad) throw Error(`${name}: ${bad.exception?.description}`); return result.value; };
   for (const domain of ['Page', 'Runtime', 'Accessibility']) await send(`${domain}.enable`);
   await send('Page.addScriptToEvaluateOnNewDocument', {source: FIRST});
@@ -114,7 +122,7 @@ async function worker() {
     } catch (error) { if (/no answer/.test(error.message) && tried[scene] < 3) { left.push([scene, [server, address, code]]); return worker(); } wrong.push(`${scene}: ${error.message}`); } // Chromium now and then forgets to answer: once more, in a new tab.
   }
 }
-await Promise.all(Array.from({length: 12}, worker));
+await Promise.all(Array.from({length: 6}, worker));
 console.log([...new Set(wrong)].join('\n'));
 process.exit(0);
 """
@@ -132,10 +140,15 @@ def differing() -> list[str]:
 
 with contextlib.ExitStack() as stack:
     urls = {name: stack.enter_context(serve(answers)) for name, answers in SERVERS.items()}
-    port = stack.enter_context(chromium(BROWSER, "--window-size=1440,1000", "--hide-scrollbars"))
+    ports = [stack.enter_context(chromium(BROWSER, "--window-size=1440,1000", "--hide-scrollbars")) for _ in range(3)]  # One alone draws all pictures one after another.
 
     def take(scenes: dict) -> str:
-        return subprocess.run(["node", "--input-type=module", "-e", DRIVER, port, str(folder), json.dumps(scenes), json.dumps(urls)], stdout=subprocess.PIPE, text=True, timeout=600, check=True).stdout.strip()
+        shares = [dict(list(scenes.items())[at::len(ports)]) for at in range(len(ports))]
+        drivers = [subprocess.Popen(["node", "--input-type=module", "-e", DRIVER, port, str(folder), json.dumps(share), json.dumps(urls)], stdout=subprocess.PIPE, text=True) for port, share in zip(ports, shares, strict=True)]
+        said = [driver.communicate(timeout=600)[0].strip() for driver in drivers]
+        if any(driver.returncode for driver in drivers):
+            sys.exit("Node stopped with an error.")
+        return "\n".join(filter(None, said))
 
     wrong = take(SCENES)
     for _ in range(2):  # Now and then a picture is taken a moment too early: only what differs each time counts.

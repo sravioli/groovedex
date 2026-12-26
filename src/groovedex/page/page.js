@@ -1,8 +1,9 @@
 import {render} from './lit.js';
 import {animate, spring} from './motion.js';
-import {KINDS, NOUNS, PATHS, RESULTS, about, ago, albumOf, answered, answers, arrived, artistOf, asking, broken, busy, by, checked, chosenGroups, clock, country, cover, dated, day, disco, done, downloads, edited, failed, few, fieldQuery, fieldSearch, form, front, hasKey, hurt, importing, importsWaiting, isImport, isKey, job, kindsOf, lackingGroups, lacks, like, list, lost, low, match, missing, moment, music, nameOf, names, nowOn, oldSong, options, pictures, player, plays, plural, progress, queued, ready, recent, requested, retryOf, rowName, same, sending, set, shownDownload, size, songAt, songName, songsIn, starting, state, stops, stuck, suspectSong, suspects, ticks, titles, turn, under, unfolded, upper, wants, why} from './state.js';
+import {KINDS, NOUNS, PATHS, RESULTS, about, ago, albumOf, answered, answers, arrived, artistOf, asking, broken, busy, by, checked, chosenGroups, clock, country, cover, dated, day, disco, done, downloads, edited, few, fieldQuery, fieldSearch, form, front, hasKey, hurt, importing, importsWaiting, isImport, isKey, job, kindsOf, lackingGroups, lacks, like, list, lost, low, match, missing, moment, music, nameOf, names, nowOn, oldSong, options, pictures, player, plays, plural, progress, queued, ready, recent, requested, retryOf, rowName, same, sending, set, shownDownload, size, songAt, songName, songsIn, starting, state, stops, stuck, suspectSong, suspects, ticks, titles, turn, under, unfolded, upper, wants, why} from './state.js';
 import {TOOLS, WAIT, firstOf, iconOf, isAlbumList, isBackup, ofLibrary} from './parts.js';
 import {KEYS, settings} from './settings.js';
+import {playlistsPage} from './playlists.js';
 // The rules for icons, buttons, motion and speed: UI-GUIDELINES.md.
 const $ = id => document.getElementById(id);
 // Names come from file tags: every value goes through here before it joins HTML.
@@ -329,9 +330,7 @@ const pages = {
       ${shown.length ? `<div class="covers">${shown.map(card).join('')}</div>` : '<p class="muted">You have all of these.</p>'}` : '<p class="muted">MusicBrainz lists no releases of this artist.</p>');
   },
 
-  playlists(tab = '') {
-    return tab === 'checked' ? playlist() : tab === 'concert' ? fromConcert() : tab.startsWith('listenbrainz') ? recommended(Number(tab.split('/')[1]) || 0) : headText('Playlists', 'From the songs in your library') + waitNoteText() + playlistTools();
-  },
+  playlists: playlistsPage,
 
   settings: tab => settingsNow().page(tab),
 };
@@ -490,34 +489,9 @@ async function checkPlaylist(file) {
   try { found = await call('/api/playlist', file || {}); } catch (error) { found = {...before, error: error.message}; }
   if (checked === mine) { set.checked({...found, loading: false}); draw(); }
 }
-function playlist() {
-  const {name, loading, error, missing, found, change} = checked || {name: '', loading: true};
-  const choose = variant => buttonText(missing ? 'Choose another file' : 'Choose file', variant, 'data-choosecsv', loading);
-  const top = (title, about, actions = '') => `<a class="back" href="#playlists">${iconText('back')}Playlists</a>` + headText(title, about, actions);
-  const rename = `<form class="tool" data-tool="name"><div>${fieldText('playlist-name', 'Name of the playlist', 'Empty: the name of the file.', `placeholder="${e(name)}"`)}</div><button class="btn" data-variant="outline" ${loading ? 'disabled' : ''}>Change name</button></form>`;
-  if (error) return top(e(name || 'Playlist'), '') + noteText('The playlist cannot be checked', e(error), choose('outline')) + (checked.file || missing ? rename : '');
-  if (loading && !missing) return top(e(name || 'Playlist'), '') + waitingText('Looking for the songs in your library…');
-  if (!missing) return top('Playlist', '') + emptyText('csv', 'No playlist checked yet', 'Export a playlist from Spotify at <a class="inline" target="_blank" rel="noreferrer" href="https://exportify.net">exportify.net</a>, then choose the CSV file here.', choose('primary'));
-  return top(e(name), `${found.length} of ${plural(found.length + missing.length, 'song')} ${found.length === 1 ? 'is' : 'are'} in your library`,
-      `<div class="actions">${choose('ghost')}${buttonText('Check again', 'outline', 'data-checkagain', loading)}${change === 'same' ? '' : buttonText(change === 'updated' ? 'Update playlist' : 'Make playlist', 'primary', 'data-makeplaylist', busy() || loading || !found.length)}</div>`)
-    + `<div class="progress" aria-hidden="true"><span style="width:${100 * found.length / (found.length + missing.length || 1)}%"></span></div>` + waitNoteText() + (change === 'same' ? '<p class="muted">The playlist in your library folder is up to date.</p>' : '') + songLists(name, missing, found) + rename;
-}
-// Which songs of a playlist the library has, lacks, or has under a similar title.
-function songLists(name, missing, found) {
-  const get = hasKey(), here = new Map(state.albums.flatMap(a => a.songs.map((s, i) => [s.id, [a, s, i]]))), once = songs => [...new Map(songs.map(s => [s.id, s])).values()];
-  const lacks = once(missing), close = once(found.filter(s => s.how === 'close title')), sure = found.filter(s => s.how !== 'close title');
-  const wantIt = (songs, title, label, variant) => askText({tool: 'download', playlist: true, songs: songs.map(s => s.id), title, art: ''}, label, variant);
-  const coming = s => downloads[s.id] && !failed(downloads[s.id]), left = lacks.filter(s => !coming(s) && !requested(s.id));
-  const have = (s, about, more = '') => { const [a, song, i] = here.get(s.item) || []; return a ? itemText(cover(a), song.title, about(a, song), hearText(songsIn(a)[i]) + more, 'muted', by(song.title, song.artist || a.artist)) : itemText('#note', s.title, 'No longer in your library'); };
-  return (lacks.length ? noKeyText() : '')
-    + sectionText('Not in your library', '', lacks.map(s => itemText('#note', by(s.title, s.artist), e(downloads[s.id] ? progress(downloads[s.id]) : s.album), searchForText(s.search) + (get && !coming(s) ? wantIt([s], by(s.title, s.artist), 'Download', 'outline') : ''))),
-      get && left.length > 1 ? wantIt(left, `${plural(left.length, 'song')} of ${name}`, `Download all ${left.length}`, 'outline') : '')
-    + sectionText('Similar title', 'Listen to check that it is the right song', close.map(s => have(s, a => e(`${by(a.album, a.artist)} · the playlist has “${s.title}” by ${s.artist}`), get && !coming(s) ? wantIt([s], by(s.title, s.artist), 'Download the right one', 'outline') : '')))
-    + sectionText('In your library', '', sure.map(s => have(s, (a, song) => `${e(`${by(a.album, a.artist)} · ${song.quality}`)}${song.notes.length ? ' · <span class="warn">Suspect</span>' : ''}`)));
-}
 
 // The last result of a task, on a page of its own. `body` and `about` get it.
-function result(tool, title, back, doing, none, about, body) {
+function resultText(tool, title, back, doing, none, about, body) {
   const last = state.results?.[tool], runs = job.running && job.title === tool;
   return `<a class="back" href="#${back[0]}">${iconText('back')}${back[1]}</a>` + headText(title, last && !runs ? `${about(last)} · ${moment(last.when)}` : '')
     + (runs ? `<p class="muted" role="status">${doing}</p>` : last ? body(last) : emptyText(TOOLS[tool], 'No result yet', none, linkText(`Open ${back[1]}`, `#${back[0]}`)));
@@ -533,7 +507,7 @@ const WARNINGS = {
   'sound changed without groovedex': ['The sound has changed', 'Another program changed these files, or they are damaged. Listen to them'],
   'leftover files': ['Leftover files', 'They belong to no album. “Clean up leftover files” in Maintenance moves them to the trash']};
 function checkedLibrary() {
-  return result('check', 'Check of the library', MAINTENANCE, 'Checking the library. This can take some minutes.', '“Check the library” in Maintenance fills this list.', r => `${plural(r.checked, 'song')} checked`, r => {
+  return resultText('check', 'Check of the library', MAINTENANCE, 'Checking the library. This can take some minutes.', '“Check the library” in Maintenance fills this list.', r => `${plural(r.checked, 'song')} checked`, r => {
     const folders = new Map(state.albums.map(a => [a.folder, a])), names = new Map(state.albums.map(a => [`${a.artist} - ${a.album}`, a])), open = a => a ? linkText('Open album', `#album/${a.id}`, 'ghost') : '';
     // A warning about an album is "NAME: what", one about a song has its file. Those become a row for each album.
     const ofAlbum = ({text}) => { const at = [...text.matchAll(/: /g)].map(m => m.index).find(at => names.has(text.slice(0, at))), a = names.get(text.slice(0, at)); return a ? itemText(cover(a), by(a.album, a.artist), e(upper(text.slice(at + 2).split(', `groovedex')[0])), open(a)) : itemText('', text, ''); };
@@ -550,25 +524,13 @@ function checkedLibrary() {
   });
 }
 function compared() {
-  return result('diff', 'Comparison', MAINTENANCE, 'Reading the tags of both folders. This can take some minutes.', '“Compare with another folder” in Maintenance fills this list.', r => `With ${e(r.other)}`, r => {
+  return resultText('diff', 'Comparison', MAINTENANCE, 'Reading the tags of both folders. This can take some minutes.', '“Compare with another folder” in Maintenance fills this list.', r => `With ${e(r.other)}`, r => {
     const album = a => itemText(null, a.name, `${plural(a.tracks, 'song')} · ${e(a.quality)}`), better = best => r.better.filter(a => a.best === best).map(a => itemText(null, a.name, `${e(a.first)} here, ${e(a.second)} there`));
     const lacks = (where, songs) => songs.length ? `Only ${where}: ${few(songs)}` : '';
     return sectionText('Only in the other folder', '', r.only_second.map(album)) + sectionText('Only in your library', '', r.only_first.map(album))
       + sectionText('Not the same songs', 'Both have the album', r.missing.map(a => itemText(null, a.name, e([lacks('on the other side', a.first), lacks('in your library', a.second)].filter(Boolean).join(' · ')))))
       + sectionText('Better in the other folder', '', better('second')) + sectionText('Better in your library', '', better('first'))
       || emptyText('check', 'No difference', 'Both have the same albums, with the same songs in the same quality.');
-  });
-}
-function fromConcert() {
-  return result('concert', 'From a concert', ['playlists', 'Playlists'], 'Asking setlist.fm what was played.', '“From a concert” makes one.', r => e((r.file || '').split('/').pop().replace(/\.m3u8$/, '')), r => waitNoteText()
-    + songLists((r.file || '').split('/').pop().replace(/\.m3u8$/, ''), r.missing, r.found));
-}
-function recommended(at) {
-  return result('listenbrainz', 'Playlists from ListenBrainz', ['playlists', 'Playlists'], 'Asking ListenBrainz for your playlists.', '“Playlists from ListenBrainz” makes them.', r => plural(r.playlists.length, 'playlist'), r => {
-    const one = r.playlists[at] || r.playlists[0];
-    if (!one) return emptyText('library', 'ListenBrainz has no playlists for you now', 'It makes them from time to time, once it knows some weeks of your listening.');
-    return tabsText('Playlists', r.playlists.map((p, i) => [p.name, `#playlists/listenbrainz/${i}`, e(p.name), `${p.found.length}/${p.found.length + p.missing.length}`]), one.name) + waitNoteText()
-      + (one.file ? '' : '<p class="muted">No playlist was made: none of its songs is in your library.</p>') + songLists(one.name, one.missing, one.found);
   });
 }
 
@@ -617,15 +579,6 @@ const SHARES = { // What the page says before it sends something.
   'share-acoustid': () => ['Send the fingerprints to AcoustID?', `Up to ${plural(state.albums.filter(a => a.release).reduce((n, a) => n + a.tracks, 0), 'song')}, without those that it has from you already. They belong to your account there.`],
   'share-musicbrainz': () => ['Add your albums to your collection at MusicBrainz?', `${plural(state.albums.filter(a => a.release).length, 'album')}. Those that are in it already stay. Your collection may be public: you choose that there.`],
 };
-const playlistTools = () => sectionText('New playlists', '', [
-  toolText('playlist', 'Check a playlist from Spotify', 'Shows which of its songs are in your library, to hear them, download the others or make the playlist. Export it at <a target="_blank" rel="noreferrer" href="https://exportify.net">exportify.net</a>, then choose the CSV file here. <a class="inline" href="#playlists/checked">See the last one</a>', [], 'Choose file'),
-  toolText('listenbrainz', 'Playlists from ListenBrainz', (state.settings.values.listenbrainz_user ? 'Makes the playlists that ListenBrainz has for you now, from the songs in your library. The lists of the songs that you lack are in “Files made here”.' : 'Makes the playlists that ListenBrainz has for you now. Enter your ListenBrainz name in Settings first.') + lastOfText('listenbrainz'), [['yes', 'Also replace a playlist of mine that has the same name']], 'Make'),
-  toolText('concert', 'From a concert', `Makes a playlist of the songs that were played, from those in your library.${state.settings.values.setlist_key ? '' : ' Add your setlist.fm key in Settings first.'}${lastOfText('concert')}`, [['yes', 'Also replace the playlist if it is there already']], 'Make', fieldText('concert-link', 'Link of the concert', '', 'placeholder="https://www.setlist.fm/setlist/…" autocomplete="off" required')),
-  toolText('listens', 'Update plays', state.settings.values.listenbrainz_user ? 'Reads from ListenBrainz how often you played each song. The first time takes some minutes. After that, the automatic import does so once a day.' : 'Reads from ListenBrainz how often you played each song. Enter your ListenBrainz name in Settings first.', [], 'Update'),
-  toolText('mix', 'A mix', 'Songs in random order, with the same chance for each artist. A new mix of the same name takes the place of the old one.', [], 'Make', `<div class="pair">${fieldText('mix-minutes', 'Minutes', '', 'inputmode="numeric" pattern="[1-9][0-9]{0,3}" placeholder="60" required')}${fieldText('mix-rule', 'Only songs that fit', 'A search, as in Library.', 'placeholder="year:1990..1999"')}${fieldText('mix-name', 'Name', '', 'placeholder="Mix of 60 minutes"')}</div>`),
-  toolText('smart', 'Smart playlists', 'Songs of the last 30 days, 24-bit songs and one list for each genre and broad genre. With your plays, also what you play most, never, and not for a year. They stay up to date after each import, until you delete them from the library folder.', [], 'Make')])
-  + sectionText('Playlists that follow a search', 'To end one, delete its file from the library folder. To make one, search in Library.', beginText('playlists that follow', state.rules, r => itemText('#smart', r.name, e(`${r.rule} · ${plural(r.songs, 'song')}`), buttonText('Show songs', 'outline', `data-search="${e(r.rule)}"`))))
-  + filesText(file => !ofLibrary(file), 'Playlists, and lists of the songs that you lack');
 
 // ---- Drawing
 const route = () => { const [page, ...rest] = (location.hash.slice(1) || 'library').split('/'); return [Object.hasOwn(pages, page) ? page : 'library', rest.length ? decodeURIComponent(rest.join('/')) : undefined]; };
