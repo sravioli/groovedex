@@ -1,6 +1,7 @@
 """The page in a real browser: Lit, the modules, the motion and the policy of the page."""
 
 import re
+from threading import Event
 
 from page_browser import checked
 from test_accessibility import STATE
@@ -190,4 +191,44 @@ def test_groovedex_goes_away_and_comes_back(tmp_path):
             return {}
         return change
     found = checked(tmp_path, "#library", AWAY, {"/api/state": read, "/api/job": lambda *_: state["job"], "/start": task(running=True, title="check", done=1, total=3, number=7), "/more": task(done=2), "/end": task(running=False, done=3)})
+    assert found and all(found.values()), found
+
+
+BOXES = """
+const found = {}, $ = one => document.querySelector(one), until = async (what, done) => { for (let i = 0; i < 300 && !done(); i++) await new Promise(go => setTimeout(go, 10)); if (!done()) throw Error(what); };
+const press = data => $(`#view [${data}]`).click(), heading = () => $('#edit-title').textContent;
+await until('the first album', () => $('#view [data-edit]'));
+
+// Opened again, a dialog shows the second album, and nothing of what was typed for the first.
+press('data-edit'); await until('the dialog', () => $('#edit').open); const first = heading(), name = $('#edit-album').value;
+$('#edit-album').value = 'Typed'; $('#edit-album').dispatchEvent(new Event('input', {bubbles: true}));
+$('#edit-song').value = $('#edit-song').options[1].value; $('#edit-song').dispatchEvent(new Event('input', {bubbles: true})); await until('the song', () => $('#edit-title') && $('#edit-track'));
+found.song = $('#edit-song').selectedIndex === 1 && document.activeElement === $('#edit-song'); $('#edit [data-close]').click(); found.closed = !$('#edit').open;
+location.hash = '#album/2'; await until('the second album', () => $('#view [data-edit="2"]')); press('data-edit'); await until('the dialog again', () => $('#edit').open);
+found.second = heading() !== first && $('#edit-album').value !== 'Typed' && $('#edit-album').value !== name && heading().includes($('#edit-album').value) && $('#edit-song').selectedIndex === 0; $('#edit [data-close]').click();
+
+// What was typed stays when the covers come.
+press('data-covers'); await until('the covers', () => $('#covers').open); const own = $('#cover-from'); own.value = '/one.jpg'; own.dispatchEvent(new Event('input', {bubbles: true}));
+await fetch('/go'); await until('the answer', () => $('#covers .choices img')); found.typed = $('#cover-from') === own && own.value === '/one.jpg'; $('#covers [data-close]').click();
+press('data-covers'); await until('the covers again', () => $('#covers').open); found.empty = $('#cover-from').value === ''; $('#covers [data-close]').click();
+
+// "Cancel" does nothing, and neither does Escape. Only the button does.
+for (const no of [() => $('#ask [data-close]').click(), () => $('#ask').close()]) { press('data-remove'); await until('the question', () => $('#ask').open); no(); await new Promise(go => setTimeout(go, 50)); }
+found.nothing = (await (await fetch('/ran')).json()).length === 0 && location.hash === '#album/2';
+press('data-remove'); await until('the question', () => $('#ask').open); $('#ask [data-yes]').click(); await until('the task', () => location.hash !== '#album/2'); found.removed = (await (await fetch('/ran')).json())[0].tool === 'remove';
+document.title = JSON.stringify(found);
+"""
+
+
+def test_the_dialogs(tmp_path):
+    job, ran, go = STATE["job"] | {"running": False, "waiting": [], "request": None, "title": ""}, [], Event()
+
+    def run(_, body):
+        ran.append(body)
+        return {}
+
+    def covers(*_):
+        go.wait(5)
+        return [{"number": 1, "source": "Shop", "width": 600, "height": 600, "link": ""}]
+    found = checked(tmp_path, "#album/1", BOXES, {"/api/state": STATE | {"job": job}, "/api/job": job, "/api/run": run, "/ran": lambda *_: ran, "/api/covers": covers, "/go": lambda *_: go.set() or {}})
     assert found and all(found.values()), found
