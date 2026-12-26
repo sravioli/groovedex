@@ -94,6 +94,7 @@ PAGE_FILES = {
     "/library.js": ("library.js", "text/javascript; charset=utf-8"),
     "/album.js": ("album.js", "text/javascript; charset=utf-8"),
     "/boxes.js": ("boxes.js", "text/javascript; charset=utf-8"),
+    "/player.js": ("player.js", "text/javascript; charset=utf-8"),
     "/settings.js": ("settings.js", "text/javascript; charset=utf-8"),
     "/lit.js": ("vendor/lit.js", "text/javascript; charset=utf-8"),
     "/motion.js": ("vendor/motion.js", "text/javascript; charset=utf-8"),

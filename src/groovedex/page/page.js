@@ -1,7 +1,7 @@
 import {html, nothing, render} from './lit.js';
 import {animate, spring} from './motion.js';
-import {PATHS, RESULTS, answers, arrived, artistOf, asking, broken, busy, by, checked, chosenGroups, clock, cover, disco, done, downloads, edited, fieldSearch, form, front, hurt, importing, isKey, job, lackingGroups, like, list, lost, match, music, names, options, pictures, player, plays, plural, queued, retryOf, rowName, same, sending, set, size, songAt, songsIn, starting, state, stuck, ticks, unfolded} from './state.js';
-import {LOADING, beBrief, button, empty, head, icon, iconOf, labelled, waiting, wasCut} from './parts.js';
+import {PATHS, RESULTS, answers, arrived, artistOf, asking, broken, busy, by, checked, chosenGroups, disco, done, downloads, edited, fieldSearch, form, front, hurt, importing, isKey, job, lackingGroups, like, list, lost, match, music, names, options, pictures, player, plays, plural, queued, retryOf, rowName, same, sending, set, size, songsIn, starting, state, stuck, ticks, unfolded} from './state.js';
+import {$, LOADING, beBrief, button, empty, head, icon, labelled, waiting, wasCut} from './parts.js';
 import {KEYS, settings} from './settings.js';
 import {playlistsPage} from './playlists.js';
 import {discoverPage} from './discover.js';
@@ -11,8 +11,8 @@ import {found, libraryPage, takeAlbums, ticked} from './library.js';
 import {afterFrame, discard, groupsShown, orderShown, showGrid} from './grid.js';
 import {albumPage} from './album.js';
 import {choosingCover, drawEdit, drawSongs, drawTags, editing, openCovers, openEdit, openOptions, openProblems, openScans, openSongs, openSpectrum, openTags, setImport, sure, troubled} from './boxes.js';
+import {closePlayer, hearFolder, hideLyrics, listen, lyrics, nextSong, play, showLyrics, singFrom, songBefore, switchFile, togglePlay, translateLyrics} from './player.js';
 // The rules for icons, buttons, motion and speed: UI-GUIDELINES.md.
-const $ = id => document.getElementById(id);
 // Names come from file tags: every value goes through here before it joins HTML.
 const e = v => String(v ?? '').replace(/[&<>"']/g, c => `&#${c.charCodeAt(0)};`);
 const iconText = (name, full = false) => `<svg class="icon${full ? ' full' : ''}" aria-hidden="true"><use href="#i-${name}"/></svg>`;
@@ -22,10 +22,6 @@ let host = null, lists, below; // Where Lit draws: the page, the lists of albums
 let away = false;          // groovedex does not answer.
 
 // ---- Parts
-const labelledText = label => { const found = iconOf(label); return (found ? iconText(found) : '') + label; };
-const buttonText = (label, variant, data) => `<button type="button" class="btn" data-variant="${variant}" ${data}>${labelledText(label)}</button>`;
-// `src` may name an icon ("#person") for what has no picture. `behind` is the icon until the picture is there.
-const artText = (src, behind = 'library') => `<span class="art">${iconText(src?.startsWith('#') ? src.slice(1) : behind)}${src && !src.startsWith('#') && !lost.has(src) ? `<img loading="lazy" alt="" src="${e(src)}">` : ''}</span>`;
 
 
 // ---- The pages
@@ -196,7 +192,7 @@ function alone(content) {
   render(nothing, below);
 }
 let rows = Infinity; // How many of each list a draw may make: see `firstOf`.
-function draw() {
+export function draw() {
   if (away) {
     $('activity').hidden = true;
     alone(html`<h1 class="sr-only">groovedex</h1>${empty('alert', 'groovedex is not running', 'Start it again with “groovedex ui”. This page comes back by itself.', button('Try again', 'outline', {'data-refresh': true}))}`);
@@ -206,7 +202,7 @@ function draw() {
   const [page, rest] = route(), here = {album: 'library', rematch: 'library', match: 'inbox'}[page] || page, moved = place !== (location.hash || '#library');
   const inbox = state.setup ? 0 : arrived().length + onTheWay().length + broken().length + importRows().length + stuck().length;
   const chosenNow = () => $('nav').querySelector('[aria-current]'), section = moved ? spot(chosenNow()) : null;
-  render(state.setup ? nothing : Object.entries(SECTIONS).map(([id, name]) => html`<a href="#${id}" aria-current=${id === here ? 'page' : nothing}>${icon(id)}<span>${name}</span><small>${{library: state.albums.length, inbox}[id] || ''}</small></a>`), $('nav'));
+  render(state.setup ? nothing : Object.entries(SECTIONS).map(([id, name]) => html`<a href="#${id}" aria-current="${id === here ? 'page' : nothing}">${icon(id)}<span>${name}</span><small>${{library: state.albums.length, inbox}[id] || ''}</small></a>`), $('nav'));
   if (moved) glide(chosenNow(), section, true);
   if (!moved && holding()) { late = true; return; }
   if (moved) {
@@ -371,7 +367,7 @@ function takeCover(choice) {
 
 // ---- Talking to the server
 let hush, undoing;
-function say(message, undo, bad = false) {
+export function say(message, undo, bad = false) {
   const box = $('notice');
   undoing = undo;
   $(bad ? 'alarm' : 'live').textContent = ''; $(bad ? 'alarm' : 'live').textContent = message;
@@ -385,8 +381,8 @@ function say(message, undo, bad = false) {
 // A message leaves after a while, but not an error, nor while the person is on it.
 let lasting = false;
 function quiet() { clearTimeout(hush); if (!lasting) hush = setTimeout(() => $('notice').hidePopover(), 8000); }
-const fail = message => { if (!away) say(message, null, true); }; // While groovedex is away, the page says so already.
-async function call(path, body) {
+export const fail = message => { if (!away) say(message, null, true); }; // While groovedex is away, the page says so already.
+export async function call(path, body) {
   let response;
   try { response = await fetch(path, body ? {method: 'POST', headers: {'X-Groovedex': '1', 'Content-Type': 'application/json'}, body: JSON.stringify(body)} : {cache: 'no-store'}); } // Or Chromium waits for the same request before it.
   catch { away = true; draw(); throw Error('groovedex is not running'); }
@@ -398,7 +394,7 @@ async function call(path, body) {
 let polling = false, loads = 0;
 const follow = () => { if (job.running && !polling) { polling = true; setTimeout(poll, 1000); } };
 const have = () => `number=${job.number ?? -1}&known=${job.end || 0}`;
-const getJob = () => call(`/api/job?${have()}`);
+export const getJob = () => call(`/api/job?${have()}`);
 // True if it worked. Only the newest answer counts: an older one may arrive after it.
 async function load() {
   const mine = ++loads;
@@ -556,178 +552,6 @@ async function hideMusic(one, off = true) {
   await loadMusic();
   if (problem) fail(problem); else if (off || saved) say(`${one.name} is ${!saved ? 'hidden' : off ? 'saved for later' : 'not saved any more'}`, () => hideMusic(one, !off));
 }
-// One player, for songs of the library, replaced files and previews. It stays while the page is redrawn. The last press counts.
-// `key`: what was started, for its button. `compare`: the two songs are an old file and the present one.
-function play(key, songs, at = 0, compare = false) { set.player({key, songs, at, compare}); playSong(); }
-// `find` asks groovedex for the songs. Until it answers, the button says "Stop".
-async function playLater(key, find, none) {
-  closePlayer();
-  const mine = set.player({key, songs: [], at: 0});
-  draw();
-  let problem = '';
-  try { mine.songs = await find(); } catch (error) { problem = error.message; }
-  if (player !== mine) return;
-  if (mine.songs.length) return playSong();
-  closePlayer();
-  if (problem) fail(problem); else say(none);
-}
-const listen = artist => playLater(`artist ${artist.id}`, async () =>
-  (await call('/api/listen', {artist: artist.id})).songs.map(song => ({...song, artist: artist.name, quality: 'Preview'})), `There is no preview of ${artist.name}`);
-const hearFolder = w => playLater(`folder ${w.folders[0]}`, async () => (await call('/api/songs', {folders: w.folders})).songs.map(s =>
-  songAt(s.title, s.artist, s.quality, `folder=${encodeURIComponent(s.folder)}&file=${encodeURIComponent(s.file)}`, {name: w.album || w.name, cover: `/cover?folder=${encodeURIComponent(s.folder)}`})), `There is no song to play in ${w.name}`);
-function playSong() {
-  const song = player.songs[player.at], name = by(song.title, song.artist), last = player.compare || player.at + 1 >= player.songs.length;
-  const about = [player.compare ? ['Old file', 'Present file'][player.at] : '', song.quality].filter(Boolean).join(' · '), leaves = last && document.activeElement === $('player-next');
-  $('player').hidden = false;
-  const {album} = song, goal = album?.id ? `#album/${album.id}` : '';
-  $('player-song').textContent = song.title;
-  $('player-artist').textContent = song.artist;
-  $('player-album').textContent = album?.name || '';
-  for (const id of ['player-song', 'player-album']) if (goal) $(id).href = goal; else $(id).removeAttribute('href');
-  const picture = artText(album?.cover || goal && cover(album));
-  if ($('player-art').dataset.now !== picture) $('player-art').innerHTML = $('player-art').dataset.now = picture; // Songs of one album share it.
-  $('player-about').textContent = about;
-  $('player-next').disabled = last;
-  $('player-switch').hidden = !player.compare;
-  $('player-lyrics').hidden = song.quality === 'Preview';
-  if (leaves) $('player-toggle').focus();
-  $('live').textContent = `Playing: ${name}, ${about}`;
-  $('audio').src = song.url;
-  if (!player.moving) $('audio').play().catch(() => {}); // The browser may want another press first.
-  if (lyrics) song.quality === 'Preview' ? hideLyrics() : showLyrics();
-  draw();
-}
-const togglePlay = () => { if ($('audio').paused) $('audio').play().catch(() => {}); else $('audio').pause(); };
-// The space bar plays and pauses, whatever has the focus: Enter presses a button. Not where a space is written or ticks a box.
-function spaceKey(event) {
-  const {tagName, type, value} = event.target;
-  if (!player || event.key !== ' ' || event.ctrlKey || event.altKey || event.metaKey || event.shiftKey) return;
-  if (tagName === 'SELECT' || ['checkbox', 'radio'].includes(type) || (tagName === 'TEXTAREA' || tagName === 'INPUT' && type !== 'range') && value) return;
-  event.preventDefault(); // Also on `keyup`, or Firefox presses the button.
-  if (event.type === 'keydown' && !event.repeat) togglePlay();
-}
-// As players do: first back to the start of the song, then to the one before.
-function songBefore() {
-  if (!player) return;
-  if (player.compare || !player.at || $('audio').currentTime > 3) $('audio').currentTime = 0; else { player.at--; playSong(); }
-}
-function nextSong() { if (player && ++player.at < player.songs.length) playSong(); else closePlayer(); }
-// The other file from the same position. Until that is loaded, the audio element knows no position.
-function switchFile() {
-  const audio = $('audio');
-  if (!player.moving) player.moving = {to: audio.currentTime, paused: audio.paused && !audio.ended};
-  player.at = 1 - player.at;
-  playSong();
-}
-function goOn() {
-  if (!player?.moving) return;
-  const audio = $('audio'), {to, paused} = player.moving;
-  player.moving = null;
-  if (to < audio.duration) audio.currentTime = to;
-  if (!paused) audio.play().catch(() => {});
-}
-function closePlayer() {
-  if (!player) return;
-  set.player(null);
-  hideLyrics();
-  if ($('player').contains(document.activeElement)) $('view').focus({preventScroll: true});
-  $('player').hidden = true;
-  $('audio').pause(); $('audio').removeAttribute('src'); $('audio').load(); // Ends its connection too.
-  draw();
-}
-const slide = (input, part) => input.style.setProperty('--slider-value', `${part * 100}%`);
-function showTime() {
-  const audio = $('audio'), at = $('player-at'), long = Number.isFinite(audio.duration) ? audio.duration : 0, now = clock(audio.currentTime) || '0:00', all = clock(long) || '0:00';
-  at.max = Math.ceil(long);
-  at.value = audio.currentTime;
-  slide(at, long && audio.currentTime / long);
-  at.setAttribute('aria-valuetext', `${now} of ${all}`);
-  $('player-now').textContent = now;
-  $('player-long').textContent = all;
-}
-function showPlaying() {
-  const paused = $('audio').paused;
-  $('player-toggle').setAttribute('aria-label', paused ? 'Play' : 'Pause');
-  document.body.toggleAttribute('data-playing', !paused); // The icon of the button, and the bars of the song.
-}
-function showVolume() {
-  const {muted, volume} = $('audio'), silent = muted || !volume;
-  $('player-volume').value = muted ? 0 : volume * 100;
-  slide($('player-volume'), muted ? 0 : volume);
-  $('player-mute').setAttribute('aria-pressed', muted);
-  $('player-sound').setAttribute('href', silent ? '#i-mute' : '#i-sound');
-}
-
-// The lyrics of the song that plays, in place of the page. `lyrics`: null while they are closed; `at`: the line that is sung; `shown`: the line that was scrolled to. `reading`: when the person last moved in them.
-let lyrics = null, frame = 0, reading = 0;
-const lyricsOf = (lines, translated = []) => !lines.length ? '<p class="muted">This file has no lyrics. “Get lyrics” in <a href="#library/maintenance">Maintenance</a> looks for them.</p>' : lines.map(({at, parts}, i) => {
-  const words = parts.map(([from, text]) => `<span${from === null ? '' : ` data-from="${from}"`}>${e(text)}</span>`).join('') + (translated[i] ? `<small>${e(translated[i])}</small>` : '');
-  return at === null ? `<p>${words || '&nbsp;'}</p>` : `<button type="button" data-line="${at}" ${words ? '' : 'aria-label="No words"'}>${words || '<span>♪</span>'}</button>`;
-}).join('');
-const lineAt = (lines, now) => lines.findLastIndex(({at}) => at !== null && at <= now);
-async function showLyrics() {
-  const song = player.songs[player.at], mine = lyrics = {lines: null, at: -1}, panel = $('lyrics');
-  const {translator_key: key, translate_to: to} = state.settings.values, words = () => key && to && mine.lines?.some(line => line.parts.length) ? buttonText(mine.translated ? 'Hide the translation' : 'Translate', 'outline', 'data-translate') : '';
-  const show = html => { panel.innerHTML = `<h2 class="sr-only">Lyrics of ${e(by(song.title, song.artist))}</h2>${words()}<div class="${mine.lines?.some(line => line.at !== null) ? 'timed' : ''}">${html}</div>`; };
-  panel.hidden = false; $('view').inert = true; reading = 0;
-  $('player-lyrics').setAttribute('aria-pressed', true);
-  show('<p class="muted">Reading the lyrics…</p>');
-  let lines = [], problem = '';
-  try { ({lines} = await call(song.url.replace('/audio', '/api/lyrics'))); } catch (error) { problem = error.message; }
-  if (lyrics !== mine) return;
-  mine.lines = lines; mine.url = song.url;
-  mine.redraw = () => { show(lyricsOf(lines, mine.translated)); mine.at = mine.shown = -1; followLyrics(); };
-  show(problem ? `<p class="muted">The lyrics cannot be read: ${e(problem)}</p>` : lyricsOf(lines));
-  panel.scrollTo({top: 0, behavior: 'instant'}); // Not past the lines of the song before.
-  followLyrics();
-}
-// Only after a press: the service gets the words, and counts them.
-async function translateLyrics() {
-  const mine = lyrics, b = $('lyrics').querySelector('[data-translate]');
-  if (!mine?.redraw) return;
-  if (mine.translated) delete mine.translated;
-  else {
-    let wrong = '';
-    await hold(b, async () => { try { mine.translated = (await call('/api/translate', Object.fromEntries(new URL(mine.url, 'http://127.0.0.1').searchParams))).lines; } catch (error) { wrong = error.message; } });
-    if (wrong) return fail(wrong);
-    if (lyrics !== mine) return;
-  }
-  mine.redraw();
-  $('lyrics').querySelector('[data-translate]')?.focus({preventScroll: true});
-}
-function hideLyrics() {
-  if (!lyrics) return;
-  lyrics = null;
-  cancelAnimationFrame(frame);
-  if ($('lyrics').contains(document.activeElement)) $('player-lyrics').focus();
-  $('lyrics').hidden = true; $('view').inert = false;
-  $('player-lyrics').setAttribute('aria-pressed', false);
-}
-// Lights the line and its words, and keeps the line in sight, unless the person reads elsewhere.
-function followLyrics() {
-  cancelAnimationFrame(frame);
-  if (!lyrics?.lines) return;
-  const audio = $('audio'), panel = $('lyrics'), now = audio.currentTime + .05, at = lineAt(lyrics.lines, now), rows = panel.querySelector('.timed')?.children;
-  if (!rows) return;
-  if (at !== lyrics.at) {
-    rows[lyrics.at]?.removeAttribute('aria-current');
-    lyrics.at = at;
-    rows[at]?.setAttribute('aria-current', true);
-  }
-  if (rows[at] && at !== lyrics.shown && Date.now() - reading > 4000) {
-    lyrics.shown = at;
-    panel.scrollTo({top: rows[at].offsetTop - panel.clientHeight * .35});
-  }
-  if (rows[at]) for (const word of rows[at].children) word.classList.toggle('later', Number(word.dataset.from || 0) > now);
-  if (!audio.paused) frame = requestAnimationFrame(followLyrics);
-}
-async function cannotPlay() {
-  if (!player?.songs.length) return;
-  const song = player.songs[player.at];
-  closePlayer();
-  try { await getJob(); } catch {} // Is it groovedex that is gone? Then the page says that.
-  fail(song.quality === 'Preview' ? `The preview of “${song.title}” cannot be played. Try again.` : `“${song.title}” cannot be played: this browser does not know the format, or the file is gone.`);
-}
 async function loadDiscography(artist, fresh = false) {
   const mine = set.disco({loading: true, artist, chosen: new Set()});
   $('live').textContent = 'Searching MusicBrainz…';
@@ -774,7 +598,7 @@ async function saveSettings(values) {
   finally { if (save) { save.disabled = false; save.ariaBusy = null; } }
 }
 // A button that is off loses the focus: give it back, unless the person went on.
-async function hold(b, work) {
+export async function hold(b, work) {
   const signed = sign(b), had = document.activeElement === b;
   b.disabled = true; b.ariaBusy = 'true';
   await work();
@@ -845,7 +669,7 @@ document.addEventListener('click', async event => {
   else if ('savelist' in d) run({tool: 'search', query: fieldSearch()});
   else if (d.alltags) openTags(d.alltags);
   else if (d.open) hold(b, () => openPlayer(Number(d.open)));
-  else if (d.scans) openScans(Number(d.scans), call);
+  else if (d.scans) openScans(Number(d.scans));
   else if (d.find) { form['artist-name'] = d.find; loadDiscography(); }
   else if (d.unfold) { if (!unfolded.delete(d.unfold)) unfolded.add(d.unfold); draw(); }
   else if ('stop' in d) stop(d.stop && JSON.parse(d.stop));
@@ -866,7 +690,7 @@ document.addEventListener('click', async event => {
   }
   else if (d.edit) openEdit(Number(d.edit));
   else if (d.takeback) sendEdit({reset: [d.takeback]});
-  else if (d.covers) openCovers(Number(d.covers), call);
+  else if (d.covers) openCovers(Number(d.covers));
   else if (d.take) takeCover({take: Number(d.take)});
   else if (d.tags) await run({tool: 'tags', folder: d.tags}, d.what);
   else if (d.remove) { if (await sure('Remove this album?', `${d.what}. Its files go to Replaced files in the Inbox, so you can restore them.`, 'Remove album') && await run({tool: 'remove', folder: d.remove}, d.what)) location.hash = '#library'; }
@@ -914,7 +738,7 @@ document.addEventListener('click', async event => {
   else if ('mute' in d) $('audio').muted = !$('audio').muted;
   else if ('translate' in d) translateLyrics();
   else if ('lyrics' in d) lyrics ? hideLyrics() : showLyrics();
-  else if (d.line) { reading = 0; $('audio').currentTime = Number(d.line); }
+  else if (d.line) singFrom(Number(d.line));
   else if ('closeplayer' in d) closePlayer();
   else if ('switch' in d) switchFile();
   else if (d.hearfolder) { const w = state.waiting.find(w => w.folders[0] === d.hearfolder); player?.key === `folder ${d.hearfolder}` ? closePlayer() : w && hearFolder(w); }
@@ -929,7 +753,7 @@ document.addEventListener('click', async event => {
   else if (d.showmusic) { await close(b.closest('.item')); hideMusic(JSON.parse(d.showmusic), false); }
   else if (d.getnew) { const r = music.releases.find(r => r.id === d.getnew); askFor([{tool: 'discography', artist: r.artist_id, albums: [r.id], title: by(r.title, r.artist), art: front(r.id)}]); }
   else if ('fresh' in d) loadDiscography(disco.artist, true);
-  else if (d.group) openSongs(d.group, call);
+  else if (d.group) openSongs(d.group);
   else if (d.choose) { $('songs').close(); if (!disco.chosen.delete(d.choose)) disco.chosen.add(d.choose); draw(); }
   else if ('selectall' in d) {
     const tab = route()[1], all = lackingGroups(disco.groups.some(g => g.kind === tab) ? tab : disco.groups[0].kind), every = all.every(g => disco.chosen.has(g.id));
@@ -1030,15 +854,6 @@ document.addEventListener('error', event => {
 document.addEventListener('error', event => { if (event.target.tagName === 'IMG' && event.target.closest('.art')) { lost.add(event.target.getAttribute('src')); event.target.hidden = true; } }, true);
 addEventListener('hashchange', () => { hideLyrics(); document.querySelectorAll('dialog[open]').forEach(box => box.close()); go(place, location.hash || '#library'); loadDownloads(); });
 addEventListener('focus', () => { if (state && !busy()) load(); });
-$('audio').addEventListener('ended', () => { if (!player?.compare) nextSong(); });
-$('audio').addEventListener('error', cannotPlay);
-$('audio').addEventListener('loadedmetadata', goOn);
-for (const name of ['timeupdate', 'durationchange', 'emptied', 'seeking']) $('audio').addEventListener(name, showTime);
-for (const name of ['play', 'pause', 'emptied']) $('audio').addEventListener(name, showPlaying);
-for (const name of ['playing', 'seeked']) $('audio').addEventListener(name, followLyrics);
-$('audio').addEventListener('volumechange', showVolume);
-for (const name of ['keydown', 'keyup']) document.addEventListener(name, spaceKey);
-for (const name of ['wheel', 'touchmove', 'pointerdown', 'keydown', 'focusin']) $('lyrics').addEventListener(name, () => { reading = Date.now(); }, {passive: true});
 document.addEventListener('keydown', event => {
   if (event.key === 'Escape' && lyrics && !document.querySelector('dialog[open]')) hideLyrics();
   const step = event.target.id === 'player-at' && {ArrowLeft: -5, ArrowRight: 5}[event.key]; // By seconds a song is long.

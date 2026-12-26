@@ -292,8 +292,8 @@ def test_the_pictures_of_artists_come_one_after_another():
 
 def test_the_back_cover_and_the_player_of_an_album():
     code = SERVER + """answers['/api/scans'] = {scans: [{what: 'Back', note: '<i>', small: 'https://coverartarchive.org/1.jpg', large: 'https://coverartarchive.org/2.jpg'}, {what: 'Booklet', note: '', small: 'x', large: 'y'}]};
-        const box = document.getElementById('scans'), html = pages.album('1'); box.showModal = () => { box.open = true; }; await openScans(1, call); const some = box.innerHTML;
-        answers['/api/scans'] = {scans: []}; await openScans(1, call); const none = box.innerHTML; answers['/api/scans'] = 'It is <off>'; await openScans(1, call);
+        const box = document.getElementById('scans'), html = pages.album('1'); box.showModal = () => { box.open = true; }; await openScans(1); const some = box.innerHTML;
+        answers['/api/scans'] = {scans: []}; await openScans(1); const none = box.innerHTML; answers['/api/scans'] = 'It is <off>'; await openScans(1);
         await openPlayer(1); return [html, some, none, box.innerHTML, asked_for];"""
     html, some, none, off, sent = page(code)
     assert "Open in player" in html and "Show back cover and booklet" in html
@@ -834,7 +834,7 @@ LYRICS = [{"at": None, "parts": [[None, "By <b>someone"]]}, {"at": 2.0, "parts":
 
 def test_the_lyrics_follow_the_song():
     html, at, plain, none = page(f"""const lines = {json.dumps(LYRICS)};
-        return [lyricsOf(lines), [0, 2, 5.9, 6, 99].map(now => lineAt(lines, now)), lyricsOf([{{at: null, parts: [[null, 'One']]}}, {{at: null, parts: []}}]), lyricsOf([])];""")
+        const text = all => written(lyricsOf(all)); return [text(lines), [0, 2, 5.9, 6, 99].map(now => lineAt(lines, now)), text([{{at: null, parts: [[null, 'One']]}}, {{at: null, parts: []}}]), text([])];""")
     assert at == [-1, 1, 1, 2, 3]
     assert Names(html).found == ["First line", "No words", "Last"] and html.count("data-line=") == 3 and "<b>" not in html
     assert 'data-from="2.5"' in html and "<button" not in plain and "Get lyrics" in none

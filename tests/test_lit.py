@@ -1,6 +1,8 @@
 """The page in a real browser: Lit, the modules, the motion and the policy of the page."""
 
+import io
 import re
+import wave
 from threading import Event
 
 from page_browser import checked
@@ -231,4 +233,27 @@ def test_the_dialogs(tmp_path):
         go.wait(5)
         return [{"number": 1, "source": "Shop", "width": 600, "height": 600, "link": ""}]
     found = checked(tmp_path, "#album/1", BOXES, {"/api/state": STATE | {"job": job}, "/api/job": job, "/api/run": run, "/ran": lambda *_: ran, "/api/covers": covers, "/go": lambda *_: go.set() or {}})
+    assert found and all(found.values()), found
+
+
+PLAYS = """
+const found = {}, $ = one => document.querySelector(one), until = async (what, done) => { for (let i = 0; i < 300 && !done(); i++) await new Promise(go => setTimeout(go, 10)); if (!done()) throw Error(what); };
+const audio = $('#audio');
+await until('the album', () => $('#view [data-playalbum]')); $('#view [data-playalbum]').click(); await until('that it plays', () => audio.currentTime > 0); const source = audio.src;
+$('[data-lyrics]').click(); await until('the lyrics', () => $('#lyrics .timed button')); const line = $('#lyrics .timed button'); found.words = line.textContent === 'First <i>' && !!$('#lyrics [data-line="50"]');
+await until('the line that is sung', () => line.getAttribute('aria-current') === 'true'); found.once = $('#lyrics').querySelectorAll('[aria-current]').length === 1;
+for (const [page, sign] of [['#inbox', 'Inbox'], ['#settings', 'Settings'], ['#library', 'Library']]) { location.hash = page; await until(page, () => $('#view h1')?.textContent === sign); }
+const at = audio.currentTime; await until('that it plays on', () => audio.currentTime > at); found.on = $('#audio') === audio && audio.src === source && !audio.paused && !$('#player').hidden && $('#lyrics').hidden && !$('#view').inert;
+found.cover = !!$('#player-art img'); $('[data-closeplayer]').click(); found.over = $('#player').hidden && audio.paused;
+document.title = JSON.stringify(found);
+"""
+
+
+def test_a_song_plays_on_in_another_section(tmp_path):
+    job, sound = STATE["job"] | {"running": False, "waiting": [], "request": None, "title": ""}, io.BytesIO()
+    with wave.open(sound, "wb") as file:
+        file.setparams((1, 1, 8000, 0, "NONE", ""))
+        file.writeframes(b"\x80" * 8000 * 60)
+    lyrics = {"lines": [{"at": 0, "parts": [[0, "First "], [0.1, "<i>"]]}, {"at": 50, "parts": []}]}
+    found = checked(tmp_path, "#album/1", PLAYS, {"/api/state": STATE | {"job": job}, "/api/job": job, "/audio": sound.getvalue(), "/api/lyrics": lyrics}, motion=True)
     assert found and all(found.values()), found

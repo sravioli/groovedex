@@ -20,7 +20,7 @@ PIXEL = b'<svg xmlns="http://www.w3.org/2000/svg" width="250" height="250"><rect
 
 @contextlib.contextmanager
 def serve(answers: dict, checks: str = ""):
-    """The address of the page. `answers`: by path, a value, or a function that gets the query and the body. A text is an error. `checks`: a script that runs in the page."""
+    """The address of the page. `answers`: by path, a value, or a function that gets the query and the body. A text is an error, and bytes are sound. `checks`: a script that runs in the page."""
     class Page(http.server.BaseHTTPRequestHandler):
         def answer(self, body: bytes, kind: str = "application/json", status: int = 200) -> None:
             self.send_response(status)
@@ -42,6 +42,8 @@ def serve(answers: dict, checks: str = ""):
                 return self.answer(PIXEL, "image/svg+xml") if query.startswith(("id=1", "path=")) else self.answer(b"", status=404)
             found = answers.get(path, {})
             found = found(query, sent) if callable(found) else found
+            if isinstance(found, bytes):
+                return self.answer(found, "audio/wav")
             return self.answer(json.dumps({"error": found} if isinstance(found, str) else found).encode(), status=400 if isinstance(found, str) else 200)
 
         do_POST = do_GET  # noqa: N815
@@ -86,7 +88,7 @@ def checked(tmp_path, address, checks, answers, motion=False):
         answers = answers | {"/over": lambda *_: over.set() or {}, "/last": lambda *_: over.wait(20) and {}}
         checks = "document.body.append(Object.assign(new Image(), {src: '/last'})); new MutationObserver(() => { if (document.title[0] === '{' || document.title.includes('Error')) fetch('/over'); }).observe(document.querySelector('title'), {childList: true});\n" + checks
     with serve(answers, SAY + checks) as url:
-        shown = subprocess.run([BROWSER, "--headless=new", "--no-sandbox", "--disable-gpu", *time, f"--user-data-dir={tmp_path / 'profile'}", "--dump-dom", url + address],
+        shown = subprocess.run([BROWSER, "--headless=new", "--no-sandbox", "--disable-gpu", "--autoplay-policy=no-user-gesture-required", "--mute-audio", *time, f"--user-data-dir={tmp_path / 'profile'}", "--dump-dom", url + address],
                                capture_output=True, text=True, timeout=60, check=True).stdout
     title = unescape(re.search("<title>(.*?)</title>", shown, re.DOTALL)[1])
     assert title.startswith("{"), title  # Else the checks did not come to their end.

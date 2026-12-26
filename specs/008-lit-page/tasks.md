@@ -87,7 +87,7 @@ With the first section that needs it, a part that several sections use goes to `
 - [ ] T018c [US2] Let `specs/008-lit-page/speed.py` time Firefox too, with covers, and with the time until an album has opened
 - [x] T019 [US1] Draw in `page/page.js` with Lit: the navigation, the task box of `drawJob`, the notice of `say`, "groovedex is not running" in `draw`, "The library cannot be read" in `load`, and what is there before the first answer. Test in `tests/test_lit.py` that groovedex goes away and comes back, and that a first load that fails can be tried again
 - [x] T020 [US1] Move the dialogs to `page/boxes.js`: `openProblems`, `openSpectrum`, `openScans`, `sure`, `drawEdit`, `drawCovers`, `openOptions`, `drawTags`, `drawSongs`. The lines of the log stay as they are (FR-001). Test in `tests/test_lit.py` that a dialog opened twice shows the second thing, and that "Cancel" of `sure` does nothing
-- [ ] T021 [US1] Move the player and the lyrics to `page/player.js`: `playSong`, `closePlayer`, `showTime`, `showPlaying`, `showVolume`, `lyricsOf`, `showLyrics`, `translateLyrics`, `hideLyrics`, `followLyrics`. `<audio>` stays in `page/index.html`; `showTime` and `followLyrics` still write by themselves (FR-001). Test in `tests/test_lit.py` that a song plays on when the section changes
+- [x] T021 [US1] Move the player and the lyrics to `page/player.js`: `playSong`, `closePlayer`, `showTime`, `showPlaying`, `showVolume`, `lyricsOf`, `showLyrics`, `translateLyrics`, `hideLyrics`, `followLyrics`. `<audio>` stays in `page/index.html`; `showTime` and `followLyrics` still write by themselves (FR-001). Test in `tests/test_lit.py` that a song plays on when the section changes
 
 **Checkpoint**: nothing calls the functions for text any more.
 
