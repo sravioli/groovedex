@@ -1,7 +1,7 @@
 # Guidelines for the page
 
-Rules for everyone who changes `src/groovedex/page/`, people and agents. They describe what the page does now. If a change
-needs another rule, change the rule here in the same commit.
+Rules for everyone who changes `src/groovedex/page/`, people and agents. They describe what the page does now, and
+"Not met yet" says where it does not. If a change needs another rule, change the rule here in the same commit.
 
 The aim: a calm page that answers at once. An icon or a movement must tell the person something. If it only decorates,
 leave it out.
@@ -90,10 +90,78 @@ another, numbers that count up, colors taken from covers, or "sparkles".
 
 ## Everyone can use it
 
-- Everything works with the keyboard, and the focus stays where the person was, also after a redraw and on the way back.
-- Each button has a name of its own for a screen reader. `item()` adds the album or song to it.
+This comes before looks and effects. If a design leaves someone out, it is the design that changes.
+
+**The standard** is [WCAG 2.2](https://www.w3.org/TR/WCAG22/) of the W3C, also ISO/IEC 40500. All of level A and AA is a
+must, on every page and in every state: both themes, dialogs, menus, errors, while something loads. Level AAA is the aim,
+and the criteria marked AAA below are a must here too. The W3C itself says that AAA cannot be met for all content, and that
+even AAA does not reach every person. So a report that someone cannot use something is a bug, whatever the standard says.
+
+### See
+
+| What                                                  | At least                      | WCAG        |
+| ----------------------------------------------------- | ----------------------------- | ----------- |
+| Text                                                  | 7:1 (large text 4.5:1)        | 1.4.6 (AAA) |
+| Edges of fields, icons with a meaning, states, charts | 3:1 to what is beside them    | 1.4.11      |
+| Text made larger                                      | 200%, and nothing is lost     | 1.4.4       |
+| A window 320 px wide, which is also 400% zoom         | No scrolling sideways         | 1.4.10      |
+| Wider lines, words and letters, set by the person     | Nothing is cut off or covered | 1.4.12      |
+
+- Sizes of text are in `rem`, so that they follow the text size of the browser.
 - Color is never the only sign: "Suspect" also has an icon and a word.
-- On a phone, targets are at least 40 px high, and nothing scrolls sideways.
+- A picture that says something has a text. One that only decorates is hidden from screen readers.
+
+### Use
+
+- Everything works with the keyboard alone, in the order in which one reads. The focus is never trapped, and stays where the
+  person was, also after a redraw and on the way back.
+- The focus is always seen: a ring of 2 px with 3:1 (2.4.13, AAA), and nothing covers what has it (2.4.12, AAA).
+- Targets are at least 24 × 24 px with a mouse (2.5.8), and 44 × 44 px on a touch screen (2.5.5, AAA).
+- What needs dragging, hovering or a gesture can also be done with a simple press (2.5.7).
+- What appears under the pointer also appears with the focus. It stays while the pointer is on it, and Escape closes it.
+- No shortcut is a letter alone. Nothing runs out of time. A message with an action stays long enough, or can be found again.
+- The first Tab offers "Skip to the content".
+
+### Understand
+
+- Each button and field has a name of its own that begins with what is seen. `item()` adds the album or song to it.
+- The page has one `h1`, and headings in order. The parts of the page are `nav`, `main`, `section`.
+- Use the element of HTML that does the job. ARIA only for what HTML cannot say: no ARIA is better than bad ARIA.
+- What changes without a press is said through `#live`, and errors through `#alarm`, once and briefly.
+- An error names the field, says what is wrong and how to put it right, and keeps what was typed.
+- What deletes can be undone or asks first.
+- Plain words. Explain FLAC, slskd, ReplayGain and the like where they first matter.
+
+### Settings of the computer
+
+The page follows them without being asked:
+
+| Setting                        | The page then                                                              |
+| ------------------------------ | -------------------------------------------------------------------------- |
+| `prefers-color-scheme`         | Is light or dark                                                           |
+| `prefers-reduced-motion`       | Moves nothing. What the motion said is still shown                         |
+| `prefers-contrast: more`       | Has black or white text, clear edges, and no text in grey                  |
+| `forced-colors: active`        | Uses the colors of the person. Edges and focus do not depend on shadows    |
+| `prefers-reduced-transparency` | Has solid backgrounds. Not every browser knows it, so nothing relies on it |
+| Text size of the browser, zoom | Grows with them                                                            |
+
+### Options of the page
+
+Not everyone knows these settings or may change them. So Settings has "Accessibility", also reachable during the setup, with
+theme, contrast, motion and text size. Each one begins with "As on the computer". They only add to the rules above, and
+never stand in for them: the page is accessible with none of them touched.
+
+### Not met yet
+
+Found on 2026-12-26. Whoever repairs one takes it off this list. New work must not add to it.
+
+- "Accessibility" in Settings does not exist; only the theme can be chosen.
+- `prefers-contrast` and `forced-colors` have no rules and were never tried.
+- Text is sized in `px`, so it follows zoom but not the text size of the browser.
+- Grey text in the light theme has 4.5:1 to 4.7:1, not 7:1. The edge of a field in the light theme has 1.3:1, not 3:1.
+- Targets on a phone are at least 40 px high, not 44.
+- There is no "Skip to the content".
+- Nobody has used the page with a screen reader. The tests check names, not how it is to use.
 
 ## Words
 
@@ -107,4 +175,7 @@ be read" and "Try again", not an error code alone. A heading has a capital only 
    check the names of buttons, contrast, missing icons, the focus and redraws. They do not see how the page looks.
 2. Look at the page yourself: dark and light, at 1440, 850 and 390 px, with reduced motion, in Chromium and Firefox. Do
    not use your real library: groovedex may start tasks by itself.
-3. If you changed what a person can do, update [docs/page.md](docs/page.md).
+3. Use what you changed with the keyboard alone, at 400% zoom, and with `forced-colors` and `prefers-contrast: more` switched
+   on in the developer tools. For a new part also with a screen reader: Orca with Firefox. A tool alone cannot say that a page
+   is accessible.
+4. If you changed what a person can do, update [docs/page.md](docs/page.md).

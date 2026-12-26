@@ -65,7 +65,9 @@ can be put back.
 
 ## Accessibility & Inclusion
 
-- Everything works with the keyboard, and the focus stays where the person was.
-- Each button has a name of its own for a screen reader. Color is never the only sign.
-- Text has enough contrast in both themes. The setting for reduced motion is respected.
-- On a phone, targets are at least 40 px high, and nothing scrolls sideways.
+Everyone must be able to use groovedex. This is a requirement of the maintainer, not a wish, and comes before looks.
+
+- The standard is WCAG 2.2: all of level A and AA, and AAA wherever it can be met.
+- The page follows the settings of the computer for theme, contrast, forced colors, motion and text size, and offers its own
+  options for them.
+- The rules, and what is not met yet, are in `UI-GUIDELINES.md` under "Everyone can use it".
