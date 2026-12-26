@@ -144,6 +144,7 @@ With the player you can check songs by ear. The space bar plays and pauses.
 
 ## How the page is made
 
-The page has no build step. Its look comes from [Basecoat](https://github.com/hunvreus/basecoat), with
-[Lucide](https://lucide.dev) icons and the [Geist](https://github.com/vercel/geist-font) font. The icons are in
-`src/groovedex/page/index.html`. The other files are in `src/groovedex/page/vendor`, with the licenses of all three.
+The page has no build step. It is made with [Lit](https://lit.dev), and albums glide with [Motion](https://motion.dev). Its look
+comes from [Basecoat](https://github.com/hunvreus/basecoat), with [Lucide](https://lucide.dev) icons and the
+[Geist](https://github.com/vercel/geist-font) font. The icons are in `src/groovedex/page/index.html`. The other files are in
+`src/groovedex/page/vendor`, with the licenses of all five.

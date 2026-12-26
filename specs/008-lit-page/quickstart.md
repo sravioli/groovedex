@@ -15,7 +15,8 @@ All pass, in about 3 minutes. None of the tests of the page is skipped: they nee
 uv run python specs/008-lit-page/speed.py
 ```
 
-It makes 3000 albums up and takes about 40 seconds. Run nothing else meanwhile. Before the change, on 2026-12-26, the medians
+It makes 3000 albums up, with covers, and takes about 45 seconds in Chromium and as long in Firefox. Name one of them to time only
+that one. Run nothing else meanwhile. Before the change, on 2026-12-26, the medians
 of two runs in milliseconds, until the page is painted. "Nothing new" is a redraw that changes nothing:
 
 | Step               | Run 1 | Run 2 | Limit | Now         |
@@ -68,7 +69,32 @@ its columns only with each other:
 | To Inbox              | 64             | 218                      | 58                | 63                |
 | To Library            | 47             | 511                      | 51                | 67                |
 
-After another grouping, the albums below the screen take up to 3 seconds to be there, with 3000 of them: one part for each frame.
+At the end (T025), with 3000 albums and covers, both by `speed.py`. All are within the limits. An album opens and closes with a
+motion of 260 ms, which ends later:
+
+| Step             | Chromium | Firefox | Limit |
+| ---------------- | -------- | ------- | ----- |
+| Search           | 76       | 88      | 110   |
+| Clear            | 48       | 70      | 110   |
+| Group by decade  | 118      | 87      | 330   |
+| Group by artist  | 98       | 87      | 330   |
+| Nothing new      | 19       | 15      | 110   |
+| Open an album    | 112      | 135     | 330   |
+| - its motion     | 379      | 377     |       |
+| Back to the list | 92       | 137     | 330   |
+| - its motion     | 358      | 383     |       |
+| Tab 24-bit       | 50       | 77      | 330   |
+| Tab Vinyl        | 79       | 73      | 330   |
+| Tab Attention    | 105      | 129     | 330   |
+| Tab Maintenance  | 83       | 124     | 330   |
+| Tab All          | 46       | 96      | 330   |
+| To Settings      | 41       | 140     | 330   |
+| To Inbox         | 49       | 108     | 330   |
+| To Discover      | 24       | 66      | 330   |
+| To Playlists     | 26       | 43      | 330   |
+| To Library       | 55       | 88      | 330   |
+
+After another grouping, the albums below the screen take up to 4 seconds to be there, with 3000 of them: one part for each frame.
 
 The limits are those of `UI-GUIDELINES.md` with 10% leeway (SC-002). A search counts from the key. The times before
 the change include the pause of 120 ms after a key, which is gone (FR-009). The script names each step that is over, and then ends with

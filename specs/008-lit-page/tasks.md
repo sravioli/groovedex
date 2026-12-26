@@ -84,7 +84,7 @@ With the first section that needs it, a part that several sections use goes to `
 - [x] T018a [US2] Found by the maintainer: opening an album, the way back and the tabs of Library are slow, in Firefox above all. The albums stay in their place, hidden, while another page is shown (`draw`); the play button needs no container; long lists begin with 40 rows (`firstOf`); no rule of `page.css` or `basecoat.css` searches the whole page. Tests in `tests/test_lit.py`
 - [x] T018b [US2] Found by the maintainer: after a search, an album from further down the list only fades in, and does not glide. Chosen: it glides in over 64 px from the side where it was, and fades in (`settle`). Tests in `tests/test_lit.py`
 - [x] T018d [US2] Found by the maintainer: closing an album is still not snappy. `page/grid.js`: the list of the whole library stays, folded, and a search, a filter or another tab gets a list of its own; what nobody waits for is done in small parts, one for each frame. Tests in `tests/test_lit.py`
-- [ ] T018c [US2] Let `specs/008-lit-page/speed.py` time Firefox too, with covers, and with the time until an album has opened
+- [x] T018c [US2] Let `specs/008-lit-page/speed.py` time Firefox too, with covers, and with the time until an album has opened
 - [x] T019 [US1] Draw in `page/page.js` with Lit: the navigation, the task box of `drawJob`, the notice of `say`, "groovedex is not running" in `draw`, "The library cannot be read" in `load`, and what is there before the first answer. Test in `tests/test_lit.py` that groovedex goes away and comes back, and that a first load that fails can be tried again
 - [x] T020 [US1] Move the dialogs to `page/boxes.js`: `openProblems`, `openSpectrum`, `openScans`, `sure`, `drawEdit`, `drawCovers`, `openOptions`, `drawTags`, `drawSongs`. The lines of the log stay as they are (FR-001). Test in `tests/test_lit.py` that a dialog opened twice shows the second thing, and that "Cancel" of `sure` does nothing
 - [x] T021 [US1] Move the player and the lyrics to `page/player.js`: `playSong`, `closePlayer`, `showTime`, `showPlaying`, `showVolume`, `lyricsOf`, `showLyrics`, `translateLyrics`, `hideLyrics`, `followLyrics`. `<audio>` stays in `page/index.html`; `showTime` and `followLyrics` still write by themselves (FR-001). Test in `tests/test_lit.py` that a song plays on when the section changes
@@ -109,7 +109,7 @@ what this phase says may stay.
 ## Phase 7: The end
 
 - [ ] T025 Go through all of `specs/008-lit-page/quickstart.md`, by eye in Chromium and Firefox. Add the last times to it
-- [ ] T026 Look for what is no longer true in `docs/page.md`, `README.md` and `PRODUCT.md`. They describe what a person sees, so little should change
+- [x] T026 Look for what is no longer true in `docs/page.md`, `README.md` and `PRODUCT.md`. They describe what a person sees, so little should change
 - [ ] T027 **The maintainer tries the page.** Write the result to `specs/008-lit-page/spec.md` as its status
 
 ---

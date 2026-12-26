@@ -20,7 +20,7 @@ PIXEL = b'<svg xmlns="http://www.w3.org/2000/svg" width="250" height="250"><rect
 
 @contextlib.contextmanager
 def serve(answers: dict, checks: str = ""):
-    """The address of the page. `answers`: by path, a value, or a function that gets the query and the body. A text is an error, and bytes are sound. `checks`: a script that runs in the page."""
+    """The address of the page. `answers`: by path, a value, or a function that gets the query and the body. A text is an error, and bytes are sound or a picture. `checks`: a script that runs in the page."""
     class Page(http.server.BaseHTTPRequestHandler):
         def answer(self, body: bytes, kind: str = "application/json", status: int = 200) -> None:
             self.send_response(status)
@@ -43,7 +43,7 @@ def serve(answers: dict, checks: str = ""):
             found = answers.get(path, {})
             found = found(query, sent) if callable(found) else found
             if isinstance(found, bytes):
-                return self.answer(found, "audio/wav")
+                return self.answer(found, "image/png" if found.startswith(b"\x89PNG") else "audio/wav")
             return self.answer(json.dumps({"error": found} if isinstance(found, str) else found).encode(), status=400 if isinstance(found, str) else 200)
 
         do_POST = do_GET  # noqa: N815
