@@ -1,6 +1,6 @@
 // The section Library: the albums, and the tabs beside them. The page of an album is in album.js.
-import {html, live, nothing} from './lit.js';
-import {KINDS, answered, answers, arrived, busy, by, clock, country, cover, downloads, few, fieldSearch, form, hasKey, job, kindsOf, lacks, list, low, missing, nameOf, pictures, player, plural, progress, size, songName, songsIn, state, suspectSong, suspects, ticks, titles, under, unfolded, upper, why} from './state.js';
+import {guard, html, live, nothing} from './lit.js';
+import {KINDS, answered, answers, arrived, busy, by, clock, country, cover, coversAt, downloads, few, fieldSearch, form, hasKey, job, kindsOf, lacks, list, lost, low, missing, nameOf, pictures, player, plural, progress, size, songName, songsIn, state, suspectSong, suspects, ticks, titles, under, unfolded, upper, why} from './state.js';
 import {art, ask, back, begin, betterOf, button, choice, columns, copyOf, empty, field, files, findMissing, finder, firstOf, head, hear, icon, isAlbumList, item, kept, keyed, lastOf, link, menu, noKey, note, nothingFits, ofLibrary, rare, rest, result, searchFor, section, songsOf, tabs, tool, waitNote, waiting} from './parts.js';
 import {hearFrom} from './album.js';
 
@@ -59,11 +59,27 @@ function albums(tab, page) {
   side, fields && !now ? 'Searching…' : words && !fit?.error ? `${shown.length} of ${plural(state.albums.length, 'album')}` : undefined);
 }
 
+// Thousands of albums take too long for one draw: first come those on the screen, and at each draw after that some more. Those that are there stay.
+const PART = 200, byName = new Intl.Collator(undefined, {numeric: true});
+let wantedGrid = '', there = new Set(), partial = false;
+export const isGrid = (tab = '') => ['', '24-bit', 'vinyl'].includes(tab);
+export const unfinished = () => partial; // Then the page draws again.
+const onOneScreen = () => Math.ceil(innerWidth / 200) * (Math.ceil((scrollY + innerHeight) / 250) + 1); // And one more row.
+
 function grid(shown, group) {
   const holes = new Map(missing().map(row => [row.of, lacks(row)])), faces = group === 'artist' && state.settings.values.artist_pictures === 'yes';
   const card = a => keyed(a.id, html`<div class="tile"><a class="album" href="#album/${a.id}">${art(cover(a))}<span><b>${a.album}</b><span class="muted">${[group === 'artist' ? '' : a.artist, a.year || '', (a.quality.split(', ').length > 2 ? 'Mixed quality' : a.quality) + (a.vinyl ? ' vinyl rip' : ''), ...kindsOf(a)].filter(Boolean).join(' · ')}</span>
     ${a.fakes ? html`<span class="warn">${icon('alert')}${plural(a.fakes, 'suspect song')}</span>` : nothing}${holes.get(a) ? html`<span class="warn">${icon('missing')}${plural(holes.get(a), 'missing song')}</span>` : nothing}</span></a>${a.songs.length ? hearCover(a) : nothing}</div>`);
-  return kept(Object.entries(Object.groupBy(shown, GROUPS[group][1])).sort(([a], [b]) => a.localeCompare(b, undefined, {numeric: true})).map(([name, albums]) => keyed(name, html`<section class="group ${albums.length > 100 ? 'long' : ''}">${name ? html`<div class="title">${faces ? art(pictures[albums[0].artistId], 'person') : nothing}<h2>${name}</h2><span class="muted">${plural(albums.length, 'album')}</span></div>` : nothing}<div class="covers">${kept(albums.map(card))}</div></section>`)));
+  const now = `${group} ${shown.map(a => a.id)}`, before = there;
+  let left = now === wantedGrid ? PART : onOneScreen(); // How many more this draw may make.
+  wantedGrid = now; there = new Set(); partial = false;
+  const groups = Object.entries(Object.groupBy(shown, GROUPS[group][1])).sort(([a], [b]) => byName.compare(a, b)).map(([name, all]) => [name, all, all.filter(a => {
+    const id = `${a.id} ${name}`, yes = before.has(id) || left-- > 0;
+    if (yes) there.add(id); else partial = true;
+    return yes;
+  })]);
+  return kept(groups.filter(([,, some]) => some.length).map(([name, all, some]) => { const face = faces && pictures[all[0].artistId]; return keyed(name, html`<section class="group ${all.length > 100 ? 'long' : ''}">${name ? html`<div class="title">${faces ? art(face, 'person') : nothing}<h2>${name}</h2><span class="muted">${plural(all.length, 'album')}</span></div>` : nothing}<div class="covers">${
+    guard([state, group, player?.key, coversAt, lost.size, some.map(a => a.id).join()], () => kept(some.map(card)))}</div></section>`); }));
 }
 
 function songsThatFit(ids, albums) {

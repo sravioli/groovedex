@@ -1,4 +1,4 @@
-import {render} from './lit.js';
+import {cache, html, nothing, render} from './lit.js';
 import {animate, spring} from './motion.js';
 import {PATHS, RESULTS, answered, answers, arrived, artistOf, asking, broken, busy, by, checked, chosenGroups, clock, cover, disco, done, downloads, edited, fieldSearch, form, front, hasKey, hurt, importing, isKey, job, lackingGroups, like, list, lost, match, music, names, options, pictures, player, plays, plural, queued, ready, requested, retryOf, rowName, same, sending, set, size, songAt, songsIn, starting, state, stops, stuck, ticks, unfolded, upper, wants} from './state.js';
 import {iconOf} from './parts.js';
@@ -7,7 +7,7 @@ import {playlistsPage} from './playlists.js';
 import {discoverPage} from './discover.js';
 import {AFTER, ENDS, importRows, inboxPage, onTheWay} from './inbox.js';
 import {matchPage, rematchPage} from './matches.js';
-import {found, libraryPage, ticked} from './library.js';
+import {found, isGrid, libraryPage, ticked, unfinished} from './library.js';
 import {albumPage} from './album.js';
 // The rules for icons, buttons, motion and speed: UI-GUIDELINES.md.
 const $ = id => document.getElementById(id);
@@ -222,6 +222,7 @@ async function go(from, to) {
   mine.ready.catch(() => {}); // The next one may cut it short.
   try { await mine.finished; } finally { for (const el of [now, ...around || []]) el?.removeAttribute('style'); if (morphing === mine) { morphing = null; release(); } }
 }
+let filling; // Draws the next part of the albums.
 function draw() {
   if (away) {
     $('activity').hidden = true;
@@ -240,22 +241,21 @@ function draw() {
   if (!moved && holding()) { late = true; return; }
   if (moved) {
     seen[place] = scrollY;
+    $('view').querySelectorAll('.menu[open]').forEach(menu => { menu.open = false; });
     if (location.hash === '' || location.hash.startsWith('#library')) from = location.hash || '#library';
   }
   if (state.setup || page === 'settings') { for (const [k, v] of Object.entries({auto: state.settings.auto, ...state.settings.values})) if (!isKey(k) && !(state.setup && ['old', 'keep', 'prefer'].includes(k)) && (form[`set-${k}`] === undefined || moved && !edited.has(`set-${k}`))) form[`set-${k}`] = v; }
   form.group ??= 'artist'; form.which ??= 'all'; form['check-unchecked'] ??= true;
   if (!state.setup) askFacts(page, rest);
-  const html = state.setup ? settingsNow().setup() : pages[page](rest);
+  const content = state.setup ? settingsNow().setup() : pages[page](rest), grid = !state.setup && page === 'library' && isGrid(rest);
   const chosen = () => $('view').querySelector('nav.tabs [aria-current]'), tab = moved ? chosen() : null, bar = tab?.parentElement.ariaLabel, was = spot(tab);
-  const lit = typeof html !== 'string', differs = lit || html !== shown || moved; // Lit finds by itself what differs.
-  const before = differs && places();
-  if (differs) keepFocus(() => {
+  const before = places();
+  keepFocus(() => {
     const whole = moved || !shown;
-    if (lit) {
-      if (!host?.isConnected) { host = document.createElement('div'); host.className = 'lit'; $('view').replaceChildren(host); }
-      render(html, host);
-    } else if (whole) $('view').innerHTML = html; else renew($('view'), html);
-    shown = html;
+    if (!host?.isConnected) { host = document.createElement('div'); host.className = 'lit'; $('view').replaceChildren(host); }
+    // The albums stay in the memory while another page is shown: the way back is quick, and the list has its height.
+    render(html`${cache(grid ? content : nothing)}${grid ? nothing : content}`, host);
+    shown = content;
     for (const [id, value] of Object.entries(form)) { const input = $(id); if (input?.type === 'checkbox') input.checked = value; else if (input && input.value !== value) input.value = value; }
     if (whole) $('view').querySelectorAll('.tabs [aria-current]').forEach(tab => { tab.parentElement.scrollLeft = tab.offsetLeft - tab.parentElement.offsetLeft - 40; });
     if (was && chosen()?.parentElement.ariaLabel === bar) glide(chosen(), was);
@@ -271,6 +271,8 @@ function draw() {
     if (location.hash === '#playlists/checked' && !state.setup && !checked?.loading) checkPlaylist(); // The library may have changed.
   }
   settle(before);
+  const mine = filling = {}; // A newer draw goes on instead.
+  if (grid && unfinished()) (window.requestIdleCallback || setTimeout)(() => { if (mine === filling) draw(); }, {timeout: 500}); // What is painted and the next key come first. Safari has no idle callback.
 }
 // A redraw makes new elements: give the focus back to the one that stands for the old one.
 const sign = el => el.id || JSON.stringify([{...el.dataset, now: ''}, el.getAttribute('href')]);
@@ -1137,7 +1139,7 @@ document.addEventListener('input', event => {
   form[input.id] = input.type === 'checkbox' ? input.checked : input.value;
   if (input.id.startsWith('set-') && !edited.has(input.id)) { edited.add(input.id); draw(); }
   if (['group', 'which', 'kind', 'set-server'].includes(input.id)) { input.blur(); draw(); $(input.id).focus(); }
-  else if (['find', 'inbox'].includes(input.id)) { clearTimeout(typing); if (!event.isComposing) typing = setTimeout(draw, 120); }
+  else if (['find', 'inbox'].includes(input.id)) { clearTimeout(typing); if (event.isComposing) return; if (input.id === 'find' && fieldSearch()) typing = setTimeout(draw, 120); else draw(); } // Only a search with a field asks groovedex.
   // These two exclude each other.
   else if (input.checked && ['check-fast', 'check-unchecked'].includes(input.id)) { const other = input.id === 'check-fast' ? 'check-unchecked' : 'check-fast'; form[other] = false; if ($(other)) $(other).checked = false; }
 });

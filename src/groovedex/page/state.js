@@ -54,7 +54,7 @@ export const requested = id => ({searching: 'Searching…', queued: 'Queued'})[j
 export const stuck = () => job.stuck || []; // Requests of an earlier start that cannot start now, with the reason.
 export const songName = s => `${s.title}, ${s.album}`; // The same song may be on two albums.
 export const by = (album, artist) => artist ? `${album} by ${artist}` : album;
-let coversAt = 0;  // The browser keeps a picture for minutes: a new cover needs a new address.
+export let coversAt = 0;  // The browser keeps a picture for minutes: a new cover needs a new address.
 export const cover = album => `/cover?id=${album.id}${coversAt ? `&at=${coversAt}` : ''}`;
 
 // ---- What the library lacks

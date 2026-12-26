@@ -33,8 +33,26 @@ of two runs in milliseconds, until the page is painted. "Nothing new" is a redra
 | To Playlists       | 10    | 12    | 330   | ok          |
 | To Library         | 300   | 371   | 330   | over once   |
 
-The limits are those of `UI-GUIDELINES.md` with 10% leeway (SC-002). A search counts from the key. The times above
-still include the pause of 120 ms after a key, which goes (FR-009). The script names each step that is over, and then ends with
+After it, with the albums drawn in parts (T016, T017), on the same day. The time is that of the first screen, and the others
+are all there at most 0.9 seconds later:
+
+| Step               | Run 1 | Run 2 | Limit | Now |
+| ------------------ | ----- | ----- | ----- | --- |
+| Search             | 93    | 93    | 110   | ok  |
+| Clear              | 85    | 86    | 110   | ok  |
+| Group by decade    | 134   | 137   | 330   | ok  |
+| Group by artist    | 98    | 97    | 330   | ok  |
+| Nothing new        | 25    | 26    | 110   | ok  |
+| To Settings        | 91    | 92    | 330   | ok  |
+| To Needs attention | 255   | 257   | 330   | ok  |
+| To an album        | 79    | 83    | 330   | ok  |
+| To Inbox           | 31    | 31    | 330   | ok  |
+| To Discover        | 14    | 14    | 330   | ok  |
+| To Playlists       | 17    | 8     | 330   | ok  |
+| To Library         | 235   | 229   | 330   | ok  |
+
+The limits are those of `UI-GUIDELINES.md` with 10% leeway (SC-002). A search counts from the key. The times before
+the change include the pause of 120 ms after a key, which is gone (FR-009). The script names each step that is over, and then ends with
 code 1.
 
 ## 3. Pictures

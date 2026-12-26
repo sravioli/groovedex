@@ -68,9 +68,9 @@ With the first section that needs it, a part that several sections use goes to `
 **Independent test**: `specs/008-lit-page/speed.py`, which names the steps over their limit.
 
 - [x] T014 [US2] Move the album grid to `page/library.js`: the rest of `library`, `hearCover`, `helpToSearch`, `saveRule`, `songsThatFit`. Key of an album: its ID; of a group: its name. Test in `tests/test_lit.py`, with motion, that albums still begin to glide after a search (FR-006)
-- [ ] T015 [US2] Let `specs/008-lit-page/speed.py` stop the clock when the first screen has the right albums, not when some came or went, and then check that all the others arrive
-- [ ] T016 [US2] Bring each step within its limit in `page/library.js`: first the screen, then the rest in small parts (research 9), and `guard` for a redraw without news (research 12). Test in `tests/test_lit.py` that all albums arrive, that the next key ends the parts of the old search, and that the way back finds its place
-- [ ] T017 [US2] In `page/page.js`, take the pause of 120 ms away from `find` and `inbox`, except for a search with a field (FR-009). While a letter is being composed, still nothing is searched. Test both in `tests/test_lit.py`. Then run `speed.py` twice and add the times to `specs/008-lit-page/quickstart.md`
+- [x] T015 [US2] Let `specs/008-lit-page/speed.py` stop the clock when the first screen has the right albums, not when some came or went, and then check that all the others arrive
+- [x] T016 [US2] Bring each step within its limit in `page/library.js`: first the screen, then the rest in small parts (research 9), and `guard` for a redraw without news (research 12). Test in `tests/test_lit.py` that all albums arrive, that the next key ends the parts of the old search, and that the way back finds its place
+- [x] T017 [US2] In `page/page.js`, take the pause of 120 ms away from `find` and `inbox`, except for a search with a field (FR-009). While a letter is being composed, still nothing is searched. Test both in `tests/test_lit.py`. Then run `speed.py` twice and add the times to `specs/008-lit-page/quickstart.md`
 
 ---
 

@@ -84,3 +84,46 @@ def test_the_motion_of_the_albums(tmp_path):
         return {}
     found = checked(tmp_path, "#library", GRID, {"/api/state": lambda *_: state, "/news": news, "/api/album": {}}, motion=True)
     assert found and all(found.values()), found
+
+
+MANY = """
+const found = {}, $ = one => document.querySelector(one), until = async (what, done) => { for (let i = 0; i < 400 && !done(); i++) await new Promise(go => setTimeout(go, 10)); if (!done()) throw Error(what); };
+const tiles = () => document.querySelectorAll('.tile').length, names = () => [...document.querySelectorAll('.tile b')].map(el => el.textContent), sent = async () => (await fetch('/asked')).json();
+const type = (text, more = {}) => { $('#find').value = text; $('#find').dispatchEvent(new InputEvent('input', {bubbles: true, ...more})); };
+await until('all albums', () => tiles() === 900); found.order = names().every((name, at) => name === `Album ${String(at + 1).padStart(3, '0')}`);
+
+// Plain words: at once. The first albums come first, and a new key ends the parts of the search before.
+$('#find').focus(); type('album 00'); found.now = tiles() === 9 && document.activeElement === $('#find');
+type(''); found.part = tiles() > 9 && tiles() < 900 && names()[0] === 'Album 001';
+type('album 01'); found.newer = tiles() === 10; await new Promise(go => setTimeout(go, 700)); found.ended = tiles() === 10;
+type(''); await until('all of them again', () => tiles() === 900); found.whole = new Set(names()).size === 900 && names()[899] === 'Album 900';
+
+// Nothing is searched while a letter is composed.
+type('album 02', {isComposing: true}); found.composing = tiles() === 900;
+$('#find').dispatchEvent(new CompositionEvent('compositionend', {bubbles: true})); found.composed = tiles() === 10; type('');
+await until('the third time', () => tiles() === 900);
+
+// A field is for groovedex: it is asked once the person stops.
+type('year:19'); found.waits = tiles() === 900; type('year:1999'); await until('the answer', () => tiles() === 2);
+found.once = JSON.stringify(await sent()) === '["q=year%3A1999"]';
+type(''); await until('the fourth time', () => tiles() === 900);
+
+// The way back finds the place, at once and with the same elements.
+const tile = document.querySelectorAll('.tile')[600]; tile.scrollIntoView(); await until('the scroll', () => scrollY > 1000);
+await new Promise(go => setTimeout(go, 300)); const from = scrollY, link = tile.querySelector('a'); $('.menu').open = true;
+location.hash = link.hash; await until('the album', () => $('.top')); found.away = tiles() === 0;
+$('.back').click(); await until('the list', () => tiles()); await new Promise(go => setTimeout(go, 600));
+found.place = Math.abs(scrollY - from) < 5 || `${scrollY} instead of ${from}`; found.same = document.querySelectorAll('.tile')[600] === tile && tiles() === 900 && document.activeElement === link; found.closed = !$('.menu[open]');
+document.title = JSON.stringify(found);
+"""
+
+
+def test_many_albums_come_in_parts(tmp_path):
+    state, asked = STATE | {"job": STATE["job"] | {"running": False, "waiting": [], "request": None}}, []
+    state["albums"] = [STATE["albums"][0] | {"id": at, "album": f"Album {at:03}", "folder": f"/lib/{at}"} for at in range(1, 901)]
+
+    def search(query, _):
+        asked.append(query)
+        return {"songs": [], "albums": [3, 4]}
+    found = checked(tmp_path, "#library", MANY, {"/api/state": state, "/api/album": {}, "/api/search": search, "/asked": lambda *_: asked}, motion=True)
+    assert found and all(one is True for one in found.values()), found

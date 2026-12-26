@@ -88,6 +88,6 @@ def checked(tmp_path, address, checks, answers, motion=False):
     with serve(answers, SAY + checks) as url:
         shown = subprocess.run([BROWSER, "--headless=new", "--no-sandbox", "--disable-gpu", *time, f"--user-data-dir={tmp_path / 'profile'}", "--dump-dom", url + address],
                                capture_output=True, text=True, timeout=60, check=True).stdout
-    title = unescape(re.search("<title>(.*?)</title>", shown)[1])
+    title = unescape(re.search("<title>(.*?)</title>", shown, re.DOTALL)[1])
     assert title.startswith("{"), title  # Else the checks did not come to their end.
     return json.loads(title)
