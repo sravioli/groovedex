@@ -1,4 +1,5 @@
 import {render} from './lit.js';
+import {animate, spring} from './motion.js';
 import {WAIT, iconOf} from './parts.js';
 import {KEYS, settings} from './settings.js';
 // The rules for icons, buttons, motion and speed: UI-GUIDELINES.md.
@@ -783,6 +784,28 @@ function glide(now, was, down = false) {
   const is = spot(now);
   if (is && was && !typed) move(now, [{transformOrigin: '0 0', transform: down ? `translateY(${was.top - is.top}px)` : `translateX(${was.left - is.left}px) scaleX(${was.width / is.width})`}, {transformOrigin: '0 0', transform: 'none'}], 200, {pseudoElement: '::before'});
 }
+// Albums and the titles of their groups glide to their new places after a search, a filter or another order. Only what is on the screen is measured: the rest has no layout yet.
+let stopGlide = () => {};
+// `list` goes down the page. Each place that is asked for costs time, so of 3000 albums only a few are.
+function onScreen(list) {
+  let from = 0, end = list.length;
+  while (from < end) { const middle = (from + end) >> 1; if (spot(list[middle]).bottom <= 0) from = middle + 1; else end = middle; }
+  while (end < list.length && spot(list[end]).top < innerHeight) end++;
+  return [...list].slice(from, end);
+}
+const places = () => new Map(onScreen(document.querySelectorAll('#view .group')).flatMap(group => onScreen(group.querySelectorAll('.tile,.title')))
+  .map(el => [el.querySelector('a')?.getAttribute('href') || el.querySelector('h2')?.textContent, [el, spot(el)]]));
+function settle(before) {
+  if (!before?.size || morphing || still()) return;
+  stopGlide(); // Else the new places are measured on the way.
+  const now = [...places()].map(([id, [el, to]]) => [el, to, before.get(id)?.[1]]).filter(([, to, from]) => !from || Math.hypot(from.left - to.left, from.top - to.top) > 1);
+  const groups = new Set(now.map(([el]) => el.closest('.group')));
+  for (const group of groups) group.style.contentVisibility = 'visible'; // It would cut off what comes from outside.
+  const all = now.map(([el, to, from]) => from ? animate(el, {transform: [`translate(${from.left - to.left}px, ${from.top - to.top}px)`, 'translate(0px, 0px)']}, {type: spring, visualDuration: .3, bounce: .15})
+    : animate(el, {opacity: [0, 1]}, {duration: .2}));
+  const stop = stopGlide = () => { stopGlide = () => {}; for (const one of all) one.cancel(); for (const el of [...groups, ...now.map(([el]) => el)]) el.removeAttribute('style'); };
+  Promise.allSettled(all.map(one => one.finished)).then(() => { if (stopGlide === stop) stop(); });
+}
 // A row that the person takes off the list closes first. A row of a list only: not a notice on an album.
 async function close(row) {
   if (row?.matches('.item')) await move(row, [{height: `${row.offsetHeight}px`, overflow: 'clip'}, {height: 0, paddingBlock: 0, marginBottom: '-12px', borderWidth: 0, opacity: 0, overflow: 'clip'}], 180);
@@ -833,8 +856,9 @@ function draw() {
   if (!state.setup) askFacts(page, rest);
   const html = state.setup ? settingsNow().setup() : pages[page](rest);
   const chosen = () => $('view').querySelector('nav.tabs [aria-current]'), tab = moved ? chosen() : null, bar = tab?.parentElement.ariaLabel, was = spot(tab);
-  const lit = typeof html !== 'string'; // Lit finds by itself what differs.
-  if (lit || html !== shown || moved) keepFocus(() => {
+  const lit = typeof html !== 'string', differs = lit || html !== shown || moved; // Lit finds by itself what differs.
+  const before = differs && places();
+  if (differs) keepFocus(() => {
     const whole = moved || !shown;
     if (lit) {
       if (!host?.isConnected) { host = document.createElement('div'); host.className = 'lit'; $('view').replaceChildren(host); }
@@ -855,6 +879,7 @@ function draw() {
     if (location.hash === '#inbox/folders' && !state.setup) loadImported();
     if (location.hash === '#playlists/checked' && !state.setup && !checked?.loading) checkPlaylist(); // The library may have changed.
   }
+  settle(before);
 }
 // A redraw makes new elements: give the focus back to the one that stands for the old one.
 const sign = el => el.id || JSON.stringify([{...el.dataset, now: ''}, el.getAttribute('href')]);

@@ -33,6 +33,11 @@ found.gone = names() === 'D' && document.activeElement === $('view'); // Not on 
 renew(box, 'one <b>two</b> three'); renew(box, 'one <b class="x">2</b> 3 <i>4</i>');
 found.text = box.innerHTML === 'one <b class="x">2</b> 3 <i>4</i>';
 renew(box, ''); found.empty = !box.childNodes.length;
+// Albums on the screen, found without a look at each: at the top, in the middle and at the end.
+box.innerHTML = '<p style="height:90px;margin:0"></p>'.repeat(200);
+found.seen = [0, 5000, 1e6].every(at => { scrollTo(0, box.offsetTop + at); const seen = [...box.children].filter(el => { const {top, bottom} = el.getBoundingClientRect(); return bottom > 0 && top < innerHeight; }), got = onScreen(box.children);
+  return seen.length > 0 && got.length === seen.length && got.every((el, i) => el === seen[i]); });
+found.none = !onScreen([]).length;
 document.title = JSON.stringify(found);
 }"""
 

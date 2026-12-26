@@ -28,7 +28,7 @@ leave it out.
    color for one theme only.
 3. Put every value that comes from a file, a service or the person through `e()` before it joins HTML. Not in a template
    of Lit, which does so by itself.
-4. Lit is the only library for scripts, in `vendor/`. Add no other one, no build step, and nothing from another server.
+4. Lit and Motion are the only libraries for scripts, in `vendor/`. Add no other one, no build step, and nothing from another server.
    The security policy in `ui.py` stays as it is.
 
 ## Icons
@@ -61,11 +61,13 @@ Movement shows what changed: where something came from, or where it went.
 | Under the pointer, small fades              | 120 to 160 ms |
 | Tabs, rows that close, dialogs, the player  | 120 to 200 ms |
 | A switch, fields that come in, "Save"       | 160 to 180 ms |
+| Albums that glide to a new place            | About 300 ms  |
 | A cover that opens its album                | 260 ms        |
 | Progress bars                               | 400 ms        |
 | Endless: the bars of the song, the spinners | While it runs |
 
-- Things leave faster than they come, and use the curve `--ease`.
+- Things leave faster than they come, and use the curve `--ease`. Only what goes to a new place has a spring, from
+  [Motion](https://motion.dev), as in `settle()`. For all else, CSS and `move()` are enough.
 - Never make a click wait for an animation.
 - Move only `transform`, `translate`, `scale`, `rotate` and `opacity`. Colors may fade. The row that closes and the
   progress bars are the exceptions.
@@ -74,7 +76,7 @@ Movement shows what changed: where something came from, or where it went.
 - Effects under the pointer belong in `@media (hover: hover)`. A touch screen must reach the same action without them.
 - When nothing changes, nothing moves, except while a song plays or a task runs.
 
-Do not add: covers that zoom or tilt, rows that lift, glows, gradients, blur, bounce, cards that come in one after
+Do not add: covers that zoom or tilt, rows that lift, glows, gradients, blur, a bounce that one can count, cards that come in one after
 another, numbers that count up, colors taken from covers, or "sparkles".
 
 ## Speed

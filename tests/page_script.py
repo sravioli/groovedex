@@ -36,7 +36,7 @@ def script() -> str:
         return re.sub(r"^export ", "", text, flags=re.MULTILINE)
 
     parts = ["'use strict';\nconst modules = {};"]
-    for name, text in (("lit.js", LIT), *((name, (ui.PAGE / name).read_text()) for name in MODULES)):
+    for name, text in (("lit.js", LIT), ("motion.js", "export const animate = () => ({});\nexport const spring = 0;"), *((name, (ui.PAGE / name).read_text()) for name in MODULES)):
         names = ", ".join(re.findall(r"^export (?:const|function) (\w+)", text, re.MULTILINE))
         parts.append(f"modules['{name}'] = (() => {{\n{joined(text)}\nreturn {{{names}}};\n}})();")
     return "\n".join((*parts, joined((ui.PAGE / "page.js").read_text())))
