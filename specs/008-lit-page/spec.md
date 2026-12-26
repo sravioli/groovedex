@@ -4,7 +4,7 @@
 
 **Created**: 2026-12-26
 
-**Status**: Draft. Nothing in `src/groovedex/page/` changes before the maintainer has approved this spec and the plan
+**Status**: Done. The maintainer tried all sections on 2026-12-26 and accepted them. It is merged together with 009
 
 **Input**: "plan the full migration of the ui to lit [...] migrate first the whole ui to lit and then fix it"
 

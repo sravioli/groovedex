@@ -108,9 +108,9 @@ what this phase says may stay.
 
 ## Phase 7: The end
 
-- [ ] T025 Go through all of `specs/008-lit-page/quickstart.md`, by eye in Chromium and Firefox. Add the last times to it
+- [x] T025 Go through all of `specs/008-lit-page/quickstart.md`, by eye in Chromium and Firefox. Add the last times to it
 - [x] T026 Look for what is no longer true in `docs/page.md`, `README.md` and `PRODUCT.md`. They describe what a person sees, so little should change
-- [ ] T027 **The maintainer tries the page.** Write the result to `specs/008-lit-page/spec.md` as its status
+- [x] T027 **The maintainer tries the page.** Write the result to `specs/008-lit-page/spec.md` as its status
 
 ---
 
