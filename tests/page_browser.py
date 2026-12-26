@@ -75,11 +75,18 @@ def chromium(program: str, *more: str):
             browser.terminate()
             browser.wait()
 
+SAY = "for (const kind of ['error', 'unhandledrejection']) addEventListener(kind, event => { document.title = event.reason || event.message; });\n"
 
-def checked(tmp_path, address, checks, answers, *more):
+
+def checked(tmp_path, address, checks, answers, motion=False):
     """What the script `checks` found out on the page: it leaves it in the title."""
-    with serve(answers, checks) as url:
-        shown = subprocess.run([BROWSER, "--headless=new", "--no-sandbox", "--disable-gpu", *(more or ["--force-prefers-reduced-motion"]), f"--user-data-dir={tmp_path / 'profile'}", "--virtual-time-budget=8000", "--dump-dom", url + address],
+    # Motion needs the real time, as nothing is drawn in the virtual one: a picture that comes last keeps Chromium waiting.
+    over, time = threading.Event(), [] if motion else ["--force-prefers-reduced-motion", "--virtual-time-budget=8000"]
+    if motion:
+        answers = answers | {"/over": lambda *_: over.set() or {}, "/last": lambda *_: over.wait(20) and {}}
+        checks = "document.body.append(Object.assign(new Image(), {src: '/last'})); new MutationObserver(() => { if (document.title[0] === '{' || document.title.includes('Error')) fetch('/over'); }).observe(document.querySelector('title'), {childList: true});\n" + checks
+    with serve(answers, SAY + checks) as url:
+        shown = subprocess.run([BROWSER, "--headless=new", "--no-sandbox", "--disable-gpu", *time, f"--user-data-dir={tmp_path / 'profile'}", "--dump-dom", url + address],
                                capture_output=True, text=True, timeout=60, check=True).stdout
     title = unescape(re.search("<title>(.*?)</title>", shown)[1])
     assert title.startswith("{"), title  # Else the checks did not come to their end.

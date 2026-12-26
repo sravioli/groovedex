@@ -33,7 +33,7 @@ export const list = words => new Intl.ListFormat('en').format(words);
 export const day = seconds => new Date(seconds * 1000).toLocaleDateString('en-GB', {day: 'numeric', month: 'long', year: 'numeric'});
 export const size = n => n > 1e9 ? `${(n / 1e9).toFixed(1)} GB` : `${Math.ceil(n / 1e6)} MB`;
 export const same = (a, b) => JSON.stringify(a) === JSON.stringify(b);
-export const key = (artist, album) => `${artist}\n${album}`.toLowerCase();
+const key = (artist, album) => `${artist}\n${album}`.toLowerCase();
 export const form = {};           // What the person typed, by input id: a redraw puts it back.
 export const edited = new Set();  // The settings that the person changed and has not saved.
 export const lost = new Set();    // Pictures that do not exist.
@@ -44,7 +44,7 @@ export let sending = [];          // The same for downloads.
 // The repair that groovedex starts by itself gives way to what the person asks for.
 export const busy = () => job.running && job.title !== 'Repair' || starting;
 // Two requests for the same thing: their title and picture do not count.
-export const core = ({title, art, error, ...body}) => body;
+const core = ({title, art, error, ...body}) => body;
 export const like = (a, b) => !!a && !!b && same(core(a), core(b));
 // The downloads that wait, with those just asked for: the page shows them at once.
 export const queued = () => [...job.waiting, ...sending.filter(s => !like(s, job.request) && !job.waiting.some(w => like(w, s)))];
@@ -54,13 +54,13 @@ export const requested = id => ({searching: 'Searching…', queued: 'Queued'})[j
 export const stuck = () => job.stuck || []; // Requests of an earlier start that cannot start now, with the reason.
 export const songName = s => `${s.title}, ${s.album}`; // The same song may be on two albums.
 export const by = (album, artist) => artist ? `${album} by ${artist}` : album;
-export let coversAt = 0;  // The browser keeps a picture for minutes: a new cover needs a new address.
+let coversAt = 0;  // The browser keeps a picture for minutes: a new cover needs a new address.
 export const cover = album => `/cover?id=${album.id}${coversAt ? `&at=${coversAt}` : ''}`;
 
 // ---- What the library lacks
 export const hasKey = () => state.settings.values.slskd_key;
 export const albumOf = (artist, album) => state.albums.find(a => key(a.artist, a.album) === key(artist, album));
-export const bits = song => parseInt(song.quality) || 0; // "24/96"; 0 for "MP3".
+const bits = song => parseInt(song.quality) || 0; // "24/96"; 0 for "MP3".
 export const nameOf = a => `${a.artist} - ${a.album}`; // As in no-hires.txt.
 export const under = a => a.songs.some(song => bits(song) < 24);
 export const suspects = () => state.suspects.filter(s => !s.ok);
@@ -80,7 +80,7 @@ export const lacks = row => row.songs.length || row.holes.length;
 export const stops = notes => notes.join(' ').match(/stops at ([\d.]+) kHz/)?.[1];
 export const why = s => stops(s.notes) ? `the sound stops at ${stops(s.notes)} kHz` : s.notes.join('; ');
 export const failed = d => ['held', 'partial', 'failed'].includes(d?.state);
-export const again = d => d.songs ? ` groovedex looks for another copy within ${d.again ? 'the hour' : 'a day'}.` : '';
+const again = d => d.songs ? ` groovedex looks for another copy within ${d.again ? 'the hour' : 'a day'}.` : '';
 export const progress = d => ({
   active: () => `Downloading · ${d.songs ? `${d.songs - d.left} of ${plural(d.songs, 'song')}` : `${d.percent}%`}${d.checking ? ` · ${d.checking} in the virus check` : ''}`,
   checking: () => `Downloaded, in the virus check${d.songs ? ` · ${d.songs - d.checking} of ${plural(d.songs, 'song')} through` : ''}`,
@@ -90,11 +90,11 @@ export const progress = d => ({
   done: () => 'Downloaded, look in the Inbox'})[d.state]();
 export const titles = row => row.songs.length ? row.songs.map(s => s.title + (downloads[s.id] ? ` (${progress(downloads[s.id]).toLowerCase()})` : '')).join(', ')
   : `Track ${row.holes.join(', ')}. A search finds the titles. It leaves out live songs, and those you have on another album.`;
-export const songBy = id => state.suspects.find(s => s.id === id) || state.wanted.find(s => s.id === id);
+const songBy = id => state.suspects.find(s => s.id === id) || state.wanted.find(s => s.id === id);
 // The automatic import: when it takes a folder, as the lists say it.
-export const hour = seconds => new Date(seconds * 1000).toLocaleTimeString('en-GB', {hour: '2-digit', minute: '2-digit'});
+const hour = seconds => new Date(seconds * 1000).toLocaleTimeString('en-GB', {hour: '2-digit', minute: '2-digit'});
 export const moment = seconds => { const days = Math.round((new Date(seconds * 1000).setHours(0, 0, 0, 0) - new Date().setHours(0, 0, 0, 0)) / 864e5); return `${{'-1': 'Yesterday', 0: 'Today', 1: 'Tomorrow'}[days] || day(seconds)}, ${hour(seconds)}`; };
-export const within = seconds => moment(seconds).replace(/^[A-Z]/, c => c.toLowerCase()).replace(',', ' at'); // Inside a sentence. A month keeps its capital.
+const within = seconds => moment(seconds).replace(/^[A-Z]/, c => c.toLowerCase()).replace(',', ' at'); // Inside a sentence. A month keeps its capital.
 export function turn(w) {
   if (!w.auto) return '';
   const minutes = Math.ceil((w.auto.at - Date.now() / 1000) / 60), soon = minutes <= 0 ? 'at the next look' : w.auto.tried ? within(w.auto.at) : `in about ${plural(minutes, 'minute')}, if nothing new arrives`;

@@ -1,4 +1,4 @@
-"""Settings in a real browser: Lit, the modules and the policy of the page."""
+"""The page in a real browser: Lit, the modules, the motion and the policy of the page."""
 
 from page_browser import checked
 from test_accessibility import STATE
@@ -51,3 +51,36 @@ def test_settings_in_a_browser(tmp_path):
     assert everything["old"] == "/old" and everything["genius_token"] == "secret" and (everything["server"], everything["server_url"]) == ("plex", "http://x")
     assert "slskd_key" not in everything  # Empty: the saved one stays.
     assert all(found.values()), found
+
+
+GRID = """
+const found = {}, $ = one => document.querySelector(one), until = async (what, done) => { for (let i = 0; i < 300 && !done(); i++) await new Promise(go => setTimeout(go, 10)); if (!done()) throw Error(what); };
+const titles = () => [...document.querySelectorAll('.tile b')].map(el => el.textContent).join(), glides = el => el.getAnimations().length > 0 || !!el.style.transform;
+const search = text => { $('#find').focus(); $('#find').value = text; $('#find').dispatchEvent(new Event('input', {bubbles: true})); };
+await until('the albums', () => $('.tile'));
+const all = titles(), kept = [...document.querySelectorAll('.tile')].find(el => el.textContent.includes('Drones')); found.all = all.split(',').length === 3;
+search('drones'); await until('the search', () => titles() === 'Drones');
+found.same = $('.tile') === kept && document.activeElement === $('#find'); await until('the glide', () => glides(kept)); // It begins with the next frame.
+$('#group').dispatchEvent(new Event('input', {bubbles: true})); found.goesOn = glides(kept); // A redraw without news does not stop it.
+await until('the end of the glide', () => !glides(kept)); found.clean = !kept.getAttribute('style');
+search(''); await until('all albums', () => titles() === all); found.back = $('#view').contains(kept);
+
+// The cover moves to its album. News of groovedex waits until it is there.
+const moving = () => document.getAnimations().some(one => one.effect.pseudoElement?.startsWith('::view-transition')), shown = () => $('.top .artist')?.textContent;
+await until('the glide back', () => ![...document.querySelectorAll('.tile')].some(glides));
+kept.querySelector('a').click(); await until('the album', () => shown()); await until('the motion', moving); found.moves = true;
+await fetch('/news', {method: 'POST', body: '{}'}); dispatchEvent(new Event('focus'));
+let early = false; await until('the news', () => { if (moving() && shown() === 'Other') early = true; return shown() === 'Other'; });
+found.waits = !early;
+document.title = JSON.stringify(found);
+"""
+
+
+def test_the_motion_of_the_albums(tmp_path):
+    state = STATE | {"job": STATE["job"] | {"running": False, "waiting": [], "request": None}}
+
+    def news(*_):
+        state["albums"] = [one | {"artist": "Other"} for one in state["albums"]]
+        return {}
+    found = checked(tmp_path, "#library", GRID, {"/api/state": lambda *_: state, "/news": news, "/api/album": {}}, motion=True)
+    assert found and all(found.values()), found

@@ -1,0 +1,185 @@
+// The section Library: the albums, and the tabs beside them. The page of an album is in album.js.
+import {html, live, nothing} from './lit.js';
+import {KINDS, answered, answers, arrived, busy, by, clock, country, cover, downloads, few, fieldSearch, form, hasKey, job, kindsOf, lacks, list, low, missing, nameOf, pictures, player, plural, progress, size, songName, songsIn, state, suspectSong, suspects, ticks, titles, under, unfolded, upper, why} from './state.js';
+import {art, ask, back, begin, betterOf, button, choice, columns, copyOf, empty, field, files, findMissing, finder, firstOf, head, hear, icon, isAlbumList, item, kept, keyed, lastOf, link, menu, noKey, note, nothingFits, ofLibrary, rare, rest, result, searchFor, section, songsOf, tabs, tool, waitNote, waiting} from './parts.js';
+import {hearFrom} from './album.js';
+
+const MAINTENANCE = ['library/maintenance', 'Maintenance'];
+
+export function libraryPage(tab = '') {
+  if (tab === 'duplicates') return duplicates();
+  if (tab === 'checked') return checkedLibrary();
+  if (tab === 'compared') return compared();
+  if (tab === 'numbers') return numbers();
+  const page = (content, side = '', about = plural(state.albums.length, 'album')) => html`${head('Library', about, side, 'library')}${noLibrary()}${content}`, arrivals = arrived().length;
+  if (tab === 'maintenance') return page(html`${libraryTabs(tab)}${waitNote()}${maintenance()}`);
+  if (!state.albums.length && tab !== 'left') return html`${head('Library')}${empty('library', 'Your library is empty', `Import the albums you have downloaded and they show up here.${arrivals ? ` ${arrivals} ${arrivals === 1 ? 'is' : 'are'} waiting in the Inbox.` : ''}`,
+    [link('Restore a backup', '#library/maintenance'), link('Open Settings', '#settings'), link('Open Inbox', '#inbox', 'primary')])}`;
+  if (tab === 'attention') return page(html`${libraryTabs(tab)}${attention()}`, finder('find', 'Search albums and songs'));
+  if (tab === 'left' && state.left) return page(html`${libraryTabs(tab)}${left()}`);
+  return albums(tab, page);
+}
+
+const noLibrary = () => state.found || !state.albums.length ? nothing : note('The library folder is not there', `${state.library}. Connect the disk, or change the folder in Settings.`, name => link('Open Settings', '#settings', 'outline', name));
+const libraryTabs = now => tabs('Which albums', [
+  ['', '#library', 'All', state.albums.length], ['attention', '#library/attention', 'Needs attention', suspects().length + missing().length + low().length],
+  ['24-bit', '#library/24-bit', '24-bit', state.albums.filter(a => !under(a)).length], ['vinyl', '#library/vinyl', 'Vinyl rips', state.albums.filter(a => a.vinyl).length],
+  ...(state.left ? [['left', '#library/left', 'Left to rebuild', state.oldKnown ? state.left.filter(a => !a.done).length : undefined]] : []), ['maintenance', '#library/maintenance', 'Maintenance']], now);
+
+// ---- The albums
+const GROUPS = {
+  artist: ['Group by artist', a => a.artist || 'Unknown artist'], decade: ['Group by decade', a => a.year ? `${Math.floor(a.year / 10)}0s` : 'Unknown year'],
+  genre: ['Group by genre', a => upper(a.genres[0] || 'No genre')], broad: ['Group by broad genre', a => a.broad || 'No genre'], quality: ['Group by quality', a => a.quality], country: ['Group by country', a => a.country ? country(a.country) : 'Unknown country'], stars: ['Most stars first', () => ''], plays: ['Most played first', () => ''], none: ['Not grouped', () => '']};
+const EXAMPLES = [['year:1990..1999', 'Of the nineties'], ['bitdepth:24', '24-bit songs'], ['genres:metal', 'A genre'], ['composers:bach', 'A composer'], ['rating:4..', 'Four stars or more'], ['plays:10.. plays-', 'Songs that you play often'], ['added:-30d..', 'New in the last 30 days'], ['live -artist:muse', 'A word, but not this artist'], ['format:MP3 year-', 'MP3 songs, the newest first']];
+const helpToSearch = () => menu(html`${icon('question')}<span class="sr-only">How to search by field</span>`, EXAMPLES.map(([words, about]) => html`<button type="button" data-search="${words}"><b>${words}</b> <br><span class="muted">${about}</span></button>`), {side: 'end-side', arrow: false});
+const meantBy = (words, {wrong, meant}) => meant ? words.replace(new RegExp(`(^|[\\s,^-])${wrong.replace(/[^\w]/g, '\\$&')}(?=[:+-])`, 'g'), `$1${meant}`) : '';
+// The search as a smart playlist.
+const saveRule = () => html`<details class="more" data-fold="rule" ?open=${live(unfolded.has('rule'))}><summary>Save as playlist</summary>${tool('rule', 'A playlist that follows this search', 'New songs that fit join it by themselves, on the phone too. To end that, delete its file from the library folder.', [], 'Save', field('rule-name', 'Name', '', {required: true}))}</details>`;
+const starsOf = a => { const all = a.songs.filter(s => s.rating); return all.length ? all.reduce((n, s) => n + s.rating, 0) / all.length : 0; };
+// On a cover, for the pointer: the keyboard has "Play" on the album, and half as many stops here.
+const hearCover = (a, on = player?.key === `album ${a.id}`) => html`<button type="button" class="btn play" data-size="icon" data-playalbum="${a.id}" tabindex="-1" ?data-on=${on} aria-label="${`${on ? 'Stop' : 'Play'}: ${by(a.album, a.artist)}`}">${icon(on ? 'stop' : 'play')}</button>`;
+
+// What the search and the filters leave: the albums, and what groovedex answered to a search with a field. Until it answers, `fit` is the answer before.
+export function found(tab = '') {
+  const words = (form.find || '').trim().toLowerCase(), fields = fieldSearch(), now = fields && answered('search', fields), last = fields && !now && answers.search?.last, fit = now || (last?.songs?.length ? last : null), fitting = new Set(fit?.albums);
+  const shown = state.albums.filter(a => (tab !== '24-bit' || !under(a)) && (tab !== 'vinyl' || a.vinyl) && (!form.kind || a.types.includes(form.kind))
+    && (fields ? fitting.has(a.id) : [`${a.artist} ${a.album}`, ...a.genres, ...a.songs.flatMap(s => [s.title, s.artist])].some(v => v.toLowerCase().includes(words))));
+  return {words, fields, now, fit, shown};
+}
+
+function albums(tab, page) {
+  const {words, fields, now, fit, shown} = found(tab), group = form.group in GROUPS ? form.group : 'artist', kinds = Object.keys(KINDS).filter(kind => state.albums.some(a => a.types.includes(kind)));
+  if (group === 'stars') shown.sort((a, b) => starsOf(b) - starsOf(a));
+  if (group === 'plays') shown.sort((a, b) => (b.plays || 0) - (a.plays || 0));
+  const side = html`${finder('find', 'Search albums, songs or genres')}${helpToSearch()}${button(player?.key === 'shuffle' ? 'Stop' : 'Shuffle', 'outline', {'data-shuffle': true})}${link('Numbers', '#library/numbers')}`;
+  const meant = fit?.meant && meantBy(fields, fit);
+  return page(html`<div class="bar">${libraryTabs(tab)}<div class="actions">${kinds.length ? html`<select class="select" id="kind" aria-label="Kind of album"><option value="">All kinds</option>${kinds.map(kind => html`<option value="${kind}">${KINDS[kind][1]}</option>`)}</select>` : nothing}<select class="select" id="group" aria-label="Group the albums">${Object.entries(GROUPS).map(([id, [name]]) => html`<option value="${id}">${name}</option>`)}</select></div></div>
+    ${fields && !fit ? waiting('Searching…') : fit?.error ? html`<p class="bad" role="status">${fit.error}</p>${meant ? html`<div class="actions">${button(`Search for ${meant}`, 'outline', {'data-search': meant})}</div>` : nothing}`
+      : html`${fields && fit.songs.length ? html`${saveRule()}${waitNote()}` : nothing}${shown.length ? grid(shown, group) : fields ? empty('search', `Nothing fits “${fields}”`, '', button('Clear the search', 'outline', {'data-clear': 'find'})) : words ? nothingFits(form.find.trim(), 'find') : html`<p class="muted">No album here.</p>`}${fields ? songsThatFit(fit.songs, shown) : nothing}`}`,
+  side, fields && !now ? 'Searching…' : words && !fit?.error ? `${shown.length} of ${plural(state.albums.length, 'album')}` : undefined);
+}
+
+function grid(shown, group) {
+  const holes = new Map(missing().map(row => [row.of, lacks(row)])), faces = group === 'artist' && state.settings.values.artist_pictures === 'yes';
+  const card = a => keyed(a.id, html`<div class="tile"><a class="album" href="#album/${a.id}">${art(cover(a))}<span><b>${a.album}</b><span class="muted">${[group === 'artist' ? '' : a.artist, a.year || '', (a.quality.split(', ').length > 2 ? 'Mixed quality' : a.quality) + (a.vinyl ? ' vinyl rip' : ''), ...kindsOf(a)].filter(Boolean).join(' · ')}</span>
+    ${a.fakes ? html`<span class="warn">${icon('alert')}${plural(a.fakes, 'suspect song')}</span>` : nothing}${holes.get(a) ? html`<span class="warn">${icon('missing')}${plural(holes.get(a), 'missing song')}</span>` : nothing}</span></a>${a.songs.length ? hearCover(a) : nothing}</div>`);
+  return kept(Object.entries(Object.groupBy(shown, GROUPS[group][1])).sort(([a], [b]) => a.localeCompare(b, undefined, {numeric: true})).map(([name, albums]) => keyed(name, html`<section class="group ${albums.length > 100 ? 'long' : ''}">${name ? html`<div class="title">${faces ? art(pictures[albums[0].artistId], 'person') : nothing}<h2>${name}</h2><span class="muted">${plural(albums.length, 'album')}</span></div>` : nothing}<div class="covers">${kept(albums.map(card))}</div></section>`)));
+}
+
+function songsThatFit(ids, albums) {
+  const places = new Map(albums.flatMap(a => { const songs = songsIn(a); return a.songs.map((s, i) => [s.id, {a, s, i, song: songs[i]}]); })), rows = ids.filter(id => places.has(id)).map(id => places.get(id));
+  return rows.length ? html`<section class="section"><div class="title"><h2>Songs</h2><span class="muted">${plural(rows.length, 'song')}</span></div><table class="songs heard">${columns('Play', 'Title', 'Album', 'Quality', 'Length')}<tbody>${kept(firstOf('songs that fit', rows).map(({a, s, i, song}) => keyed(s.id,
+    html`<tr><td>${hearFrom(a, {...song, title: songName({title: s.title, album: a.album})}, i, s.number || '')}</td><td>${s.title} <span class="muted">${s.artist || a.artist}</span></td><td><a class="inline" href="#album/${a.id}">${a.album}</a></td><td>${s.quality}</td><td>${clock(s.seconds)}</td></tr>`)))}</tbody></table>${rest('songs that fit', rows)}</section>` : nothing;
+}
+
+// ---- What needs a look
+function attention() {
+  const words = (form.find || '').trim().toLowerCase(), fits = (...values) => values.some(v => (v || '').toLowerCase().includes(words)), get = hasKey();
+  const fakes = suspects().filter(s => fits(s.title, s.artist, s.album)), rows = missing().filter(row => fits(row.artist, row.album, ...row.songs.map(s => s.title))), poor = low().filter(a => fits(a.artist, a.album));
+  const main = all => all.length > 1 ? 'outline' : 'primary', to = id => id ? `#album/${id}` : '', spectrum = (s, variant, name) => button('See spectrum', variant, {'data-spectrum': s.path}, {name});
+  const mixed = a => { const kinds = a.quality.split(', '), worse = kinds.filter(q => (parseInt(q) || 0) < 24), rest = kinds.filter(q => !worse.includes(q)); return rest.length ? `Some songs are ${list(worse)}, the others ${list(rest)}` : a.quality; };
+  const wanted = rows.flatMap(row => row.songs), some = fakes.length || rows.length || poor.length;
+  const hidden = () => section('Hidden by you', 'groovedex no longer reports these', [
+    ...state.suspects.filter(s => s.ok).map(s => item({key: s.path, src: `/cover?id=${s.album_id}`, title: by(s.title, s.artist), status: 'You said that the sound is fine', name: songName(s), actions: name => [hear(suspectSong(s), name), spectrum(s, 'ghost', name), button('Show again', 'outline', {'data-notok': s.path}, {name})]})),
+    ...state.albums.filter(a => under(a) && state.noHires.includes(nameOf(a))).map(a => item({key: a.id, src: cover(a), title: by(a.album, a.artist), status: 'You said that it does not exist in 24-bit, here or with “groovedex hi-res” in the terminal', actions: name => [button('Show again', 'outline', {'data-hires': nameOf(a)}, {name})]}))]);
+  const look = () => state.looked ? nothing : note('Nobody has looked for missing songs yet', 'Until then, only gaps in the track numbers show that a song is missing.', findMissing);
+  if (words && !some) return nothingFits(form.find.trim(), 'find');
+  if (!some) return html`${look()}${empty('check', 'Nothing needs attention', 'No song is missing or suspect, as far as groovedex can tell.', button('Check the library again', 'outline', {'data-check': true}, {off: busy()}))}${waitNote()}${hidden()}`;
+  return html`${noKey()}${look()}${section('Suspect songs', 'The sound does not match the quality of the file', begin('suspect songs', fakes, s => item({key: s.id, src: `/cover?id=${s.album_id}`, title: s.title, status: downloads[s.id] ? progress(downloads[s.id]) : `${by(s.album, s.artist)} · ${s.quality}, but ${why(s)}`, name: songName(s), href: to(s.album_id),
+      actions: name => [hear(suspectSong(s), name), spectrum(s, 'outline', name), searchFor(s.search, name), get ? copyOf(s, main(fakes), name) : '']})), get && !words && fakes.length > 1 ? ask({tool: 'download', suspects: true, title: 'Copies of all suspect songs', art: ''}, 'Get copies of all') : '')}
+    ${section('Missing songs', 'On the release, but not in your library', begin('missing songs', rows, row => item({key: by(row.album, row.artist), src: row.of ? cover(row.of) : '', title: by(row.album, row.artist), status: titles(row), href: to(row.of?.id), actions: name => [searchFor(row.search, name), get && row.songs.length ? songsOf(row, main(wanted), name) : '']})),
+      [get && !words && wanted.length > 1 ? ask({tool: 'download', songs: [], title: 'All missing songs', art: ''}, 'Download all') : '', state.looked && rows.some(row => !row.songs.length) ? findMissing() : ''])}
+    ${section('Under 24-bit', 'A better version may exist', begin('under 24-bit', poor, a => item({key: a.id, src: cover(a), title: by(a.album, a.artist), status: mixed(a), href: to(a.id), actions: name => [button('No better version exists', 'outline', {'data-nohires': nameOf(a)}, {name}), searchFor(a.search, name, 'Buy in 24-bit'), get ? betterOf(a, 'outline', name) : '']})))}${hidden()}`;
+}
+
+function left() {
+  if (!state.oldKnown) return empty('alert', 'Nothing is known about the old library', `groovedex has no records of ${state.old}. Only a library that groovedex made has them. Check the folder in Settings.`, link('Open Settings', '#settings'));
+  const rows = state.left.filter(a => !a.done);
+  return rows.length ? section('Left to rebuild', 'In your old library, but not in this one yet', rows.map(a => item({title: by(a.album, a.artist), status: `${plural(a.tracks, 'song')} in the old library`, actions: name => [searchFor(a.search, name), button('Find in Discover', 'outline', {'data-find': a.artist}, {name})]})))
+    : empty('check', 'Everything is rebuilt', 'This library has every album of the old one.');
+}
+
+export const ticked = row => ticks.get(row.folder) ?? !row.reasons.length;
+function duplicates() {
+  const rows = state.duplicates, chosen = (rows || []).filter(ticked), looking = job.running && job.title === 'dedupe', open = () => link('Open Maintenance', '#library/maintenance');
+  const page = content => html`${back('#library/maintenance', 'Maintenance')}${head('Duplicate albums', 'All songs of these albums are also in a larger album', rows?.length && !looking ? button(chosen.length ? `Remove ${plural(chosen.length, 'album')}` : 'Choose albums to remove', 'primary', {'data-dedupe': true}, {off: !chosen.length || busy()}) : '')}${content}`;
+  if (looking) return page(html`<p class="muted" role="status">Comparing the albums. This can take some minutes.</p>`);
+  if (!rows) return page(empty('double', 'Not looked for yet', '“Find duplicate albums” in Maintenance fills this list.', open()));
+  if (!rows.length) return page(empty('check', 'No duplicate albums', 'No album has all its songs in a larger album.', open()));
+  return page(html`${waitNote()}<div class="section">${kept(rows.map(row => {
+    const id = `dup ${row.folder}`, open = unfolded.has(id), name = by(row.album, row.artist);
+    const line = [row.year || '', plural(row.tracks, 'song'), row.lost.length ? `in place of it: ${row.kept.album}, ${plural(row.kept.tracks, 'song')}` : `all are also in ${row.kept.album}, ${plural(row.kept.tracks, 'song')}`].filter(Boolean).join(' · ');
+    return keyed(row.folder, html`<div class="pick"><input class="input" type="checkbox" data-tick="${row.folder}" aria-label="Remove ${name}" .checked=${live(ticked(row))}><div class="item open">${art(cover(row))}<div class="text"><b>${name}</b><span class="muted">${line}</span>
+      ${row.reasons.length ? html`<span class="warn">${upper(row.reasons.join('; '))}</span>` : nothing}${row.lost.length ? html`<span class="warn">${`You would lose: ${list(row.lost)}`}</span>` : nothing}</div><div class="actions">${button(open ? 'Hide songs' : 'Compare songs', 'outline', {'data-unfold': id, 'aria-expanded': String(open)}, {name})}</div>${open ? html`<div class="inner">${row.songs.map(s => html`<div><b>${s.title}</b><span class="${s.kept ? 'muted' : 'warn'}">${s.kept ? `${s.quality} here, ${s.kept} there` : `${s.quality}, only here`}</span></div>`)}</div>` : nothing}</div></div>`);
+  }))}</div><p class="muted">Removed files go to the Inbox, under Replaced files. You can restore them from there.</p>`);
+}
+
+// ---- The results of a task
+// By the kinds of check.py. Those without a text are under "Needs attention".
+const WARNINGS = {
+  'no MusicBrainz match (imported as-is)': ['No match', 'Imported with the tags of the files. “Wrong match?” on the album finds its release.'],
+  'cover under 1000 px': ['Small cover', 'The picture is less than 1000 pixels wide or high'], 'no synced lyrics': ['No lyrics that follow the song', '“Get lyrics” in Maintenance looks for them'],
+  'probably upsampled, or made from a lossy file': null, 'albums missing tracks': null,
+  'albums sharing tracks with another album of the same artist': ['Songs that are on two albums', '“Find duplicate albums” in Maintenance lists the albums that you can remove'],
+  'albums holding the same track more than once': ['The same song more than once', 'In the same version, on one album'], 'albums with live tracks': ['Live songs', ''],
+  'sound changed without groovedex': ['The sound has changed', 'Another program changed these files, or they are damaged. Listen to them'],
+  'leftover files': ['Leftover files', 'They belong to no album. “Clean up leftover files” in Maintenance moves them to the trash']};
+function checkedLibrary() {
+  return result('check', 'Check of the library', MAINTENANCE, 'Checking the library. This can take some minutes.', '“Check the library” in Maintenance fills this list.', r => `${plural(r.checked, 'song')} checked`, r => {
+    const folders = new Map(state.albums.map(a => [a.folder, a])), names = new Map(state.albums.map(a => [`${a.artist} - ${a.album}`, a])), open = a => name => [a ? link('Open album', `#album/${a.id}`, 'ghost', name) : ''];
+    // A warning about an album is "NAME: what", one about a song has its file. Those become a row for each album.
+    const ofAlbum = ({text}) => { const at = [...text.matchAll(/: /g)].map(m => m.index).find(at => names.has(text.slice(0, at))), a = names.get(text.slice(0, at)); return a ? item({key: text, src: cover(a), title: by(a.album, a.artist), status: upper(text.slice(at + 2).split(', `groovedex')[0]), actions: open(a)}) : item({title: text}); };
+    const ofSongs = rows => Object.entries(Object.groupBy(rows, w => w.path.split('/').slice(0, -1).join('/'))).map(([folder, songs]) => {
+      const a = folders.get(`${state.library}/${folder}`), title = path => rows[0].kind === 'leftover files' ? path.split('/').pop() : path.split('/').pop().replace(/\.\w{2,4}$/, '').replace(/^[\d-]+ - /, ''), sizes = [...new Set(songs.map(w => w.text).filter(Boolean))];
+      return item({key: folder, src: a ? cover(a) : '', title: a ? by(a.album, a.artist) : folder || 'Library folder', status: [a && songs.length === a.songs.length && rows[0].kind !== 'leftover files' ? 'All songs' : few(songs.map(w => title(w.path))), few(sizes).replace(/(\d)x(\d)/g, '$1 × $2')].filter(Boolean).join(' · '), actions: open(a)}); });
+    const ofChanged = rows => begin('changed songs', rows, ({path}) => { const [name, ...folder] = path.split('/').reverse(), a = folders.get(`${state.library}/${folder.reverse().join('/')}`), song = name.replace(/\.\w{2,4}$/, '').replace(/^[\d-]+ - /, '');
+      return item({key: path, src: a ? cover(a) : '#note', title: song, status: a ? by(a.album, a.artist) : folder.join('/'), actions: row => [button('It’s fine', 'outline', {'data-sound': path}, {name: row})], name: path, href: a ? `#album/${a.id}` : ''}); });
+    const kinds = Object.entries(Object.groupBy(r.warnings, w => w.kind)).filter(([kind]) => WARNINGS[kind] !== null);
+    const {word = 0, line = 0, plain = 0, none = 0} = r.lyrics, other = r.warnings.some(w => WARNINGS[w.kind] === null);
+    return html`<p class="muted">${`Lyrics: ${word} word by word, ${line} line by line, ${plain} without times, ${none} without lyrics.${other ? ' Suspect and missing songs are under ' : ''}`}${other ? html`<a class="inline" href="#library/attention">Needs attention</a>.` : nothing}</p>
+      ${kinds.length ? kept(kinds.map(([kind, rows]) => { const [title, about] = WARNINGS[kind] || [upper(kind), '']; return keyed(kind, section(title, about, rows[0].path === null ? rows.map(ofAlbum) : kind === 'sound changed without groovedex' ? ofChanged(rows) : ofSongs(rows))); }))
+        : empty('check', 'Nothing to improve', 'Every song has its match, a large cover and lyrics that follow it.')}`;
+  });
+}
+function compared() {
+  return result('diff', 'Comparison', MAINTENANCE, 'Reading the tags of both folders. This can take some minutes.', '“Compare with another folder” in Maintenance fills this list.', r => `With ${r.other}`, r => {
+    const row = (a, status) => item({src: null, title: a.name, status}), album = a => row(a, `${plural(a.tracks, 'song')} · ${a.quality}`), better = best => r.better.filter(a => a.best === best).map(a => row(a, `${a.first} here, ${a.second} there`));
+    const lacks = (where, songs) => songs.length ? `Only ${where}: ${few(songs)}` : '';
+    if (![r.only_second, r.only_first, r.missing, r.better].some(rows => rows.length)) return empty('check', 'No difference', 'Both have the same albums, with the same songs in the same quality.');
+    return html`${section('Only in the other folder', '', r.only_second.map(album))}${section('Only in your library', '', r.only_first.map(album))}
+      ${section('Not the same songs', 'Both have the album', r.missing.map(a => row(a, [lacks('on the other side', a.first), lacks('in your library', a.second)].filter(Boolean).join(' · '))))}
+      ${section('Better in the other folder', '', better('second'))}${section('Better in your library', '', better('first'))}`;
+  });
+}
+function numbers() {
+  const words = fieldSearch(), r = answered('stats', words), hours = r && !r.error ? r.seconds / 3600 : 0;
+  const page = content => html`${back('#library', 'Library')}${head('Numbers', words ? `Songs that fit “${words}”` : 'Your whole library', button('Save the list of albums', 'outline', {'data-savelist': true}, {off: busy()}))}${waitNote()}${content}`;
+  if (!r) return page(waiting('Counting…'));
+  if (r.error) return page(html`<p class="bad" role="status">${r.error}</p>`);
+  const names = {decade: v => v || 'Unknown year', format: v => v || 'Unknown format', genre: v => upper(v || 'No genre'), 'broad genre': v => v || 'No genre', country: v => v ? country(v) : 'Unknown country'};
+  return page(html`<div class="panel"><dl>${[['Songs', r.songs], ['Length', hours < 1 ? `${Math.round(hours * 60)} min` : `${hours.toFixed(1)} hours`], ['Size', size(r.bytes)]].map(([name, v]) => html`<div><dt>${name}</dt><dd>${v}</dd></div>`)}</dl></div>
+    ${Object.entries(r.by).filter(([, counts]) => Object.keys(counts).length).map(([kind, counts]) => html`<section class="section"><h2>${`Albums by ${kind}`}</h2><table class="songs plain">${columns('Albums', upper(kind))}<tbody>${firstOf(`numbers ${kind}`, Object.entries(counts)).map(([name, n]) => html`<tr><td>${n}</td><td>${names[kind]?.(name) ?? name}</td></tr>`)}</tbody></table>${rest(`numbers ${kind}`, Object.entries(counts))}</section>`)}
+    ${files(isAlbumList, 'The list of albums that you saved last')}`);
+}
+
+// ---- Maintenance
+const VERSIONS = [['', 'As in Settings'], ['explicit', 'Explicit'], ['clean', 'Clean'], ['radio', 'Radio edit']];
+const maintenance = () => html`${section('Checks', 'What is wrong, missing or double', [
+  tool('check', 'Check the library', html`Tests every file and its tags, volume, cover, lyrics and audio quality. Changes nothing.${lastOf('check')}`, [...(state.unchecked ? [['unchecked', `Only the sound of ${plural(state.unchecked, 'song')} not checked yet`]] : []), ['fast', 'Skip the audio test (faster)']], 'Check'),
+  tool('missing', 'Find missing songs', 'Lists the songs that your albums lack. Changes nothing in the library.', [['live', 'Also live songs'], ['no-fingerprint', 'Match by title and length only (faster)'], ['m3u', 'Make a playlist file']], 'Find', rare('missing', 'Find missing songs', choice('missing-keep', 'Version of a song, this time', VERSIONS, 'If you have this version, the others are left out.'))),
+  tool('dedupe', 'Find duplicate albums', 'Lists the albums whose songs are all in a larger album. You choose which ones to remove.', [['no-fingerprint', 'Do not compare the sound']], 'Find', rare('dedupe', 'Find duplicate albums', choice('dedupe-keep', 'Version never to lose', VERSIONS, ''), choice('dedupe-prefer', 'Edition to keep', [['', 'As in Settings'], ['deluxe', 'The larger edition'], ['standard', 'The standard edition']], ''))),
+  tool('lyrics', 'Get lyrics', 'Looks for the lyrics of every song, with a time for each word if possible. Takes only lyrics that are sure to be right.', [['force', 'Also check songs that have them'], ['dry-run', 'Only say what would change']], 'Get lyrics', rare('lyrics', 'Get lyrics', field('lyrics-lyrics-jobs', 'Songs at the same time', 'The lyrics sites limit requests, so keep it low.', {inputmode: 'numeric', pattern: '[1-9][0-9]?', placeholder: '4'}))),
+  tool('tags', 'Get tags', 'Takes the tags of every album from MusicBrainz again: names, dates, genres, and credits such as composers, producers and performers. What you changed with “Edit” stays, and so do lyrics, covers and folders.', [['dry-run', 'Only say what would change']], 'Get tags'),
+  tool('changed', 'Tags changed elsewhere', 'Lists the tags that another program changed in your files. groovedex can take them over; otherwise its own come back when it writes the file again.', [['yes', 'Take them over']], 'Look'),
+  tool('covers', 'Find covers', 'Looks for a cover for each album without one, or with one under 1000 pixels. The old ones go to Replaced files.', [], 'Find'),
+  tool('clean', 'Clean up leftover files', 'Moves the files in the library folder that belong to no album to the trash, such as old texts and pictures. Songs, covers and playlists stay. “Check the library” lists them.', [['dry-run', 'Only say what would go']], 'Clean up')])}
+  ${section('Copies', 'Of the library, or to compare it with', [
+  tool('backup', 'Back up', 'Saves the library database, the import history and your marks. Your music and settings are not in it.', [], 'Back up'),
+  tool('unzip', 'Restore a backup from a file', 'For a backup that you keep elsewhere, such as on another disk. Those made here are below.', [], 'Restore', field('unzip-path', 'Backup', 'Only use backups that you made.', {placeholder: '/mnt/…/groovedex-backup.zip', required: true})),
+  tool('phone', 'Copy for the phone', state.settings.values.phone ? `Brings the copy in ${state.settings.values.phone} up to date, with your playlists. Only new and changed songs are made.` : 'Keeps a smaller copy of the library. Choose its folder in Settings first.', [['push', 'Then send it to the phone by USB'], ['dry-run', 'Only say what would change']], 'Make'),
+  ...(hasKey() ? [tool('clear', 'Clear imported downloads', 'Moves the Soulseek downloads whose songs are all in the library to the trash, and takes them off the list of slskd. Other files in your source folders, such as torrents, stay.', [['dry-run', 'Only say what would go']], 'Clear')] : []),
+  tool('diff', 'Compare with another folder', html`Shows what differs between this library and another one. Changes nothing.${lastOf('diff')}`, [], 'Compare', field('diff-other', 'Other folder', '', {placeholder: '/home/…', required: true}))])}
+  ${section('Share', 'Only when you press the button', [
+  tool('share-acoustid', 'Fingerprints for AcoustID', `Sends the fingerprint, the length and the MusicBrainz ID of your songs, so that others can recognize theirs. Each song only once. Your files stay as they are.${state.settings.values.acoustid_key ? '' : ' Add your AcoustID key in Settings first.'}`, [], 'Send'),
+  tool('share-musicbrainz', 'Your collection at MusicBrainz', `Adds the albums of your library to your collection there. It takes none out.${state.settings.values.musicbrainz_user && state.settings.values.musicbrainz_token ? '' : ' Add your MusicBrainz name and token in Settings first.'}`, [], 'Send')])}
+  ${files(ofLibrary, 'Backups, and lists of albums and of missing songs')}`;

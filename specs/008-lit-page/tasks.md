@@ -54,8 +54,8 @@ With the first section that needs it, a part that several sections use goes to `
 - [x] T009 [US1] Move Discover to `page/discover.js`: `discover`, `forYou`, `lackingAlbums`, `listenTo`, `LOADING`. Key of a release or an artist: its ID
 - [x] T010 [US1] Move the Inbox to `page/inbox.js`: `inbox`, `importRows`, `onTheWay`, `lookingRows`, `imports`, `replaced`, `otherFolders`, `hearOld`. Key of a row: its folder, or the ID of the download
 - [x] T011 [US1] Move the choice of a release to `page/matches.js`: `match`, `rematch`, `releases`, `reasonsOf`
-- [ ] T012 [US1] Move the tabs of Library to `page/library.js`: `attention`, `duplicates`, `checkedLibrary`, `compared`, `numbers`, `maintenance`, "Left to rebuild", `libraryTabs`, `noLibrary`. Key of a row: the path or the folder
-- [ ] T013 [US1] Move the album to `page/album.js`: `album`, `creditRows`, `marksOf`, `hearFrom`. Test in `tests/test_lit.py`, with motion, that a redraw waits while a cover moves to its album
+- [x] T012 [US1] Move the tabs of Library to `page/library.js`: `attention`, `duplicates`, `checkedLibrary`, `compared`, `numbers`, `maintenance`, "Left to rebuild", `libraryTabs`, `noLibrary`. Key of a row: the path or the folder
+- [x] T013 [US1] Move the album to `page/album.js`: `album`, `creditRows`, `marksOf`, `hearFrom`. Test in `tests/test_lit.py`, with motion, that a redraw waits while a cover moves to its album
 
 **Checkpoint**: all but the album grid.
 
@@ -67,7 +67,7 @@ With the first section that needs it, a part that several sections use goes to `
 
 **Independent test**: `specs/008-lit-page/speed.py`, which names the steps over their limit.
 
-- [ ] T014 [US2] Move the album grid to `page/library.js`: the rest of `library`, `hearCover`, `helpToSearch`, `saveRule`, `songsThatFit`. Key of an album: its ID; of a group: its name. Test in `tests/test_lit.py`, with motion, that albums still begin to glide after a search (FR-006)
+- [x] T014 [US2] Move the album grid to `page/library.js`: the rest of `library`, `hearCover`, `helpToSearch`, `saveRule`, `songsThatFit`. Key of an album: its ID; of a group: its name. Test in `tests/test_lit.py`, with motion, that albums still begin to glide after a search (FR-006)
 - [ ] T015 [US2] Let `specs/008-lit-page/speed.py` stop the clock when the first screen has the right albums, not when some came or went, and then check that all the others arrive
 - [ ] T016 [US2] Bring each step within its limit in `page/library.js`: first the screen, then the rest in small parts (research 9), and `guard` for a redraw without news (research 12). Test in `tests/test_lit.py` that all albums arrive, that the next key ends the parts of the old search, and that the way back finds its place
 - [ ] T017 [US2] In `page/page.js`, take the pause of 120 ms away from `find` and `inbox`, except for a search with a field (FR-009). While a letter is being composed, still nothing is searched. Test both in `tests/test_lit.py`. Then run `speed.py` twice and add the times to `specs/008-lit-page/quickstart.md`

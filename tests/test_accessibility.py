@@ -423,11 +423,6 @@ def test_past_imports():
     assert "1 album added: A by B · 1 video left out" in html and "Automatic · 1 album added: C by D" in html and html.count("Automatic") == 1
 
 
-def test_a_name_begins_with_what_is_seen_and_is_safe():
-    names = Names(page("return itemText('', '<b>Uno</b> & $& \"x\"', '', buttonText('Import', 'primary', 'data-x'));")).found
-    assert names == ['Import: <b>Uno</b> & $& "x"']
-
-
 def test_discover_says_what_it_found():
     said = """
         const said = [], live = document.getElementById('live');
@@ -1051,7 +1046,7 @@ def test_an_album_shows_who_made_it():
     searches = [unescape(one) for one in re.findall(r'data-search="([^"]*)"', html)]
     assert searches[0] == r'producers:"John \"Mutt\" <b>Lange"' and searches[2] == 'djmixers:"Paul"'
     bare = page("return pages.album('1');")  # Before the answer.
-    assert "<h2>Credits" not in bare and re.search(r"disabled><svg[^>]*><use[^>]*></svg>Show all tags", bare)
+    assert "<h2>Credits" not in bare and re.search(r"disabled><svg[^>]*><use[^>]*></use></svg>Show all tags", bare)
 
 
 def test_all_tags_of_a_song():

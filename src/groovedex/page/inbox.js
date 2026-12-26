@@ -3,7 +3,7 @@ import {html, nothing} from './lit.js';
 import {ago, albumOf, arrived, awaited, broken, busy, by, cover, day, done, downloads, few, form, front, hurt, importing, importsWaiting, isImport, job, list, moment, names, nowOn, oldSong, options, player, plural, progress, queued, retryOf, rowName, shownDownload, size, songAt, state, stuck, suspects, turn, unfolded} from './state.js';
 import {art, ask, button, dots, empty, entry, field, finder, head, hear, icon, item, kept, keyed, labelled, link, menu, note, nothingFits, searchFor, section, tabs, waitNote, waiting} from './parts.js';
 
-export const STEPS = {'': 'Waiting for its turn', lookup: 'Looking for the match', matched: 'Match found', gain: 'Measuring the loudness', cover: 'Getting the cover', files: 'Writing the files', done: 'Imported'};
+const STEPS = {'': 'Waiting for its turn', lookup: 'Looking for the match', matched: 'Match found', gain: 'Measuring the loudness', cover: 'Getting the cover', files: 'Writing the files', done: 'Imported'};
 const SIGNS = {'': 'queued', done: 'done', found: 'done', skip: 'question', unchanged: 'done', failed: 'failed'};
 export const ENDS = {done: 'Imported', found: 'Match found', skip: 'Needs your choice after this import', unchanged: 'Nothing new or better to import', failed: 'Not imported, the log says why'};
 export const AFTER = {lyrics: 'Getting lyrics for the new songs', check: 'Checking the new songs'};

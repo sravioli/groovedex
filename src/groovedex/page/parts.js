@@ -86,7 +86,7 @@ export const rest = (id, all) => firstOf(id, all).length < all.length ? html`<di
 export const begin = (id, all, row) => [...firstOf(id, all).map(row), ...(firstOf(id, all).length < all.length ? [rest(id, all)] : [])];
 
 // ---- The form of a command: its tick boxes and fields are `<id>-<option>`.
-export const TOOLS = {check: 'checkup', missing: 'gaps', dedupe: 'double', lyrics: 'lyrics', tags: 'tags', backup: 'archive', unzip: 'unpack', phone: 'phone', clear: 'clean', diff: 'compare', playlist: 'csv', listenbrainz: 'radio', smart: 'smart',
+const TOOLS = {check: 'checkup', missing: 'gaps', dedupe: 'double', lyrics: 'lyrics', tags: 'tags', backup: 'archive', unzip: 'unpack', phone: 'phone', clear: 'clean', diff: 'compare', playlist: 'csv', listenbrainz: 'radio', smart: 'smart',
   rule: 'smart', lacking: 'missing', changed: 'changed', covers: 'image', clean: 'leftover', 'share-acoustid': 'fingerprint', 'share-musicbrainz': 'collection', concert: 'concert', listens: 'plays', mix: 'mix'};
 export const field = (id, label, hint = '', more = {}) => html`<div class="field"><label for="${id}">${label}</label><input type="text" id="${id}" ${attributes(more)}>${hint ? html`<p class="muted">${hint}</p>` : nothing}</div>`;
 export const choice = (id, label, options, hint) => html`<div class="field"><label for="${id}">${label}</label><select id="${id}">${options.map(([v, t]) => html`<option value="${v}">${t}</option>`)}</select><p class="muted">${hint}</p></div>`;
@@ -94,7 +94,7 @@ export const tool = (id, title, about, options, label, more = '') => keyed(id, h
   <button class="btn" data-variant="outline" ?disabled=${live(!!busy())}>${label}${ofRow(label, title)}</button></form>`);
 export const rare = (id, title, ...fields) => html`<details class="more" data-fold="${id}" ?open=${live(unfolded.has(id))}><summary>More options${ofRow('', title)}</summary><div class="pair">${fields}</div></details>`;
 export const lastOf = name => state.results?.[name] ? html` <a class="inline" href="${RESULTS[name]}">See the last result</a>` : nothing;
-export const isBackup = ({name}) => name.endsWith('.zip');
+const isBackup = ({name}) => name.endsWith('.zip');
 export const isAlbumList = ({name}) => name === 'albums.csv';
 export const ofLibrary = file => isBackup(file) || isAlbumList(file) || /^missing\.(csv|m3u8)$/.test(file.name);
 export const files = (which, about) => section('Files made here', about, state.files.filter(which).map(file => {
