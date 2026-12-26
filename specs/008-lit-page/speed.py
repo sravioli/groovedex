@@ -1,31 +1,25 @@
 """Times the page with made-up albums in Chromium: `uv run python specs/008-lit-page/speed.py [ALBUMS]`. Needs Node."""
 
-import http.server
 import json
 import shutil
 import subprocess
 import sys
-import tempfile
-import threading
-import time
 from pathlib import Path
 
 ROOT = Path(__file__).parents[2]
 sys.path[:0] = [str(ROOT / "tests"), str(ROOT / "src")]
 
+from page_browser import chromium, serve  # noqa: E402
 from test_accessibility import MUSIC, RECENT, STATE  # noqa: E402
 from test_redraw import BROWSER  # noqa: E402
-
-from groovedex import ui  # noqa: E402
 
 COUNT = int(sys.argv[1]) if len(sys.argv) > 1 else 3000
 ROUNDS = 5
 LIMITS = {"search": 110, "clear": 110, "nothing new": 110}  # All others: 330.
 ALBUMS = [STATE["albums"][0] | {"id": i, "album": f"{('Blue', 'Night', 'River', 'Stone')[i % 4]} {i}", "artist": f"Artist {i * 7919 % max(1, COUNT // 4):04d}", "artistId": None,
                                 "year": 1960 + i * 31 % 65, "folder": f"/lib/{i}"} for i in range(1, COUNT + 1)]
-ANSWER = json.dumps(STATE | {"albums": ALBUMS, "settings": {"path": "/c", "auto": False, "values": {"library": "/lib", "source": "/in"}},
-                             "job": STATE["job"] | {"running": False, "waiting": [], "request": None}}).encode()
-ANSWERS = {"/api/state": ANSWER, "/api/recent": json.dumps(RECENT).encode(), "/api/discover": json.dumps(MUSIC).encode()}
+ANSWERS = {"/cover": "none", "/api/recent": RECENT, "/api/discover": MUSIC, "/api/state": STATE | {"albums": ALBUMS, "settings": {"path": "/c", "auto": False, "values": {"library": "/lib", "source": "/in"}},
+                             "job": STATE["job"] | {"running": False, "waiting": [], "request": None}}}
 DRIVER = """
 const [, port, url, rounds] = process.argv, wait = ms => new Promise(go => setTimeout(go, ms));
 const tab = (await (await fetch(`http://127.0.0.1:${port}/json`)).json()).find(one => one.type === 'page');
@@ -53,41 +47,10 @@ process.exit(0);
 """
 
 
-class Page(http.server.BaseHTTPRequestHandler):
-    def do_GET(self):  # noqa: N802
-        path = self.path.split("?")[0]
-        name, kind = ui.PAGE_FILES.get(path, ("", "application/json"))
-        body = (ui.PAGE / name).read_bytes() if name else ANSWERS.get(path, b"{}")
-        self.send_response(404 if path == "/cover" else 200)
-        for key, value in (("Content-Type", kind), ("Content-Length", len(body)), ("Content-Security-Policy", ui.POLICY)):
-            self.send_header(key, str(value))
-        self.end_headers()
-        self.wfile.write(body)
-
-    do_POST = do_GET  # noqa: N815
-
-    def log_message(self, *_):
-        pass
-
-
 if not BROWSER or not shutil.which("node"):
     sys.exit("This needs Chromium and Node.")
-server = http.server.ThreadingHTTPServer(("127.0.0.1", 0), Page)
-threading.Thread(target=server.serve_forever, daemon=True).start()
-with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as profile:
-    browser = subprocess.Popen([BROWSER, "--headless=new", "--no-sandbox", f"--user-data-dir={profile}", "--remote-debugging-port=0", "--window-size=1440,1000", "about:blank"],
-                               stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
-    try:
-        port, until = Path(profile, "DevToolsActivePort"), time.monotonic() + 20
-        while not (port.exists() and port.read_text()):
-            if time.monotonic() > until:
-                sys.exit("Chromium did not start.")
-            time.sleep(0.05)
-        took = json.loads(subprocess.run(["node", "--input-type=module", "-e", DRIVER, port.read_text().split()[0], f"http://127.0.0.1:{server.server_address[1]}/#library", str(ROUNDS)],
-                                         stdout=subprocess.PIPE, text=True, timeout=120, check=True).stdout)
-    finally:
-        browser.terminate()
-        browser.wait()
+with serve(ANSWERS) as url, chromium(BROWSER, "--window-size=1440,1000") as port:
+    took = json.loads(subprocess.run(["node", "--input-type=module", "-e", DRIVER, port, f"{url}#library", str(ROUNDS)], stdout=subprocess.PIPE, text=True, timeout=120, check=True).stdout)
 print(f"{COUNT} albums, {ROUNDS} rounds, milliseconds until painted")
 over = False
 for step, times in took.items():

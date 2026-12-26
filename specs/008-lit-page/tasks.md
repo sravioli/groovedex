@@ -20,7 +20,7 @@ broken before goes to `specs/008-lit-page/found.md` (FR-008).
 **Purpose**: know how the page is, to compare with later.
 
 - [x] T001 Time the page with 3000 albums, in `specs/008-lit-page/speed.py`, and write the times to `specs/008-lit-page/quickstart.md`
-- [ ] T002 Write `specs/008-lit-page/pictures.py`: it opens each section, tab and dialog, the player, the lyrics, the setup and the two error screens in Chromium, with the made-up answers of `tests/test_accessibility.py`, a fixed clock and no motion. It saves a picture of each in light and dark, at 1440, 850 and 390 px, and once what a screen reader gets (the accessibility tree of Chromium) as text, to a folder outside the repository. Then it names what differs from an earlier folder. Run it twice without a change: nothing may differ. Keep the first run as "before"
+- [x] T002 Write `specs/008-lit-page/pictures.py`: it opens each section, tab and dialog, the player, the lyrics, the setup and the two error screens in Chromium, with the made-up answers of `tests/test_accessibility.py`, a fixed clock and no motion. It saves a picture of each in light and dark, at 1440, 850 and 390 px, and once what a screen reader gets (the accessibility tree of Chromium) as text, to a folder outside the repository. Then it names what differs from an earlier folder. Run it twice without a change: nothing may differ. Keep the first run as "before"
 
 ---
 

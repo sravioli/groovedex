@@ -46,13 +46,18 @@ def test_the_country_of_the_first_artist():
 
 @pytest.fixture(scope="module")
 def plugin():
-    before = Item._types
+    before, there, known = Item._types, {field: MediaFile.__dict__[field] for field in more_tags.MEDIA if field in MediaFile.__dict__}, set(Item._media_fields)
+    for field in there:  # A field can be added only once, and a test before this one may have loaded the plugin.
+        delattr(MediaFile, field)
     Item._types = before | more_tags.MoreTagsPlugin.item_types  # As beets does when it loads plugins.
     yield more_tags.MoreTagsPlugin()
     Item._types = before
-    for field in more_tags.MEDIA:  # A field can be added only once, and tests in parallel may come back to this file.
+    Item._media_fields.clear()
+    Item._media_fields.update(known)
+    for field in more_tags.MEDIA:
         delattr(MediaFile, field)
-        Item._media_fields.discard(field)
+        if field in there:
+            setattr(MediaFile, field, there[field])
 
 
 def test_beets_gets_them_with_the_match(plugin):
