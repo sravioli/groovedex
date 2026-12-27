@@ -75,7 +75,7 @@ one commit on `lit`; one that touches `draw()`, `page/grid.js`, `page/library.js
 **Independent test**: quickstart 4.
 
 - [X] T022 [US3] Write `DESIGN.md` in the root with `/impeccable document`, from the page as it is: colors, sizes, distances, parts, icons, motion, feel. Move the sections "Icons", "Buttons and lists", "Motion", "Words" and the list of bans out of `UI.md` into it, and lead from one to the other. The rules of "Everyone can use it" stay in `UI.md`, as they are tested; `DESIGN.md` only leads there
-- [ ] T023 [US3] **The maintainer decides on each ban** (zoom and tilt, rows that lift, glows, gradients, blur, a bounce that one can count, cards one after another, numbers that count up, colors from covers, sparkles), and approves `DESIGN.md`. Write the decisions into it
+- [X] T023 [US3] **The maintainer decides on each ban** (zoom and tilt, rows that lift, glows, gradients, blur, a bounce that one can count, cards one after another, numbers that count up, colors from covers, sparkles), and approves `DESIGN.md`. Write the decisions into it
 
 ---
 

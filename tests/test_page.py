@@ -1475,6 +1475,21 @@ def test_files_that_came_along_among_the_replaced_ones(person, monkeypatch):
     assert asked[0][-2:] == ["--restore=Art/Alb/1.flac", "--restore=Art/Alb/Scans/back.jpg"]
 
 
+def test_a_replaced_cover_of_an_album_that_musicbrainz_knows(person):
+    root, db = person / "lib", config.organizer_library_db(person / "lib")
+    noise(root / "Art/Alb/1.flac", title="One", album="Alb", albumartist="Art", track=1)
+    (root / "Art/Alb/cover.jpg").touch()
+    library = open_library(root, db)
+    album = library.add_album([Item.from_path(os.fsencode(root / "Art/Alb/1.flac"))])
+    album.mb_albumid = "5b11f4ce-a62d-471e-81fc-a69a8278c7da"
+    album.store()
+    replaced.keep(root / "Art/Alb/cover.jpg", root, replaced.replaced_dir(db), cover=True, album=album.mb_albumid)
+    site = opened(person)
+    [row] = site.replaced()
+    assert (row["artist"], row["album"], [file["title"] for file in row["files"]]) == (album.albumartist, "Alb", ["Cover"])
+    assert site.state()["replaced"] == [row]  # What the whole page is made from.
+
+
 def test_design_md_has_the_colors_of_the_page():
     said = dict(re.findall(r'^  ([\w-]+): "((?:#|oklch).*)"$', (Path(__file__).parents[1] / "DESIGN.md").read_text(), re.M))
     css = (ui.PAGE / "vendor/basecoat.css").read_text() + (ui.PAGE / "page.css").read_text()

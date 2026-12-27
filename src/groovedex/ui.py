@@ -611,7 +611,7 @@ class Site:
         library = self.open_library() if others else None
         for path, home in others.items():
             entry = record[str(path.relative_to(folder))]
-            of = next(iter(library.albums([MatchQuery("mb_albumid", entry["album"])])), None) if library and entry.get("album") else None
+            of = next(iter(library.albums(MatchQuery("mb_albumid", entry["album"]))), None) if library and entry.get("album") else None
             with suppress(FileNotFoundError):
                 stat = path.stat()
                 album = albums.setdefault(home, {
