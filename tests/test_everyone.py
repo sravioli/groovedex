@@ -3,11 +3,14 @@
 import fcntl
 import json
 import os
+import re
 import shutil
 
 import pytest
 from page_browser import BROWSER, tour
 from page_scenes import SCENES, SERVERS
+
+from groovedex import ui
 
 pytestmark = pytest.mark.skipif(not BROWSER or not shutil.which("node"), reason="needs Chromium and Node")
 
@@ -172,8 +175,11 @@ await press('Enter'); await enter('[data-edit]'); await press('Escape'); await t
 await js('const real = window.setTimeout; window.timers = []; window.setTimeout = (work, time, ...more) => { timers.push(time); return real(work, time, ...more); };');
 await enter('[data-ok]'); await tell('undo'); found.undo.push(await js("return [...document.querySelectorAll('#notice button')].map(b => b.innerText).join() + ' ' + timers.includes(8000);"));
 await enter('[data-hush]'); found.undo.push(await js("return document.getElementById('notice').matches(':popover-open');"));
+await tell('undo closed'); await enter('#theme'); await tell('theme');
+await js("document.querySelector('[data-tags]').closest('.menu').open = true;"); await enter('[data-tags]'); await tell('entry');
 await enter('[data-playalbum]'); await tell('play'); await enter('#player-lyrics'); await tell('lyrics'); found.lyrics.push(await js("return document.querySelector('#lyrics [lang]').lang;")); await press('Tab'); await press('Escape'); await tell('lyrics closed');
 await enter('[data-closeplayer]'); await tell('player closed');
+await js("location.hash = '#settings';"); await enter('nav.tabs a:nth-child(3)'); await tell('tab');
 return found;
 """
 
@@ -182,11 +188,11 @@ def test_the_focus_goes_where_the_person_is_and_what_changes_is_said():
     found, wrong = tour({"idle library": SCENES["idle library"]}, SERVERS, STEPS)
     assert not wrong, wrong
     assert found["idle library"] == {
-        "skip": ["MAIN#view Library", "#library"], "inbox": ["MAIN#view Inbox", "#inbox"], "match": ["MAIN#view Which release is this?", "#match/%2Fin%2FSix", "3 releases found"],
+        "skip": ["H1 Library", "#library"], "inbox": ["H1 Inbox", "#inbox"], "match": ["H1 Which release is this?", "#match/%2Fin%2FSix", "3 releases found"],
         "back": ["A Choose a match", "#inbox"], "search": ["INPUT#find Search albums, songs or genres", "#library", "1 album"], "nothing": ["INPUT#find Search albums, songs or genres", "#library", "Nothing fits “zzzz”"],
-        "all": ["INPUT#find Search albums, songs or genres", "#library", "3 albums"], "album": ["MAIN#view Showbiz", "#album/1"], "menu": ["SUMMARY More", "#album/1"], "edit": ["SUMMARY More", "#album/1"],
-        "undo": ["BUTTON Undo", "#album/1", "“Uno” is hidden", "Undo,Close false", False],
-        "play": ["BUTTON Stop", "#album/1", "Playing: Uno by Muse, 16/44.1"], "lyrics": ["DIV#lyrics Lyrics", "#album/1", "it"], "lyrics closed": ["BUTTON#player-lyrics Lyrics", "#album/1"], "player closed": ["MAIN#view Showbiz", "#album/1"]}
+        "all": ["INPUT#find Search albums, songs or genres", "#library", "3 albums"], "album": ["H1 Showbiz", "#album/1"], "menu": ["SUMMARY More", "#album/1"], "edit": ["SUMMARY More", "#album/1"],
+        "undo": ["BUTTON Undo", "#album/1", "“Uno” is hidden", "Undo,Close false", False], "undo closed": ["H1 Showbiz", "#album/1"], "theme": ["BUTTON#theme Switch between light and dark", "#album/1", "Dark"], "entry": ["SUMMARY More", "#album/1"], "tab": ["A Phone and server", "#settings/devices"],
+        "play": ["BUTTON Stop", "#album/1", "Playing: Uno by Muse, 16/44.1"], "lyrics": ["DIV#lyrics Lyrics", "#album/1", "it"], "lyrics closed": ["BUTTON#player-lyrics Lyrics", "#album/1"], "player closed": ["MAIN#view Library", "#album/1"]}
 
 
 # Each option in Settings, by hand: it works at once, stays after a reload, and has nothing to do with "Save".
@@ -216,3 +222,36 @@ def test_the_options_in_settings_work_at_once_and_stay():
     assert found["button"][:4] == [False, black, False, "24px"] and found["button"][6] == ",more,none,150"
     assert found["reload"][:4] == [False, black, False, "24px"] and found["reload"][6] == ",more,none,150"
     assert found["full"][:4] == [False, grey, True, "16px"] and found["after"][2] is False
+
+
+def test_the_sliders_show_how_far_they_are_with_forced_colors():
+    forced = (ui.PAGE / "page.css").read_text().split("@media(forced-colors:active){")[1].split("\n}")[0]
+    for track in ("-moz-range-track", "-webkit-slider-runnable-track"):  # A browser hides its gradient then. One rule each: it drops a whole rule with a name that it does not know.
+        assert re.search(rf"^  \.input\[type=range\]::{track}\{{[^}}]*forced-color-adjust:none;[^}}]*var\(--slider-value\)", forced, re.M), track
+
+
+# The other scenes are without motion: here a dialog moves in, and must arrive.
+ARRIVE = r"""
+const found = {};
+for (const width of [1440, 390]) {
+  await look(width, 'dark', {'prefers-reduced-motion': 'no-preference'}); await wait(400);
+  found[width] = await js(`const box = document.querySelector('dialog[open]'), at = box.getBoundingClientRect(); return [getComputedStyle(box).transform, at.left >= 0 && at.right <= innerWidth && at.top >= 0 && at.bottom <= innerHeight, box.scrollWidth <= box.clientWidth];`);
+}
+return found;
+"""
+
+
+def test_a_dialog_that_moves_in_ends_whole_on_the_screen():
+    names = ["log", "problems", "edit"]
+    found, wrong = tour({name: SCENES[name] for name in names}, SERVERS, ARRIVE)
+    assert not wrong, wrong
+    assert found == {name: {width: ["none", True, True] for width in ("1440", "390")} for name in names}
+
+
+def test_what_a_screen_reader_needs_to_say_it():
+    page = (ui.PAGE / "index.html").read_text()
+    assert 'id="alarm" class="sr-only" aria-live="assertive"' in page  # Orca with Firefox does not read a `role="alert"` that is filled later.
+    boxes = (ui.PAGE / "boxes.js").read_text()
+    for name in re.findall(r'aria-describedby="([\w-]+)"', page):
+        assert f'id="{name}"' in page + boxes, name
+    assert "<main id=\"view\" tabindex=\"-1\">" in page  # Without a name: the heading gets the focus and says it.

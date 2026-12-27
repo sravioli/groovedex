@@ -151,7 +151,10 @@ even AAA does not reach every person. So a report that someone cannot use someth
 - Each button and field has a name of its own that begins with what is seen. `item()` adds the album or song to it.
 - The page has one `h1`, and headings in order. The parts of the page are `nav`, `main`, `section`.
 - Use the element of HTML that does the job. ARIA only for what HTML cannot say: no ARIA is better than bad ARIA.
-- What changes without a press is said through `#live`, and errors through `#alarm`, once and briefly.
+- After a change of page the focus goes to its heading (`h1`), or to the link one came from: `land()` in `page.js`. A pressed tab keeps it. Not to
+  `#view`: Orca says nothing when the focus goes from something in it to `#view` itself.
+- What changes without a press is said through `#live`, and errors through `#alarm`, once and briefly. `#alarm` has
+  `aria-live="assertive"` and no role: Orca with Firefox does not read a `role="alert"` that gets its text later.
 - An error names the field, says what is wrong and how to put it right, and keeps what was typed.
 - What deletes can be undone or asks first.
 - Plain words. Explain FLAC, slskd, ReplayGain and the like where they first matter.
@@ -178,9 +181,10 @@ never stand in for them: the page is accessible with none of them touched.
 
 ### Not met yet
 
-Found on 2026-12-26. Whoever repairs one takes it off this list. New work must not add to it.
+Last changed on 2026-12-27. Whoever repairs one takes it off this list. New work must not add to it.
 
-- Nobody has used the page with a screen reader. The tests check names, not how it is to use.
+- No person who uses a screen reader each day has tried the page. Orca with Firefox was tried by a script, without a voice
+  (`specs/009-polish/findings.md`). NVDA, VoiceOver and Zen were not tried.
 
 ## Words
 

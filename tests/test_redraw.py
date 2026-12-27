@@ -95,7 +95,7 @@ for (const [path, order] of [[one, [two, one]], [one, [one, two]], [two, [two, o
   found[`${Object.keys(found).length} moved`] = document.activeElement === button;
 }
 // Its row is gone: not to the button of the next row, nor to the start of the page.
-$(`[data-spectrum="${one}"]`).focus(); await news([two]); await until('one row', () => paths() === two); found.gone = document.activeElement === $('#view');
+$(`[data-spectrum="${one}"]`).focus(); await news([two]); await until('one row', () => paths() === two); found.gone = document.activeElement === $('#view h1');
 document.title = JSON.stringify(found);
 """
 

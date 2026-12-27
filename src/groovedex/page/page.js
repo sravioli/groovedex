@@ -148,6 +148,12 @@ function settle(before) {
 async function close(row) {
   if (row?.matches('.item')) await move(row, [{height: `${row.offsetHeight}px`, overflow: 'clip'}, {height: 0, paddingBlock: 0, marginBottom: '-12px', borderWidth: 0, opacity: 0, overflow: 'clip'}], 180);
 }
+// To the start of the page: its heading. A screen reader (Orca) says nothing when the focus goes from something in #view to #view itself.
+function land() {
+  const heading = $('view').querySelector('h1');
+  if (heading) heading.tabIndex = -1;
+  (heading || $('view')).focus({preventScroll: true});
+}
 // Between the lists and an album its cover moves, and nothing else. Redraws wait: they would end it.
 let morphing = null;
 async function go(from, to) {
@@ -236,8 +242,8 @@ export function draw() {
     const first = !place, left = place;
     place = location.hash || '#library';
     const name = $('view').querySelector('h1')?.textContent || 'groovedex';
-    document.title = `${name} · groovedex`; $('view').ariaLabel = name; // Said when the page gets the focus.
-    if (!first) { scrollTo(0, top); const link = deeper ? [...$('view').querySelectorAll(`a[href=${JSON.stringify(left)}]:not([tabindex])`)].find(a => !a.closest('[data-away]')) : null; link?.closest('.group')?.removeAttribute('inert'); (link || $('view')).focus({preventScroll: true}); }
+    document.title = `${name} · groovedex`;
+    if (!first) { scrollTo(0, top); const link = deeper ? [...$('view').querySelectorAll(`a[href=${JSON.stringify(left)}]:not([tabindex])`)].find(a => !a.closest('[data-away]')) : null; link?.closest('.group')?.removeAttribute('inert'); if (link) link.focus({preventScroll: true}); else if (!chosen()?.matches(':focus')) land(); }
     if (page === 'library') loadPictures();
     if (page === 'discover' && !state.setup) loadMusic();
     if (location.hash === '#inbox/folders' && !state.setup) loadImported();
@@ -254,7 +260,7 @@ function keepFocus(change) {
   const old = document.activeElement, at = old?.selectionStart;
   change();
   if (!old || old === document.body || old === document.activeElement) return;
-  if (!old.isConnected) return $('view').focus({preventScroll: true}); // It is gone: go on from the page, not from its start.
+  if (!old.isConnected) return land(); // It is gone: go on from the page, not from its start.
   old.focus({preventScroll: true});
   if (at != null && old.setSelectionRange) try { old.setSelectionRange(at, at); } catch {} // Not every input has a caret.
 }
@@ -338,13 +344,15 @@ export function say(message, undo, bad = false) {
   const box = $('notice');
   undoing = undo;
   $(bad ? 'alarm' : 'live').textContent = ''; $(bad ? 'alarm' : 'live').textContent = message;
-  render(html`${icon(bad ? 'alert' : 'done')}<span class="${bad ? 'bad' : ''}">${message}</span>${undo ? button('Undo', 'outline', {'data-undo': true}) : nothing}${bad || undo ? button('Close', 'ghost', {'data-hush': true}) : nothing}`, box);
+  render(html`${icon(bad ? 'alert' : 'done')}<span id="said" class="${bad ? 'bad' : ''}">${message}</span>${undo ? button('Undo', 'outline', {'data-undo': true}) : nothing}${bad || undo ? button('Close', 'ghost', {'data-hush': true}) : nothing}`, box);
   box.hidePopover(); box.showPopover(); // On top, also of an open dialog.
   move(box, [{opacity: 0, transform: 'translateY(8px)'}, {opacity: 1, transform: 'none'}], 180);
   lasting = bad || !!undo; box.toggleAttribute('data-stays', lasting); quiet(); // Not `:has(button)` in the CSS: Firefox would look again at each button of the page.
   // What was pressed is gone: Undo would be far away for the keyboard.
-  if (undo && typed && [document.body, $('view')].includes(document.activeElement)) box.querySelector('[data-undo]').focus();
+  if (undo && typed && [document.body, $('view'), $('view').querySelector('h1')].includes(document.activeElement)) box.querySelector('[data-undo]').focus();
 }
+// By its own buttons: the focus would go away with them.
+function closeNotice() { const had = $('notice').contains(document.activeElement); $('notice').hidePopover(); if (had) land(); }
 // A message leaves after a while, but not an error or one with Undo, nor while the person is on it.
 let lasting = false;
 function quiet() { clearTimeout(hush); if (!lasting) hush = setTimeout(() => $('notice').hidePopover(), 8000); }
@@ -613,7 +621,10 @@ document.addEventListener('click', async event => {
   pressed = false; choosing = 0; // What the click does is drawn at once.
   if (event.target.tagName === 'DIALOG') { if (downOutside && outside(event.target, event)) event.target.close(); return; }
   const b = event.target.closest('button');
-  for (const menu of document.querySelectorAll('.menu[open]')) if (b || event.target.closest('.menu a') || !menu.contains(event.target)) menu.open = false;
+  for (const menu of document.querySelectorAll('.menu[open]')) if (b || event.target.closest('.menu a') || !menu.contains(event.target)) {
+    if (b && menu.contains(document.activeElement)) menu.querySelector('summary').focus({preventScroll: true}); // Its entry is gone with it.
+    menu.open = false;
+  }
   if (event.target.closest('a[href="#discover"]') && !disco?.groups) { set.disco(null); draw(); } // Away from a search.
   if (event.target.closest('a[href^="#"]')) hideLyrics(); // Also to the page that is under them.
   if (!b) return;
@@ -625,8 +636,8 @@ document.addEventListener('click', async event => {
   else if ('problems' in d) openProblems();
   else if (d.autolog) hold(b, async () => { try { oldLog = await call(`/api/auto-log?id=${d.autolog}`) || 'systemd no longer keeps this log.'; drawJob(job); openLog(); } catch (error) { fail(error.message); } });
   else if ('done' in d) { closed = true; drawJob(job); }
-  else if ('undo' in d) { $('notice').hidePopover(); undoing?.(); }
-  else if ('hush' in d) $('notice').hidePopover();
+  else if ('undo' in d) { closeNotice(); undoing?.(); }
+  else if ('hush' in d) closeNotice();
   else if ('refresh' in d) hold(b, async () => { if (await load()) say('The list is up to date'); });
   else if ('options' in d) { await openOptions(); draw(); }
   else if (d.copy) { try { await navigator.clipboard.writeText(d.copy); say(d.said); } catch { fail('The browser did not allow copying'); } }
@@ -838,12 +849,13 @@ document.addEventListener('keydown', event => {
   if (step) { event.preventDefault(); $('audio').currentTime = Math.max(0, $('audio').currentTime + step); }
 });
 // The address stays: it chooses the section.
-$('skip').addEventListener('click', event => { event.preventDefault(); $(lyrics ? 'lyrics' : 'view').focus(); });
+$('skip').addEventListener('click', event => { event.preventDefault(); if (lyrics) $('lyrics').focus(); else { scrollTo(0, 0); land(); } });
 $('log').addEventListener('close', () => { oldLog = null; drawJob(job); });
 // On a phone, "Save" stays above the bars. Where they would cover too much of a small window, or with large text, they stand at the top instead.
 const measureBars = () => { const high = $('side').offsetHeight, root = document.documentElement, tall = high > innerHeight * .4; root.toggleAttribute('data-tall', tall); root.style.setProperty('--below', `${tall ? 0 : high}px`); };
 new ResizeObserver(measureBars).observe($('side'));
 addEventListener('resize', measureBars);
+document.addEventListener('click', event => { if (event.target.closest('#theme')) $('live').textContent = document.documentElement.classList.contains('dark') ? 'Dark' : 'Light'; }); // After the one in looks.js.
 document.addEventListener('looks', () => { measureBars(); draw(); });
 setInterval(look, 5000);
 setInterval(() => { if (state?.automatic && !document.hidden && !busy()) load(); }, 60000); // The timer imports without this page.

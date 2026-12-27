@@ -131,19 +131,19 @@
 <main id="view" tabindex="-1"><p class="muted">Reading the library…</p></main>
 <input type="file" id="csv" accept=".csv" hidden> <!-- Not in `view`: a redraw while the person chooses would lose the file. -->
 <div id="lyrics" role="main" aria-label="Lyrics" tabindex="-1" hidden></div>
-<div id="notice" role="region" aria-label="Message" popover="manual"></div>
+<div id="notice" role="region" aria-labelledby="said" popover="manual"></div>
 <p id="live" class="sr-only" role="status"></p>
-<p id="alarm" class="sr-only" role="alert"></p>
+<p id="alarm" class="sr-only" aria-live="assertive"></p>
 <dialog id="ask" class="box small" aria-labelledby="ask-title" aria-describedby="ask-about"></dialog>
-<dialog id="options" class="box small" aria-labelledby="options-title"></dialog>
-<dialog id="songs" class="box middle" aria-labelledby="songs-title"></dialog>
-<dialog id="edit" class="box middle" aria-labelledby="edit-heading"></dialog>
-<dialog id="covers" tabindex="-1" class="box middle" aria-labelledby="covers-title"></dialog>
-<dialog id="tags" class="box" aria-labelledby="tags-title"></dialog>
-<dialog id="problems" class="box middle" aria-labelledby="problems-title"></dialog>
-<dialog id="scans" class="box middle" aria-labelledby="scans-title"></dialog>
-<dialog id="spectrum" class="box" aria-labelledby="spectrum-title"></dialog>
-<dialog id="log" aria-labelledby="log-title">
+<dialog id="options" class="box small" aria-labelledby="options-title" aria-describedby="options-about"></dialog>
+<dialog id="songs" class="box middle" aria-labelledby="songs-title" aria-describedby="songs-about"></dialog>
+<dialog id="edit" class="box middle" aria-labelledby="edit-heading" aria-describedby="edit-about"></dialog>
+<dialog id="covers" tabindex="-1" class="box middle" aria-labelledby="covers-title" aria-describedby="covers-about"></dialog>
+<dialog id="tags" class="box" aria-labelledby="tags-title" aria-describedby="tags-about"></dialog>
+<dialog id="problems" class="box middle" aria-labelledby="problems-title" aria-describedby="problems-about"></dialog>
+<dialog id="scans" class="box middle" aria-labelledby="scans-title" aria-describedby="scans-about"></dialog>
+<dialog id="spectrum" class="box" aria-labelledby="spectrum-title" aria-describedby="spectrum-about"></dialog>
+<dialog id="log" aria-labelledby="log-title" aria-describedby="log-about">
   <header><div><h2 id="log-title">Log</h2><p class="muted" id="log-about"></p></div><button class="btn" data-variant="ghost" data-close>Close</button></header>
   <pre id="lines" tabindex="0"></pre>
   <footer><button class="btn" data-variant="outline" data-stop></button></footer>

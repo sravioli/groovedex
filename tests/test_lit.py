@@ -174,7 +174,7 @@ window.fetch = real; $('[data-refresh]').click(); await until('that it is back',
 // The box of a task keeps the button that has the focus, and the focus goes on to the page once that one goes.
 await fetch('/start'); dispatchEvent(new Event('focus')); await until('the task', () => $('#activity [data-stop]')); const stop = $('#activity [data-stop]'); stop.focus();
 await fetch('/more'); await until('its news', () => $('#activity .queue').textContent.startsWith('2 of 3')); found.stays = $('#activity [data-stop]') === stop && document.activeElement === stop;
-await fetch('/end'); await until('its end', () => $('#activity [data-done]')); found.focus = document.activeElement === $('#view'); $('#activity [data-done]').click(); found.closed = $('#activity').hidden;
+await fetch('/end'); await until('its end', () => $('#activity [data-done]')); found.focus = document.activeElement === $('#view h1'); $('#activity [data-done]').click(); found.closed = $('#activity').hidden;
 document.title = JSON.stringify(found);
 """
 

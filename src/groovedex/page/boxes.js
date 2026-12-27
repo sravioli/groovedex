@@ -33,7 +33,7 @@ export function openProblems() {
     if (file === text || /^[\da-f]{8}(-[\da-f]{4}){3}-[\da-f]{12}$/.test(file)) return html`<li>${text || file}</li>`;
     const parts = file.split('/').map(part => part.trim()).filter(Boolean), name = parts.pop() || file;
     return html`<li><b>${name.replace(/\.\w{2,4}$/, '').replace(/^[\d-]+ - /, '')}</b> <span class="muted">${[parts.slice(-2).join(' · '), text].filter(Boolean).join(': ')}</span></li>`; };
-  render(html`<header><h2 id="problems-title">${plural(troubled(), 'problem')}</h2><p class="muted">What did not go well in the last task.</p></header>
+  render(html`<header><h2 id="problems-title">${plural(troubled(), 'problem')}</h2><p class="muted" id="problems-about">What did not go well in the last task.</p></header>
     ${problemGroups().map(([title, g]) => html`<section><h3>${title} <small class="muted">${g.files.size}</small></h3><p class="muted">${g.about}</p><ul>${[...g.files].map(line)}</ul></section>`)}
     <footer>${shut('outline')}</footer>`, cleared($('problems')));
   $('problems').showModal();
@@ -45,7 +45,7 @@ export function openSpectrum(path) {
   if (!s) return;
   const rate = parseFloat(s.quality.split('/')[1]) || 44.1, cut = stops(s.notes), box = $('spectrum');
   const about = !cut ? `${upper(s.notes.join('; '))}.` : `${cut < rate / 4 * 1.05 ? 'The top half is empty: the' : 'The'} sound stops at ${cut} kHz, but a ${rate} kHz file has room up to ${rate / 2} kHz. It was probably ${/lossy/.test(s.notes.join()) ? 'made from a lossy file' : 'converted from a smaller file'}, so it takes more space without sounding better.`;
-  render(html`<header><h2 id="spectrum-title">${`Spectrum of “${s.title}”`}</h2><p class="muted">Up to a minute of the song. Height is pitch, brightness is loudness.</p></header>
+  render(html`<header><h2 id="spectrum-title">${`Spectrum of “${s.title}”`}</h2><p class="muted" id="spectrum-about">Up to a minute of the song. Height is pitch, brightness is loudness.</p></header>
     <div class="plot"><div><span>${`${rate / 2} kHz`}</span><span>${`${rate / 4} kHz`}</span><span>0</span></div><p class="muted" role="status">Drawing the spectrum…</p><img alt="" src="/spectrum?path=${encodeURIComponent(path)}"></div><p>${about}</p>
     <footer>${shut()}${s.ok ? nothing : button('It’s fine', 'outline', {'data-ok': path})}${searchFor(s.search)}${hasKey() ? copyOf(s) : nothing}</footer>`, cleared(box));
   box.showModal();
@@ -54,7 +54,7 @@ export function openSpectrum(path) {
 export async function openScans(id) {
   const a = state.albums.find(a => a.id === id), box = $('scans');
   if (!a) return;
-  const show = content => render(html`<header><h2 id="scans-title">${`Back cover and booklet of “${a.album}”`}</h2><p class="muted">From the Cover Art Archive</p></header>${content}<footer>${shut()}</footer>`, box);
+  const show = content => render(html`<header><h2 id="scans-title">${`Back cover and booklet of “${a.album}”`}</h2><p class="muted" id="scans-about">From the Cover Art Archive</p></header>${content}<footer>${shut()}</footer>`, box);
   cleared(box); show(ghosts('Asking the Cover Art Archive…'));
   const mine = box.dataset.of = String(id);
   box.showModal();
@@ -86,7 +86,7 @@ export function drawEdit() {
   const names = Object.keys(editing.before), byHand = names.filter(name => (s ? [s] : a.songs).some(s => s.edited.includes(name)));
   for (const name of names) form[`edit-${name}`] = editing.before[name];
   const more = name => ({value: editing.before[name], ...(['year', 'track', 'disc'].includes(name) ? {inputmode: 'numeric', pattern: '[0-9]+'} : {}), required: ['title', 'artist', 'album', 'albumartist'].includes(name)});
-  render(html`<header><h2 id="edit-heading">${`Edit “${a.album}”`}</h2><p class="muted">The files, the folder and the playlists follow. Your change stays when groovedex gets new tags or a better copy.</p></header>
+  render(html`<header><h2 id="edit-heading">${`Edit “${a.album}”`}</h2><p id="edit-about" class="muted">The files, the folder and the playlists follow. Your change stays when groovedex gets new tags or a better copy.</p></header>
     <form id="editor"><div class="field"><label for="edit-song">What to change</label><select id="edit-song"><option value="">The album</option>${a.songs.map(s => html`<option value="${s.id}" ?selected=${String(s.id) === editing.song}>${`${s.number || '?'}. ${s.title}`}</option>`)}</select></div>
     ${names.map(name => html`${field(`edit-${name}`, EDITS[name], name === 'genres' ? 'Separate them with a semicolon.' : byHand.includes(name) ? 'You changed this.' : '', more(name))}${byHand.includes(name) ? html`<div>${button('Take back', 'outline', {'data-takeback': name}, {off: busy(), name: EDITS[name]})}</div>` : nothing}`)}
     <footer>${shut('ghost', 'Cancel')}<button class="btn" ?disabled=${!!busy()}>${busy() ? 'groovedex is busy' : 'Save'}</button></footer></form>`, cleared($('edit')));
@@ -104,7 +104,7 @@ export async function openCovers(id) {
 export function drawCovers() {
   const a = state.albums.find(a => a.id === choosingCover.id), {list: found, error} = choosingCover, at = Date.now();
   if (!a) return $('covers').close();
-  render(html`<header><h2 id="covers-title">${`Cover of “${a.album}”`}</h2><p class="muted">The new one goes into the songs too. The old one goes to Replaced files.</p></header>
+  render(html`<header><h2 id="covers-title">${`Cover of “${a.album}”`}</h2><p class="muted" id="covers-about">The new one goes into the songs too. The old one goes to Replaced files.</p></header>
     ${error ? html`<p class="bad">${error}</p>` : !found ? ghosts('Looking for covers…') : found.length ? html`<div class="choices">${found.map(c => html`<div><img alt="Cover ${c.number}, from ${c.source}" src="/cover?candidate=${c.number}&at=${at}"><span class="muted">${`${c.width} × ${c.height} · ${c.source}`}</span>${button('Use this', 'outline', {'data-take': c.number}, {off: busy(), name: `cover ${c.number}, from ${c.source}`})}</div>`)}</div>` : html`<p class="muted">No source has a cover for this album.</p>`}
     <form id="own-cover">${field('cover-from', 'Your own', 'A file on this computer, or a link that starts with https.', {placeholder: '/home/…/cover.jpg', value: form['cover-from'], required: true})}<footer>${shut()}<button class="btn" ?disabled=${!!busy()}>${busy() ? 'groovedex is busy' : 'Use this file'}</button></footer></form>`, $('covers'));
 }
@@ -120,7 +120,7 @@ export function setImport(values) {
 // Until it is closed.
 export function openOptions() {
   const box = $('options'), before = options('import'), all = ready();
-  render(html`<header><h2 id="options-title">Import options</h2><p class="muted">For the next import only</p></header><div class="checks">${IMPORT.map(([id, title, about]) => html`<label><input class="input" type="checkbox" id="import-${id}" ?checked=${!!before[id]}><b>${title}</b>${about ? html`<span class="muted">${about}</span>` : nothing}</label>`)}</div>${field('import-lyrics-jobs', 'Songs at the same time, for lyrics', 'The lyrics sites limit requests, so keep it low.', {inputmode: 'numeric', pattern: '[1-9][0-9]?', placeholder: '4', value: before['lyrics-jobs'] ?? ''})}
+  render(html`<header><h2 id="options-title">Import options</h2><p class="muted" id="options-about">For the next import only</p></header><div class="checks">${IMPORT.map(([id, title, about]) => html`<label><input class="input" type="checkbox" id="import-${id}" ?checked=${!!before[id]}><b>${title}</b>${about ? html`<span class="muted">${about}</span>` : nothing}</label>`)}</div>${field('import-lyrics-jobs', 'Songs at the same time, for lyrics', 'The lyrics sites limit requests, so keep it low.', {inputmode: 'numeric', pattern: '[1-9][0-9]?', placeholder: '4', value: before['lyrics-jobs'] ?? ''})}
     <footer>${shut('ghost', 'Cancel')}${button('Keep for the next import', all.length ? 'outline' : 'primary', {'data-yes': true})}${all.length ? button(all.length === 1 ? 'Import 1 album' : `Import all ${all.length}`, 'primary', {'data-yes': true, 'data-import': JSON.stringify(all.flatMap(w => w.folders))}) : nothing}</footer>`, cleared(box));
   box.returnValue = '';
   box.showModal();
@@ -133,7 +133,7 @@ export function openTags(id) { tagged = answered('album', id)?.songs; if (!tagge
 export function drawTags(at = 0) {
   const {tags, versions} = tagged[at], cut = v => v.length > 300 ? `${v.slice(0, 300)}…` : v, unread = tags.some(t => t.file === null);
   const name = s => { const n = s.tags.filter(t => t.differs).length; return `${s.number || ''} ${s.title}${n ? ` (${plural(n, 'difference')})` : ''}`.trim(); };
-  render(html`<header><h2 id="tags-title">All tags</h2><p class="muted">What the file says, beside what groovedex knows. Each name can be searched for, such as year:1999.</p></header>
+  render(html`<header><h2 id="tags-title">All tags</h2><p class="muted" id="tags-about">What the file says, beside what groovedex knows. Each name can be searched for, such as year:1999.</p></header>
     <div class="field"><label for="tag-song">Song</label><select id="tag-song">${tagged.map((s, i) => html`<option value="${i}" ?selected=${i === at}>${name(s)}</option>`)}</select></div>
     ${versions.length ? html`<section><h3>Other versions in your library</h3><ul>${versions.map(v => html`<li><a class="inline" href="#album/${v.album_id}">${`${v.title}, ${by(v.album, v.artist)}`}</a></li>`)}</ul></section>` : nothing}
     ${unread ? html`<p class="warn">The file cannot be read.</p>` : nothing}<table><thead><tr><th scope="col">Tag</th><th scope="col">In the file</th><th scope="col">In groovedex</th></tr></thead>
@@ -154,7 +154,7 @@ export function drawSongs(at = 0) {
   const body = error ? html`<p class="bad">${error}</p>` : !list ? html`<p class="muted" role="status">Asking MusicBrainz…</p><div class="ghosts" aria-hidden="true">${Array(8).fill(html`<span class="line"></span>`)}</div>` : !x ? html`<p class="muted">MusicBrainz has no list of songs for it.</p>`
     : html`<table class="songs plain">${columns('Number', 'Title', 'Length')}<tbody>${x.tracks.map(([disc, number, title, seconds]) => html`<tr><td>${`${discs ? `${disc}-` : ''}${number}`}</td><td>${title}</td><td>${clock(seconds)}</td></tr>`)}</tbody></table>
       ${list.length > 1 ? html`<div class="field"><label for="edition">Edition</label><select id="edition">${list.map((o, i) => html`<option value="${i}" ?selected=${i === at}>${edition(o)}</option>`)}</select></div>` : nothing}`;
-  render(html`<header><h2 id="songs-title">${g.title}</h2><p class="muted">${[artist, g.date.slice(0, 4), x ? `${plural(x.tracks.length, 'song')}${total ? `, ${Math.round(total / 60)} min` : ''}` : ''].filter(Boolean).join(' · ')}</p></header>${body}
+  render(html`<header><h2 id="songs-title">${g.title}</h2><p class="muted" id="songs-about">${[artist, g.date.slice(0, 4), x ? `${plural(x.tracks.length, 'song')}${total ? `, ${Math.round(total / 60)} min` : ''}` : ''].filter(Boolean).join(' · ')}</p></header>${body}
     <footer>${shut()}${button('Copy the search words', 'ghost', {'data-copy': `${artist} ${g.title}`, 'data-said': 'Search words copied'})}${link('Open in MusicBrainz', x ? `https://musicbrainz.org/release/${encodeURIComponent(x.release)}` : `https://musicbrainz.org/release-group/${encodeURIComponent(g.id)}`)}
     ${hasKey() && g.mark !== 'have' ? button(disco.chosen.has(g.id) ? 'Do not select' : 'Select', 'primary', {'data-choose': g.id}) : nothing}</footer>`, $('songs'));
 }
