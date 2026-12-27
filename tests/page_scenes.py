@@ -1,5 +1,7 @@
 """Every section, dialog and state of the page, with made-up answers: for pictures, and for tests that look at all of them."""
 
+from urllib.parse import quote
+
 import test_accessibility as made
 
 IDLE = made.STATE["job"] | {"running": False, "waiting": [], "request": None, "stuck": [], "title": ""}
@@ -17,7 +19,7 @@ ANSWERS = {
     "/api/matches": {"matches": [made.release(at) for at in (1, 2, 3)], "song_list": "1. Uno", "unanswered": ["Discogs"]}, "/api/playlist": CHECKED, "/api/picture": "",
     "/api/discography": {"groups": made.DISCO["groups"], "time": 1e9}, "/api/artists": [one | {"exact": False} for one in made.RECENT], "/api/editions": [EDITION, EDITION | {"year": 2001}],
     "/api/covers": [{"number": 1, "source": "iTunes <i>", "width": 1400, "height": 1400}], "/api/scans": {"scans": [{"what": "Back", "note": "<i>", "small": "/cover?id=1", "large": "/cover?id=1"}]},
-    "/api/lyrics": {"lines": [{"at": 0, "parts": [[0, "Uno "], [1, "two"]]}, {"at": 5, "parts": [[5, "Three <i>"]]}, {"at": None, "parts": []}], "language": "ita"}, "/api/auto-log": "\x1b[1;32mDone\x1b[0m <i>"}
+    "/api/lyrics": {"lines": [{"at": 0, "parts": [[0, "Uno "], [1, "two"]]}, {"at": 5, "parts": [[5, "Three <i>"]]}, {"at": None, "parts": []}], "language": "ita"}, "/api/auto-log": "\x1b[1;32mDone\x1b[0m <i>" + "".join(f"\n\x1b[{code}mColor {code}\x1b[0m" for code in (2, *range(31, 38), 90))}
 BUSY = ANSWERS | {"/api/state": STATE | {"job": made.STATE["job"] | {"lines": ["\x1b[1;31mOne\x1b[0m", "Two <i>"], "albums": [{"folder": "/in/One", "step": "gain"}, {"folder": "/in/Two", "step": "failed"}]}}, "/api/job": lambda query, sent: BUSY["/api/state"]["job"]}
 FAILED = ANSWERS | {"/api/state": STATE | {"job": IDLE | {"title": "check", "failed": True, "problems": {"server": [{"path": None, "text": "Kodi <i>"}], "no cover": [{"path": "Muse/Showbiz/01-01 - Uno.flac", "text": ""}]}}}}
 NEW = ANSWERS | {"/api/state": made.NEW}
@@ -36,10 +38,18 @@ FULL = ANSWERS | {"/api/state": STATE | {
     "imports": [{"when": 1.7e9, "added": [f"Album {at} by Low" for at in range(14)], "waiting": [], "failed": True, "log": "l1"}],
     "replaced": [made.old(1, "Showbiz"), made.old(2, "Drones") | {"files": made.old(2, "Drones")["files"][:1]}]},
     "/api/imported": [f"/home/somebody/Downloads/Music/Somebody/Old {at}" for at in range(230)]}
+# Releases that differ only in their label, with file names that have no spaces. The album of the library fits its own release best.
+TRACKS = [{"number": at, "title": title, "file": file, "seconds": seconds} for at, title, file, seconds in (
+    (1, "Sunburn", "Sunburn", 0), (2, "Muscle Museum", "02_-_muscle_museum_(remastered_2015_edition)_[24-96]_web", 0), (3, "A Title That Goes On for Much Longer Than Anybody Would Expect (Live, 1974)", "Fillip", 9), (4, "Falling Down", "Falling Down", -7))]
+RELEASES = [made.release(1) | {"release": made.ID.format(at + 10), "score": 97 - at * 6, "details": ["GB", "CD", *more], "tracks": TRACKS, "missing": ["5. Cave"], "extra": ["Hidden_song_without_any_spaces_in_its_name_at_all"], "reasons": [{"name": "label", "share": 1.5}]}
+            for at, more in enumerate((["Mushroom", "MUSH59CD"], ["Taste Media", "TASTE 1", "promo"], ["Maverick", "9 47382-2", "15th anniversary edition"]))]
+CHOICES = FULL | {"/api/matches": {"matches": [*RELEASES, made.release(1) | {"score": 99}], "song_list": "1. Uno", "unanswered": []}}
+NO_ANSWER = FULL | {"/api/matches": "MusicBrainz does not answer. Try again in a minute."}
+CHOOSE = "#match/" + quote("/home/somebody/Downloads/Music/Somebody/0. An album with a long folder name (1999) [FLAC 24-96]", safe="")
 EMPTY = ANSWERS | {"/api/state": STATE | {"albums": [], "suspects": [], "wanted": [], "waiting": [], "looking": [], "hidden": [], "hiddenDownloads": [], "replaced": [], "imports": [], "duplicates": [], "left": [], "results": {}, "rules": [], "files": [], "found": False,
                                               "sources": [{"path": "/<i>gone", "found": False}], "settings": STATE["settings"] | {"values": VALUES | {"slskd_key": False}}},
                    "/api/downloads": {}, "/api/discover": made.MUSIC | {"looked": 0, "asked": False, "releases": [], "artists": [], "saved": [], "hidden": []}, "/api/playlist": "It is <gone>", "/api/imported": []}
-SERVERS = {"idle": ANSWERS, "busy": BUSY, "failed": FAILED, "new": NEW, "empty": EMPTY, "long": SEVERAL, "full": FULL, "broken": ANSWERS | {"/api/state": "It is <broken>"}}
+SERVERS = {"idle": ANSWERS, "busy": BUSY, "failed": FAILED, "new": NEW, "empty": EMPTY, "long": SEVERAL, "full": FULL, "choices": CHOICES, "no answer": NO_ANSWER, "broken": ANSWERS | {"/api/state": "It is <broken>"}}
 
 
 def press(selector: str) -> str:
@@ -62,7 +72,8 @@ SCENES = {
     "search": ["idle", "#library", write("find", "drones")], "search nothing": ["idle", "#library", write("find", "zzz <i>")], "search field": ["idle", "#library", write("find", "year:1999")], "search songs": ["idle", "#library", write("find", "uno")], "ask for all": ["idle", "#library/attention", press("[data-many]")], "search attention": ["idle", "#library/attention", write("find", "zzz")],
     "search inbox": ["idle", "#inbox", write("inbox", "tool")], "groups": ["idle", "#library", FORGET + write("group", "genre")], "stars": ["idle", "#library", FORGET + write("group", "stars")],
     "help to search": ["idle", "#library", press(".menu summary")], "album menu": ["idle", "#album/1", press(".top .menu:last-of-type summary")], "row menu": ["idle", "#inbox", press(".item .menu summary")],
-    "replaced songs": ["idle", "#inbox/replaced", press("[data-unfold]")], "full inbox": ["full", "#inbox", ""], "full row menu": ["full", "#inbox", press(".item .menu summary")], "full past imports": ["full", "#inbox/automatic", ""], "full other folders": ["full", "#inbox/folders", ""],
+    "replaced songs": ["idle", "#inbox/replaced", press("[data-unfold]")], "full inbox": ["full", "#inbox", ""], "hard match": ["choices", CHOOSE, press("[data-compare]")], "hard rematch": ["choices", "#rematch/1", ""], "match without answer": ["no answer", CHOOSE, ""], "match gone": ["idle", "#match/%2Fnowhere", ""], "rematch gone": ["idle", "#rematch/99", ""],
+    "match options": ["choices", "#inbox", press("[data-options]") + press("#import-dry-run") + press("#options [data-yes]") + f"location.hash = '{CHOOSE}'; await wait(300);"], "full row menu": ["full", "#inbox", press(".item:has([data-hide]) .menu summary")], "folder menu": ["full", "#inbox", press(".item:has([data-hearfolder]) .menu summary")], "full past imports": ["full", "#inbox/automatic", ""], "full other folders": ["full", "#inbox/folders", ""],
     "full replaced": ["full", "#inbox/replaced", press("[data-unfold]") + press(".inner .menu summary")], "search downloads": ["idle", "#inbox", write("inbox", "rare")], "search replaced": ["idle", "#inbox/replaced", write("inbox", "drones")], "duplicate songs": ["idle", "#library/duplicates", press("[data-unfold]") + press("[data-tick]")], "match compared": ["idle", "#match/%2Fin%2FFour", press("[data-compare]")],
     "unsaved": ["idle", "#settings", write("set-old", "/x")], "error": ["idle", "#library", "navigator.clipboard.writeText = async () => { throw Error(); }; location.hash = '#album/1';" + press("[data-copy]")],
     "undo": ["idle", "#album/1", press("[data-ok]")], "log": ["busy", "#inbox", press("[data-log]")], "past log": ["idle", "#inbox/automatic", press("[data-autolog]")], "problems": ["failed", "#library", press("[data-problems]")],

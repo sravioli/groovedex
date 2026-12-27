@@ -6,7 +6,7 @@ import {KEYS, settings} from './settings.js';
 import {playlistsPage} from './playlists.js';
 import {discoverPage} from './discover.js';
 import {AFTER, ENDS, importRows, inboxPage, onTheWay} from './inbox.js';
-import {matchPage, rematchPage} from './matches.js';
+import {matchPage, othersToChoose, rematchPage} from './matches.js';
 import {found, libraryPage, takeAlbums, ticked} from './library.js';
 import {afterFrame, discard, groupsShown, orderShown, showGrid} from './grid.js';
 import {albumPage} from './album.js';
@@ -51,6 +51,14 @@ async function need(name, value) {
   try { mine.data = await call(path); } catch (error) { mine.data = {error: error.message}; }
   if (answers[name] === mine) draw();
 }
+// An album that became another release has a new number. Its page goes along.
+let rematched = null;
+function followRematch() {
+  const now = rematched && state.albums.find(a => a.release === rematched.release), old = `#album/${rematched?.id}`;
+  if (!now) return;
+  rematched = null;
+  if (location.hash === old && `#album/${now.id}` !== old) history.replaceState(history.state, '', `#album/${now.id}`);
+}
 // What the page needs and does not have yet. Before the draw: a template asks for nothing.
 function askFacts(page, rest) {
   if (page === 'album') need('album', rest ?? '');
@@ -75,8 +83,8 @@ const pages = {
   library: libraryPage,
   album: id => albumPage(id, from),
   inbox: inboxPage,
-  match: folder => matchPage(folder) || inboxPage(),
-  rematch: id => rematchPage(id) || libraryPage(),
+  match: matchPage,
+  rematch: rematchPage,
   discover: discoverPage,
   playlists: playlistsPage,
 
@@ -158,6 +166,11 @@ function land() {
   if (heading) heading.tabIndex = -1;
   (heading || $('view')).focus({preventScroll: true});
 }
+// Back in the Inbox, and the folder has left it: to the next one that needs a choice.
+function toNextChoice() {
+  const next = [...$('view').querySelectorAll('a[href^="#match/"]')].find(link => spot(link).top > 0);
+  if (next) next.focus({preventScroll: true}); else { scrollTo(0, 0); land(); }
+}
 function goTo(heading) {
   if (!heading) return;
   heading.tabIndex = -1;
@@ -211,6 +224,7 @@ export function draw() {
     return;
   }
   if (!state) return;
+  followRematch();
   const [page, rest] = route(), here = {album: 'library', rematch: 'library', match: 'inbox'}[page] || page, moved = place !== (location.hash || '#library');
   const inbox = state.setup ? 0 : arrived().length + onTheWay().length + broken().length + importRows().length + stuck().length;
   const chosenNow = () => $('nav').querySelector('[aria-current]'), section = moved ? spot(chosenNow()) : null;
@@ -257,7 +271,7 @@ export function draw() {
     place = location.hash || '#library';
     const name = $('view').querySelector('h1')?.textContent || 'groovedex';
     document.title = `${name} · groovedex`;
-    if (!first) { scrollTo(0, top); const link = deeper ? [...$('view').querySelectorAll(`a[href=${JSON.stringify(left)}]:not([tabindex])`)].find(a => !a.closest('[data-away]')) : null; link?.closest('.group')?.removeAttribute('inert'); if (link) link.focus({preventScroll: true}); else if (!chosen()?.matches(':focus')) land(); }
+    if (!first) { scrollTo(0, top); const link = deeper ? [...$('view').querySelectorAll(`a[href=${JSON.stringify(left)}]:not([tabindex])`)].find(a => !a.closest('[data-away]')) : null; link?.closest('.group')?.removeAttribute('inert'); if (link) link.focus({preventScroll: true}); else if (deeper && page === 'inbox') toNextChoice(); else if (!chosen()?.matches(':focus')) land(); }
     if (wantedCard) { goTo($('view').querySelector(`[data-tool="${wantedCard}"] h3`)); wantedCard = ''; }
     if (page === 'library') loadPictures();
     if (page === 'discover' && !state.setup) loadMusic();
@@ -497,7 +511,8 @@ async function startMatch(folders, artist, album, library = false) {
   await loadMatches(folders, library);
 }
 async function loadMatches(folders, library) {
-  const mine = set.match({folder: folders[0], folders, library, loading: true, error: '', list: [], songs: '', open: new Set(), unanswered: []});
+  const {list = [], songs = '', open = new Set()} = match?.folder === folders[0] ? match : {}; // Asked again: what is there stays until the answer.
+  const mine = set.match({folder: folders[0], folders, library, loading: true, error: '', list, songs, open, unanswered: []});
   const wanted = {folders, library, artist: form['match-artist'], album: form['match-album'], release: form['match-release'], also: form.also || []};
   await null; // Called before a draw: that one comes first.
   draw();
@@ -510,7 +525,8 @@ async function startImport(folders, more = {}) {
   const title = rows.length === 1 ? rowName(rows[0]) : plural(rows.length, 'album'), direct = !job.running;
   if (rows.some(hurt)) more = {...more, damaged: true}; // The page has said so.
   setImport({});
-  if (route()[0] === 'match') location.hash = '#inbox';
+  // On to the next folder that needs a choice. After a preview the person may want this one.
+  if (route()[0] === 'match' && !chosen['dry-run']) { const next = othersToChoose(folders[0])[0]; location.hash = next ? `#match/${encodeURIComponent(next.folders[0])}` : '#inbox'; }
   const refused = await askFor([{tool: 'import', folders, ...chosen, ...more, title, art: rows.length === 1 ? `/cover?folder=${encodeURIComponent(folders[0])}` : ''}]);
   if (refused.length) { setImport(chosen); draw(); } else if (chosen['dry-run'] && direct) openLog();
 }
@@ -721,10 +737,11 @@ document.addEventListener('click', async event => {
     if (await sure('Delete the files?', `${w ? `${by(w.album || w.name, w.artist)}: ` : ''}${names}. ${many ? 'These folders go' : 'The folder goes'} to the trash of your computer. Your library stays as it is.`, 'Delete the files', 'danger')
       && (state.waiting = state.waiting.filter(w => !w.folders?.some(f => folders.includes(f))), draw(), await act('/api/trash', {folders}))) { say('Moved to the trash'); if (done) loadImported(); }
   }
+  else if ('matchagain' in d) loadMatches(match.folders, match.library);
   else if (d.asktoo) { form.also = [...(form.also || []), d.asktoo]; loadMatches(match.folders, match.library); }
   else if (d.compare) { if (!match.open.delete(d.compare)) match.open.add(d.compare); draw(); }
   else if (d.release) startImport(match.folders, {release: d.release});
-  else if (d.rematch) { const a = state.albums.find(a => a.folder === match.folder); if (a && await run({tool: 'rematch', folder: a.folder, release: d.rematch}, by(a.album, a.artist))) { set.match(null); location.hash = '#library'; } }
+  else if (d.rematch) { const a = state.albums.find(a => a.folder === match.folder); if (a && await run({tool: 'rematch', folder: a.folder, release: d.rematch}, by(a.album, a.artist))) { rematched = {id: a.id, release: d.rematch}; set.match(null); location.hash = `#album/${a.id}`; } }
   else if (d.bytags) startImport(JSON.parse(d.bytags), {'by-tags': true});
   else if ('asis' in d) startImport(match.folders, {'as-is': true});
   else if (d.restore) run({tool: 'replaced', action: 'restore', paths: JSON.parse(d.restore)});

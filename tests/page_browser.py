@@ -44,7 +44,8 @@ def serve(answers: dict, checks: str = ""):
             found = found(query, sent) if callable(found) else found
             if isinstance(found, bytes):
                 return self.answer(found, "image/png" if found.startswith(b"\x89PNG") else "audio/wav")
-            return self.answer(json.dumps({"error": found} if isinstance(found, str) else found).encode(), status=400 if isinstance(found, str) else 200)
+            failed = isinstance(found, str) and path != "/api/auto-log"  # A text stands for an error. Only a log is a text itself.
+            return self.answer(json.dumps({"error": found} if failed else found).encode(), status=400 if failed else 200)
 
         do_POST = do_GET  # noqa: N815
 

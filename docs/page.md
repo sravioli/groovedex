@@ -99,6 +99,7 @@ the search looks in all of them.
   `groovedex import --skipped`, and also lists the albums that imports from other folders skipped. Each release says what
   cost it points, and why it is higher in the list than one with [nearly the same score](commands.md#album-matches). If
   MusicBrainz lacks the album, "Copy the song list" and "Add it to MusicBrainz" help you to add it.
+  After your choice, the next folder that needs one opens. A tick marks each song whose title fits.
 - "Import anyway" takes a folder with [damaged songs](import.md#damaged-songs) as it is.
 - "Import by the album tags" is for a folder with [songs of several albums](import.md#songs-of-several-albums-in-one-folder).
 - "Import options" has the options of [`groovedex import`](import.md). They count for the next import only.

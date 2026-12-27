@@ -195,7 +195,7 @@ def result_of(process: subprocess.Popen, text: str = "") -> dict:
     problems = [": ".join(filter(None, (Path(record["path"] or "").name, record["text"])))
                 for line in out.splitlines() if (record := records.read(line)) and record["type"] == "problem"]
     said = [line for line in err.splitlines() if line.strip()] or ["the command was stopped"]
-    raise ValueError(result and (result["error"] or "; ".join(problems)) or said[-1].removeprefix("groovedex: "))
+    raise ValueError(result and (result["error"] or "; ".join(problems)) or records.clean(said[-1]).removeprefix("groovedex: "))
 
 
 def call(*command: str, text: str = "") -> dict:

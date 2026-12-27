@@ -8,7 +8,7 @@ import threading
 
 import pytest
 
-from groovedex import config, records
+from groovedex import config, records, ui
 
 
 def written(capfd) -> list[dict]:
@@ -127,3 +127,17 @@ def test_no_secret_in_a_record(tmp_path, monkeypatch, capfd):
         records.problem("service", None, "refused: X-API-Key s3cret-key")
         records.result(1, "s3cret-key?")
     assert "s3cret" not in capfd.readouterr().out
+
+
+def test_no_color_codes_in_a_message(capfd):
+    with records.recording("check", True):
+        records.problem("service", "a.flac", "\x1b[31mtoo\x1b[0m [1;32m] late\x1b[K")
+        records.result(1, "\x1b[1;31mslskd\x1b[0m is off")
+    problem, result = written(capfd)[-2:]
+    assert (problem["text"], result["error"]) == ("too [1;32m] late", "slskd is off")
+
+
+def test_the_last_words_of_a_program_have_no_color_codes():
+    failed = subprocess.Popen([sys.executable, "-c", r"import sys; sys.exit('\x1b[1;31mgroovedex: no \x1b[0mroom <i>')"], stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True)
+    with pytest.raises(ValueError, match="^no room <i>$"):
+        ui.result_of(failed)

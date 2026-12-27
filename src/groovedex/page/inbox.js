@@ -1,7 +1,7 @@
 // The section Inbox: what arrives, and what an import left behind.
 import {html, nothing} from './lit.js';
-import {ago, albumOf, allInWords, arrived, asTyped, awaited, broken, busy, by, cover, day, done, downloads, few, fitting, form, fromSource, front, hurt, importing, importsWaiting, isImport, inWords, job, list, moment, names, nowOn, oldSong, options, player, plural, progress, queued, retryOf, rowName, shownDownload, size, songAt, state, stuck, suspects, turn, unfolded} from './state.js';
-import {art, ask, begin, button, dots, empty, entry, field, finder, firstOf, head, hear, icon, item, kept, keyed, labelled, link, menu, note, nothingFits, rest, searchFor, section, tabs, toLists, waitNote, waiting} from './parts.js';
+import {ago, albumOf, allInWords, arrived, asTyped, broken, busy, by, cover, day, done, downloads, few, fitting, form, fromSource, front, hurt, importing, importsWaiting, isImport, inWords, job, list, moment, names, nowOn, oldSong, options, player, plural, progress, queued, retryOf, rowName, shownDownload, size, songAt, state, stuck, suspects, turn, unfolded} from './state.js';
+import {art, ask, begin, button, dots, empty, entry, field, finder, firstOf, head, hear, hearFolderOf, icon, item, kept, keyed, labelled, link, menu, note, nothingFits, rest, searchFor, section, tabs, toLists, waitNote, waiting} from './parts.js';
 
 const STEPS = {'': 'Waiting for its turn', lookup: 'Looking for the match', matched: 'Match found', gain: 'Measuring the loudness', cover: 'Getting the cover', files: 'Writing the files', done: 'Imported'};
 const SIGNS = {'': 'queued', done: 'done', found: 'done', skip: 'question', unchanged: 'done', failed: 'failed'};
@@ -77,8 +77,7 @@ function toImport(all, bad, fits) {
       !w.joins && w.extra.length ? `includes ${list(w.extra)} from another folder` : '', w.holes.length ? `track ${w.holes.join(', ')} missing` : '', hurt(w) ? '' : turn(w)].filter(Boolean).join(' · ');
   };
   const more = (w, name) => { const folders = JSON.stringify(w.folders); return menu(dots, [pathEntry(w.folders, name), html`<hr>`, w.albums > 1 ? entry('Import by the album tags', {'data-bytags': folders}, {name}) : nothing, entry('Remove from the list', {'data-hidefolders': folders}, {name}), html`<hr>`, entry('Delete the files', {'data-trash': folders, 'data-tone': 'danger'}, {name})], {side: 'end-side', name}); };
-  const heard = (w, name) => w.zip ? '' : button(player?.key === `folder ${w.folders[0]}` ? 'Stop' : 'Play', 'ghost', {'data-hearfolder': w.folders[0], 'aria-busy': awaited(`folder ${w.folders[0]}`) && 'true'}, {name});
-  const row = (w, actions) => item({key: w.folders[0], src: coverOf(w.folders[0]), title: rowName(w), status: html`${hurt(w) ? html`<span class="warn">${icon('alert')}${`Damaged: ${plural(w.damaged.length, 'song')} (${few(w.damaged)})`}</span><br>` : nothing}${status(w)}<br>${w.folders.map(fromSource).join(', ')}`, actions: name => [heard(w, name), ...actions(name), more(w, name)]});
+  const row = (w, actions) => item({key: w.folders[0], src: coverOf(w.folders[0]), title: rowName(w), status: html`${hurt(w) ? html`<span class="warn">${icon('alert')}${`Damaged: ${plural(w.damaged.length, 'song')} (${few(w.damaged)})`}</span><br>` : nothing}${status(w)}<br>${w.folders.map(fromSource).join(', ')}`, actions: name => [hearFolderOf(w, 'ghost', name), ...actions(name), more(w, name)]});
   const pick = (w, variant, name) => link('Choose a match', `#match/${encodeURIComponent(w.folders[0])}`, variant, name);
   const take = (some, label, variant, {name, full} = {}) => button(label, variant, {'aria-label': full, 'data-import': JSON.stringify(some.flatMap(w => w.folders))}, {name});
   // Those with one album come first, in one list: a title above each would only say the name again.

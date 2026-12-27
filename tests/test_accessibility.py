@@ -248,9 +248,60 @@ def test_a_match_says_why():
     assert "Points lost: kind of medium 3.2, &#60;i&#62;new 1" in html and "Points lost: year 0.5" in html and "<i>" not in html
     assert "United Kingdom" in html and "Congo" not in html and ", CD" in html  # CD is a country too.
     assert "Higher in the list because the folder names its year, &#60;i&#62;newer" in html
-    assert "Same title, differs in: number of the song" in html and "<td class=\"\">Your file: To</td>" in html
+    assert "<td class=\"\">Differs in: number of the song</td>" in html and "<td class=\"\">Your file: To</td>" in html
     assert 'data-copy="1. &#34;Uno&#34; &#60;i&#62; - Muse (3:45)\n2. Two - Muse (1:00)"' in html and 'href="https://musicbrainz.org/release/add"' in html
     assert "Copy the song list" in html and "MusicBrainz lacks it?" not in without
+
+
+def test_what_a_song_says_beside_its_file():
+    code = MATCH % "/in/Four" + """data.releases[0].tracks = [['Uno', 'Uno', 3], ['Two', 'Two', 7], ['Three', 'Drei <i>', -9]].map(([title, file, seconds], at) => ({number: at + 1, title, file, seconds})); return pages.match('/in/Four');"""
+    cells = re.findall(r'<td class="([^"]*)">(.*?)</td></tr>', page(code).split('class="release"')[1])
+    assert 'href="#i-check"' in cells[0][1] and 'class="sr-only">Same title<' in cells[0][1] and not cells[0][0]
+    assert cells[1:3] == [("warn", "Your file is 7 s longer"), ("warn", "Your file: Drei &#60;i&#62;, it is 9 s shorter")]
+
+
+def test_releases_that_look_alike_can_be_told_apart():
+    html = page(MATCH % "/in/Four" + "data.releases[2].details = ['JP', 'CD', 'A Label', 'ABC 1', 'promo']; return pages.match('/in/Four');")
+    assert "Japan, CD, A Label, ABC 1, promo · 12 songs · 97% match" in html
+
+
+def test_the_best_match_is_better_than_the_one_in_use():
+    code = MATCH % "/lib/Muse/Showbiz" + "state.albums[0].release = data.releases[1].release; const seen = []; for (const score of [99, 97, 60]) { data.releases[1].score = score; seen.push(pages.rematch('1')); } return seen;"
+    for html, score, best in zip(page(code), (99, 97, 60), (False, False, True), strict=True):
+        assert f"In use now · {score}% match" in html and ("Best match" in html) is best and ('data-variant="primary"' in html) is best
+
+
+def test_the_choice_for_something_that_is_gone():
+    folder, album = page("return [pages.match('/nowhere'), pages.rematch('99')];")
+    assert "This folder is not in the Inbox any more" in folder and 'href="#inbox" >Open Inbox' in folder
+    assert "This album is not in your library" in album and 'href="#library" >Open Library' in album
+
+
+def test_the_page_of_a_choice_has_the_folder_and_the_options():
+    plain, some, waiting, wrong = page(MATCH % "/in/Four" + """const all = [pages.match('/in/Four')]; form['import-dry-run'] = form['import-move'] = true; all.push(pages.match('/in/Four'));
+      match.loading = true; all.push(pages.match('/in/Four')); Object.assign(match, {loading: false, error: 'It is <off>'}); return [...all, pages.match('/in/Four')];""")
+    assert '<p class="muted path">/in/Four</p>' in plain and 'data-hearfolder="/in/Four"' in plain and "1 more needs your choice" in plain and "Import options" not in plain
+    assert "Import options: Preview only and Move the files instead of copying them" in some and "Change: Import options" in Names(some).found
+    assert "Searching MusicBrainz" in waiting and waiting.count("Import as this") == 3  # The list stays.
+    assert "It is &#60;off&#62;" in wrong and "data-matchagain" in wrong and "Try again" in wrong
+
+
+def test_after_a_choice_the_next_folder_opens():
+    code = """askFor = async () => []; openLog = () => {}; const seen = []; const go = async (from, more) => { location.hash = `#match/${encodeURIComponent(from)}`; await startImport([from], more); seen.push(decodeURIComponent(location.hash)); };
+      await go('/in/Four', {release: 'x'}); await go('/in/Five', {}); await go('/in/One', {}); form['import-dry-run'] = true; await go('/in/Four', {}); state.waiting = state.waiting.filter(w => w.name === 'Four'); await go('/in/Four', {}); return seen;"""
+    assert page(code) == ["#match//in/Five", "#match//in/Four", "#inbox", "#match//in/Four", "#inbox"]
+
+
+def test_a_new_search_keeps_the_releases():
+    code = MATCH % "/in/Four" + """let answer; call = () => new Promise(done => { answer = done; }); location.hash = '#match/%2Fin%2FFour'; match.folders = ['/in/Four'];
+      const search = loadMatches(match.folders, false); await null; await null; const during = [match.loading, match.list.length, match.open.size]; answer({matches: [data.releases[0]], song_list: ''}); await search; const after = match.list.length;
+      loadMatches(['/in/Five'], false); return [during, after, match.list.length];"""
+    assert page(code) == [[True, 3, 1], 1, 0]
+
+
+def test_an_album_that_got_another_release_is_followed():
+    code = "const went = []; history.replaceState = (_, __, to) => { went.push(to); location.hash = to; }; rematched = {id: 1, release: 'new'}; location.hash = '#album/1'; followRematch(); const before = [...went]; state.albums[0].id = 77; state.albums[0].release = 'new'; followRematch(); followRematch(); return [before, went, rematched];"
+    assert page(code) == [[], ["#album/77"], None]
 
 
 def test_the_preferred_editions_are_in_settings():

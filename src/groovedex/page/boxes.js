@@ -127,6 +127,7 @@ export function drawCovers() {
 const IMPORT = [['dry-run', 'Preview only', 'Shows what would happen in the log. Changes nothing.'], ['fingerprint', 'Also match by sound', 'Helps with badly tagged files. Slower.'], ['partial', 'The folders hold only some songs of each album', 'Missing songs do not count against a match.'],
   ['no-lyrics', 'Do not look for lyrics', ''], ['no-check', 'Do not check the new songs afterwards', ''], ['move', 'Move the files instead of copying them', 'They leave the source folder, so torrents stop sharing them.'], ['force', 'Replace albums that are already in the library', 'The old files go to Replaced files.'],
   ['notify', 'Tell me when it is done', 'With a notification on the desktop.']];
+export const chosenImport = () => IMPORT.filter(([id]) => form[`import-${id}`]).map(([, name]) => name);
 export function setImport(values) {
   Object.keys(form).filter(k => k.startsWith('import-')).forEach(k => delete form[k]);
   for (const [k, v] of Object.entries(values)) form[`import-${k}`] = v;

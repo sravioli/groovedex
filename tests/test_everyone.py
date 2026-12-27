@@ -8,7 +8,7 @@ import shutil
 
 import pytest
 from page_browser import BROWSER, tour
-from page_scenes import SCENES, SERVERS
+from page_scenes import SCENES, SERVERS, press
 
 from groovedex import ui
 
@@ -193,6 +193,23 @@ def test_the_focus_goes_where_the_person_is_and_what_changes_is_said():
         "all": ["INPUT#find Search albums, songs or genres", "#library", "3 albums"], "album": ["H1 Showbiz", "#album/1"], "menu": ["SUMMARY More", "#album/1"], "edit": ["SUMMARY More", "#album/1"],
         "undo": ["BUTTON Undo", "#album/1", "“Uno” is hidden", "Undo,Close false", False], "undo closed": ["H1 Showbiz", "#album/1"], "theme": ["BUTTON#theme Switch between light and dark", "#album/1", "Dark"], "entry": ["SUMMARY More", "#album/1"], "tab": ["A Phone and server", "#settings/devices"],
         "play": ["BUTTON Stop", "#album/1", "Playing: Uno by Muse, 16/44.1"], "lyrics": ["DIV#lyrics Lyrics", "#album/1", "it"], "lyrics closed": ["BUTTON#player-lyrics Lyrics", "#album/1"], "player closed": ["MAIN#view Library", "#album/1"]}
+
+
+def test_the_links_to_the_lists_have_a_line_of_their_own():
+    """On a wide window there would be room beside the search. The three groups then float apart."""
+    visit = """const seen = {}; for (const width of [390, 850, 1440, 1700, 2500]) { await look(width, 'light'); await wait(150);
+      seen[width] = await js("const [search, buttons, ways, first] = ['.search', '.bar .actions', '.ways', '.ways button'].map(one => document.querySelector(one).getBoundingClientRect()); return [ways.top >= Math.max(search.bottom, buttons.bottom), Math.round(first.left + 10 - search.left)];"); }
+      return seen;"""
+    found, wrong = tour({"full inbox": SCENES["full inbox"]}, SERVERS, visit)
+    assert not wrong, wrong
+    assert found["full inbox"] == {"390": [True, 10], "850": [True, 0], "1440": [True, 0], "1700": [True, 0], "2500": [True, 0]}
+
+
+def test_the_log_of_an_automatic_import_has_colors_and_is_no_error():
+    visit = """return await js("return [document.getElementById('log').open, document.getElementById('lines').textContent.slice(0, 8), document.querySelector('#lines .a32')?.textContent, document.getElementById('notice').matches(':popover-open')];");"""
+    found, wrong = tour({"log": ["idle", "#inbox/automatic", press("[data-autolog]")]}, SERVERS, visit)
+    assert not wrong, wrong
+    assert found["log"] == [True, "Done <i>", "Done", False]
 
 
 # Each option in Settings, by hand: it works at once, stays after a reload, and has nothing to do with "Save".

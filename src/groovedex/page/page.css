@@ -58,6 +58,8 @@ h2,h3{font-size:1rem;line-height:1.5rem;font-weight:500}
 .search svg{position:absolute;left:11px;inset-block:0;margin-block:auto;color:var(--muted-foreground);pointer-events:none}
 .search input{width:100%;padding-left:calc(19px + 1rem)}
 .bar{display:flex;flex-wrap:wrap;gap:12px;justify-content:space-between;align-items:center}
+/* Always a line of its own, its words below the edge of the search. */
+@media(min-width:768px){.bar.inbox>.ways{width:calc(100% + 10px);margin-inline-start:-10px}}
 /* Of a list: it stays in view while one scrolls. Search, help, how many, and what to show. */
 .head.library{min-height:2.25rem}.stays{position:sticky;z-index:2;top:0;margin:-12px 0;padding:12px 0;background:var(--background);flex-wrap:wrap;gap:8px;justify-content:flex-start}
 .stays>.search{flex:0 1 20rem}.stays>.muted{flex:1;padding-inline:8px;font-variant-numeric:tabular-nums}
@@ -131,7 +133,10 @@ a.album:hover b,button.album:enabled:hover b{text-decoration:underline;text-unde
 .songs:not(.names) td:nth-child(2){width:100%}.songs:not(.names) td:nth-child(4){min-width:3.625rem}.songs.names td:last-child{white-space:normal}.songs td.warn{color:var(--warning)}.songs td.lost,.songs tr:has(.lost){color:var(--muted-foreground)}
 .release{display:grid;gap:12px;padding:16px;background:var(--card);border:1px solid var(--border);border-radius:10px}
 .release>div{display:flex;flex-wrap:wrap;gap:14px;align-items:center}.release .art{width:64px;border-radius:6px}.release .art svg{width:24px;height:24px}
-.release .text{flex:1 1 240px;display:grid;gap:3px}
+.release .text{flex:1 1 240px;min-width:0;display:grid;gap:3px;overflow-wrap:anywhere}
+.release>div>.actions{margin-inline-start:auto;justify-content:flex-end}.beside td:last-child{overflow-wrap:anywhere}.beside td .icon{display:inline-block;vertical-align:-3px}.beside td:nth-child(2){width:50%}
+@container(max-width:32rem){.beside .under{display:block;font-weight:400;padding-top:2px}.beside .fits{display:inline;margin-inline-start:8px}.beside .under:not(.warn){color:var(--muted-foreground)}.beside .under.warn{font-weight:500}.beside :is(td,th):nth-child(3){display:none}.beside td:nth-child(2){width:100%}}
+.intro{display:grid;gap:8px}.intro .path{overflow-wrap:anywhere}.to-panel{display:none}@media(max-width:1151px){.to-panel{display:inline-flex}}
 
 .about{display:grid;grid-template-columns:max(300px,min(18.75rem,30vw)) minmax(0,1fr);gap:40px;align-items:start}
 .about>div:first-child{display:grid;gap:4px}.about>.panel{gap:20px;grid-template-columns:minmax(0,1fr)}
@@ -173,8 +178,8 @@ dialog::backdrop{background:rgb(0 0 0/.65)}
 #log[open]{display:flex;flex-direction:column;gap:16px}
 #log header{display:flex;justify-content:space-between;gap:16px;align-items:flex-start}#log header div{display:grid;gap:4px}
 #log pre{flex:1;overflow:auto;padding:16px;background:var(--card);border:1px solid var(--border);border-radius:10px;font:400 .8125rem/1.25rem var(--font-mono);white-space:pre-wrap;overflow-wrap:anywhere}
-.a1{font-weight:600}.a2,.a37,.a90{color:var(--muted-foreground)}.a31{color:var(--destructive)}.a32{color:light-dark(#1b6e2c,#7fd68b)}.a33{color:var(--warning)}
-.a34{color:light-dark(#1f55b5,#8ab4ff)}.a35{color:light-dark(#8a2a8f,#e39be8)}.a36{color:light-dark(#00697a,#6fd3e0)}
+.a1{font-weight:600}.a2,.a37,.a90{color:var(--muted-foreground)}.a31{color:var(--destructive)}.a32{color:light-dark(#176226,#7fd68b)}.a33{color:var(--warning)}
+.a34{color:light-dark(#1c4fa9,#8ab4ff)}.a35{color:light-dark(#8a2a8f,#e39be8)}.a36{color:light-dark(#005c6b,#6fd3e0)}
 :root{color-scheme:light}.dark{color-scheme:dark}
 #notice:popover-open{display:flex}html:has(>body>#notice:popover-open){scroll-padding-bottom:calc(var(--bar) + 9rem)} /* What gets the focus stays above it, also at the end of the page. */
 @media(min-width:768px){html:has(>body>#notice[data-stays]:popover-open) main{padding-bottom:calc(var(--bar) + 9rem)}}
@@ -185,7 +190,7 @@ dialog::backdrop{background:rgb(0 0 0/.65)}
 .menu>div{position:absolute;z-index:3;top:calc(100% + 6px);left:0;width:max(240px,min(15rem,20vw));padding:4px;background:var(--card);border:1px solid var(--border);border-radius:8px;box-shadow:0 8px 24px rgb(0 0 0/.35)}
 .menu.end-side>div{left:auto;right:0}@media(min-width:768px){.menu>div:has(b){width:min(15rem,80vw)}}
 .menu>div>*{display:block;width:100%}.menu>div button,.menu>div a{display:flex;gap:8px;align-items:center;padding:6px 8px;border-radius:6px;text-align:start;cursor:pointer}
-.menu>div :is(button,a)>span{min-width:0}.menu>div .icon{color:var(--muted-foreground)}.menu>div [data-tone=danger] .icon{color:inherit}
+.menu>div :is(button,a)>span{min-width:0;overflow-wrap:anywhere}.menu>div .icon{color:var(--muted-foreground)}.menu>div [data-tone=danger] .icon{color:inherit}
 .menu>div :is(button,a):hover{background:var(--muted)}.menu>div button:disabled{opacity:.5;cursor:default}
 .menu>div hr{border:0;border-top:1px solid var(--border);margin:4px 0}.menu [data-tone=danger]{color:var(--destructive)}
 input[type=checkbox]{border-color:var(--muted-foreground)}

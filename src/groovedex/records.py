@@ -10,6 +10,7 @@ import fcntl
 import io
 import json
 import os
+import re
 import sys
 import tempfile
 from concurrent.futures import ThreadPoolExecutor
@@ -263,8 +264,12 @@ def result(code: int, error: str | None = None, declined: bool = False) -> int:
     return code
 
 
+CODES = re.compile(r"\x1b\[[0-?]*[ -/]*[@-~]")  # Colors and the like, for a terminal.
+
+
 def clean(text: str) -> str:
-    """The text without a key: a service may answer with the one that it got."""
+    """The text without a key: a service may answer with the one that it got. And without the colors of another program."""
+    text = CODES.sub("", text)
     for secret in secrets:
         if len(secret) < 8:  # No key is that short, and it may be in any word.
             continue
