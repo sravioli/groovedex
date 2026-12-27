@@ -69,7 +69,7 @@ specs/009-polish/
 
 ### B. The rules
 
-`DESIGN.md` is written from the page as it is then, with the rules of `UI-GUIDELINES.md` for look, motion and icons moved into it. *The
+`DESIGN.md` is written from the page as it is then, with the rules of `UI.md` for look, motion and icons moved into it. *The
 maintainer decides on each ban.*
 
 ### C. Each section

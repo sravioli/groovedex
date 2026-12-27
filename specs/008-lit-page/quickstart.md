@@ -96,7 +96,7 @@ motion of 260 ms, which ends later:
 
 After another grouping, the albums below the screen take up to 4 seconds to be there, with 3000 of them: one part for each frame.
 
-The limits are those of `UI-GUIDELINES.md` with 10% leeway (SC-002). A search counts from the key. The times before
+The limits are those of `UI.md` with 10% leeway (SC-002). A search counts from the key. The times before
 the change include the pause of 120 ms after a key, which is gone (FR-009). The script names each step that is over, and then ends with
 code 1.
 

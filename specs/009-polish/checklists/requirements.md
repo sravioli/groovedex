@@ -31,4 +31,4 @@
 
 ## Notes
 
-- All items pass. File names of the rules (`DESIGN.md`, `UI-GUIDELINES.md`) are the subject of story 3, not a detail of how.
+- All items pass. File names of the rules (`DESIGN.md`, `UI.md`) are the subject of story 3, not a detail of how.

@@ -12,7 +12,7 @@
 **A task that moves something is done when** its text version is gone from `page/page.js` if nothing else calls it; a new file is
 in `PAGE_FILES` (`src/groovedex/ui.py`), `MODULES` (`tests/page_script.py`) and the list in `tests/test_groovedex.py`;
 `pictures.py` finds no difference to T002; all tests and ruff pass (`quickstart.md`, part 1), with the policy in `ui.py` as it was (FR-004); nothing joins "Not met yet" in
-`UI-GUIDELINES.md` (FR-010); and it is committed. What was
+`UI.md` (FR-010); and it is committed. What was
 broken before goes to `specs/008-lit-page/found.md` (FR-008).
 
 ## Phase 1: Setup
@@ -102,7 +102,7 @@ what this phase says may stay.
 
 - [x] T022 [US3] Test in `tests/test_redraw.py`, with the real Lit, when the focus is lost without `keepFocus()`. Then keep of `keepFocus()`, `sign` and `twin` in `page/page.js` only what such a test needs
 - [x] T023 [US3] Delete `e()`, `named()`, `renew()`, `merge()`, `change()`, `subject()`, and the parts for text from `page/page.js` (`host` stays: it is the box that a page is drawn in), and what tests them or stands in for them from `tests/test_redraw.py` and `tests/test_accessibility.py` (SC-001)
-- [x] T024 [US3] Update `UI-GUIDELINES.md`: the table of parts, the rule about `e()`, "Speed", and where each section is
+- [x] T024 [US3] Update `UI.md`: the table of parts, the rule about `e()`, "Speed", and where each section is
 
 ---
 

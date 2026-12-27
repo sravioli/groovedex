@@ -12,7 +12,7 @@ import {afterFrame, discard, groupsShown, orderShown, showGrid} from './grid.js'
 import {albumPage} from './album.js';
 import {choosingCover, drawEdit, drawSongs, drawTags, editing, openCovers, openEdit, openOptions, openProblems, openScans, openSongs, openSpectrum, openTags, setImport, sure, troubled} from './boxes.js';
 import {closePlayer, hearFolder, hideLyrics, listen, lyrics, nextSong, play, showLyrics, singFrom, songBefore, switchFile, togglePlay, translateLyrics} from './player.js';
-// The rules for icons, buttons, motion and speed: UI-GUIDELINES.md.
+// The rules: DESIGN.md for look, icons, buttons and motion, UI.md for code, speed and accessibility.
 
 let asked = false;
 let host = null, lists, below; // Where Lit draws: the page, the lists of albums, and what comes after them.

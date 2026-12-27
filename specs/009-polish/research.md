@@ -10,7 +10,7 @@ is not part of the project: it was run from outside.
 | Text at 4.5:1 (AA)                    | Met everywhere                                                                                               |
 | Text at 7:1 (AAA), light              | Missed in all scenes: grey 4.7, amber 5.0                                                                    |
 | Text at 7:1 (AAA), dark               | Missed in 30 scenes: grey on cards 6.9, red 6.9                                                              |
-| Edges of fields at 3:1                | Met. `UI-GUIDELINES.md` says 1.3:1, which is no longer true                                                  |
+| Edges of fields at 3:1                | Met. `UI.md` says 1.3:1, which is no longer true                                                  |
 | Edges of outlined buttons             | 1.3 (light), 1.5 (dark): see 3                                                                               |
 | 320 px wide                           | The album page is 370 px wide because of its table of songs, and the Inbox because of a download in progress |
 | Text size of the browser              | About half of the texts do not follow: 23 rules have sizes in `px`                                           |

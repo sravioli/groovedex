@@ -97,7 +97,7 @@ cog check main..HEAD
 - Let beets do what it can do. What it lacks is a plugin in `src/beetsplug/`.
 - Give each bug fix a regression test.
 - Do not run `ruff format`. We format the code by hand.
-- When you change the page, follow the [guidelines for the page](../UI-GUIDELINES.md).
+- When you change the page, follow [DESIGN.md](../DESIGN.md) for its look and [UI.md](../UI.md) for all else.
 - When you change a command, update `docs/` too. A test checks that the texts name only commands and options that exist.
 
 The [constitution](../.specify/memory/constitution.md) has all principles. A new feature starts with a spec in `specs/`.

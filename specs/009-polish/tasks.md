@@ -6,14 +6,14 @@
 
 Files are in `src/groovedex/`, unless they begin with `tests/`, `specs/` or are in the root. Each task ends with all tests, ruff and
 one commit on `lit`; one that touches `draw()`, `page/grid.js`, `page/library.js` or `page/page.css` also with
-`specs/008-lit-page/speed.py` (FR-010). A task that changes a rule changes it in `UI-GUIDELINES.md` or `DESIGN.md` too. A task that changes what is seen says so; any other difference in the pictures of
+`specs/008-lit-page/speed.py` (FR-010). A task that changes a rule changes it in `UI.md` or `DESIGN.md` too. A task that changes what is seen says so; any other difference in the pictures of
 `specs/008-lit-page/pictures.py` is a mistake.
 
 **Gates**: a task in bold waits for the maintainer. Nothing after it begins before the answer, unless the task says so.
 
 ## Phase 1: Setup
 
-- [X] T001 Take the pictures of before with `specs/008-lit-page/pictures.py`, in a folder outside the repository, and copy the list "Not met yet" of `UI-GUIDELINES.md` with the numbers of research 1: its line about the edges of fields is no longer true and goes
+- [X] T001 Take the pictures of before with `specs/008-lit-page/pictures.py`, in a folder outside the repository, and copy the list "Not met yet" of `UI.md` with the numbers of research 1: its line about the edges of fields is no longer true and goes
 
 ---
 
@@ -22,7 +22,7 @@ one commit on `lit`; one that touches `draw()`, `page/grid.js`, `page/library.js
 **Purpose**: the measure that all repairs are tested with.
 
 - [X] T002 Add to `tests/page_browser.py` a way to drive Chromium by its protocol, as `specs/008-lit-page/pictures.py` does: width, emulated touch, forced colors, contrast, movement, theme, and real key presses. One browser serves all checks of a test file, so that they stay within a minute
-- [X] T003 Create `tests/test_everyone.py`: with that driver it opens each section, the setup, an album, a match, the lyrics and each dialog, in both themes, and gives back for each what is below the limits of "Everyone can use it" in `UI-GUIDELINES.md`: contrast of each text on what is behind it, edges of fields, height and width of targets with a coarse pointer, width of the page at 320 px, texts that are cut off or do not grow at 200%, and texts cut off with the distances of lines, words and letters of WCAG 1.4.12. Each limit is a test of its own. Those that fail are marked `xfail(strict=True)` with the task that repairs them
+- [X] T003 Create `tests/test_everyone.py`: with that driver it opens each section, the setup, an album, a match, the lyrics and each dialog, in both themes, and gives back for each what is below the limits of "Everyone can use it" in `UI.md`: contrast of each text on what is behind it, edges of fields, height and width of targets with a coarse pointer, width of the page at 320 px, texts that are cut off or do not grow at 200%, and texts cut off with the distances of lines, words and letters of WCAG 1.4.12. Each limit is a test of its own. Those that fail are marked `xfail(strict=True)` with the task that repairs them
 
 **Checkpoint**: the tests find what research 1 lists.
 
@@ -30,7 +30,7 @@ one commit on `lit`; one that touches `draw()`, `page/grid.js`, `page/library.js
 
 ## Phase 3: User Story 1 - Everyone can use the page (P1)
 
-**Goal**: WCAG 2.2 A and AA everywhere, and the AAA of `UI-GUIDELINES.md`, with no option touched.
+**Goal**: WCAG 2.2 A and AA everywhere, and the AAA of `UI.md`, with no option touched.
 
 **Independent test**: the main tasks of quickstart 2, by keyboard, with a screen reader, at 400% zoom and with forced colors.
 
@@ -57,12 +57,12 @@ one commit on `lit`; one that touches `draw()`, `page/grid.js`, `page/library.js
 **Independent test**: quickstart 3.
 
 - [X] T015 [US2] Replace `page/theme.js` by `page/looks.js` as in [contracts/looks.md](contracts/looks.md), in `page/index.html`, `PAGE_FILES` of `ui.py`, `tests/test_groovedex.py` and the test of the theme in `tests/test_accessibility.py`. Tests there for each option: each value, one that is unknown, a browser that keeps nothing, a change on the computer and in another tab, and a theme that was chosen before
-- [X] T016 [US2] Ask in `page/page.css` for `html[data-still]` in place of each `prefers-reduced-motion`, and in `still()` of `page/page.js` too. Test in `tests/test_everyone.py` that "None" stops all motion on a computer that wants it, and that "Full" gives it on one that does not. Change the rules of Basecoat in `page/vendor/basecoat.css` too, for the parts that the page uses, and say so in its `LICENSES.txt`. The rule under "Motion" in `UI-GUIDELINES.md` follows
+- [X] T016 [US2] Ask in `page/page.css` for `html[data-still]` in place of each `prefers-reduced-motion`, and in `still()` of `page/page.js` too. Test in `tests/test_everyone.py` that "None" stops all motion on a computer that wants it, and that "Full" gives it on one that does not. Change the rules of Basecoat in `page/vendor/basecoat.css` too, for the parts that the page uses, and say so in its `LICENSES.txt`. The rule under "Motion" in `UI.md` follows
 - [X] T017 [US2] Add more contrast to `page/page.css` with `html[data-contrast="more"]`: no grey text, full edges for buttons, cards and lines, a thicker focus. `tests/test_everyone.py` goes through all sections with it too
 - [X] T018 [US2] Add the tab "Accessibility" to `page/settings.js`, with the four options, each beginning with "As on the computer", and one line on what it does. They apply at once and are no part of "Save". `document` tells by `looks` when one changes, also by the button for the theme. The setup shows them too. Tests of names in `tests/test_accessibility.py`, and in `tests/test_everyone.py` that each works, stays after a reload and does not make "Save" appear
-- [X] T019 [US2] Describe the options in `docs/page.md`, and `page/looks.js` in "Where things are" of `UI-GUIDELINES.md`. Empty "Not met yet" in `UI-GUIDELINES.md`, or say there why something cannot be met, and change "Settings of the computer" and "Options of the page" to what is true
-- [ ] T020 [US2] Run axe from outside the project over all scenes, the timings of `specs/008-lit-page/speed.py`, and quickstart 2 and 3 in Chromium and Firefox. Repair what they find
-- [ ] T021 [US2] **The maintainer tries the page** with the options, the keyboard and, if they wish, Orca. What they find becomes tasks here, before going on
+- [X] T019 [US2] Describe the options in `docs/page.md`, and `page/looks.js` in "Where things are" of `UI.md`. Empty "Not met yet" in `UI.md`, or say there why something cannot be met, and change "Settings of the computer" and "Options of the page" to what is true
+- [X] T020 [US2] Run axe from outside the project over all scenes, the timings of `specs/008-lit-page/speed.py`, and quickstart 2 and 3 in Chromium and Firefox. Repair what they find
+- [X] T021 [US2] **The maintainer tries the page** with the options, the keyboard and, if they wish, Orca. What they find becomes tasks here, before going on
 
 **Checkpoint**: accessibility is done. From here on no change may take from it: `tests/test_everyone.py` runs with all tests.
 
@@ -70,11 +70,11 @@ one commit on `lit`; one that touches `draw()`, `page/grid.js`, `page/library.js
 
 ## Phase 5: User Story 3 - The rules for the look are in one place (P2)
 
-**Goal**: `DESIGN.md` for look, motion, icons, words and feel; `UI-GUIDELINES.md` for code, tests, speed and accessibility.
+**Goal**: `DESIGN.md` for look, motion, icons, words and feel; `UI.md` for code, tests, speed and accessibility.
 
 **Independent test**: quickstart 4.
 
-- [ ] T022 [US3] Write `DESIGN.md` in the root with `/impeccable document`, from the page as it is: colors, sizes, distances, parts, icons, motion, feel. Move the sections "Icons", "Buttons and lists", "Motion", "Words" and the list of bans out of `UI-GUIDELINES.md` into it, and lead from one to the other. The rules of "Everyone can use it" stay in `UI-GUIDELINES.md`, as they are tested; `DESIGN.md` only leads there
+- [X] T022 [US3] Write `DESIGN.md` in the root with `/impeccable document`, from the page as it is: colors, sizes, distances, parts, icons, motion, feel. Move the sections "Icons", "Buttons and lists", "Motion", "Words" and the list of bans out of `UI.md` into it, and lead from one to the other. The rules of "Everyone can use it" stay in `UI.md`, as they are tested; `DESIGN.md` only leads there
 - [ ] T023 [US3] **The maintainer decides on each ban** (zoom and tilt, rows that lift, glows, gradients, blur, a bounce that one can count, cards one after another, numbers that count up, colors from covers, sparkles), and approves `DESIGN.md`. Write the decisions into it
 
 ---
@@ -114,7 +114,7 @@ No function goes or moves to another section unless it was chosen in step 3 (FR-
 
 **Independent test**: quickstart 5.
 
-- [ ] T034 [US5] Create `page/moves.js` as in [contracts/moves.md](contracts/moves.md) from `still`, `move`, `spot`, `glide`, `onScreen`, `places`, `settle` and `go` of `page/page.js`. It imports nothing from there. Add it to "Where things are" of `UI-GUIDELINES.md`, `PAGE_FILES` of `ui.py`, `MODULES` of `tests/page_script.py` and `tests/test_groovedex.py`. Albums and their titles get `data-moves` in `page/library.js`. Tests of each rule of the contract in `tests/test_lit.py`. Seen: nothing new
+- [ ] T034 [US5] Create `page/moves.js` as in [contracts/moves.md](contracts/moves.md) from `still`, `move`, `spot`, `glide`, `onScreen`, `places`, `settle` and `go` of `page/page.js`. It imports nothing from there. Add it to "Where things are" of `UI.md`, `PAGE_FILES` of `ui.py`, `MODULES` of `tests/page_script.py` and `tests/test_groovedex.py`. Albums and their titles get `data-moves` in `page/library.js`. Tests of each rule of the contract in `tests/test_lit.py`. Seen: nothing new
 - [ ] T035 [US5] Take `close()` out of `page/page.js`: a row that is taken off a list goes at once and the others glide up, by `page/moves.js`. The press waits for nothing. Tests in `tests/test_lit.py`
 - [ ] T036 [US5] Polish the album glide in `page/moves.js` with `/impeccable animate`: frames of the start, middle and end, with and without less movement; typing fast, pressing twice, scrolling, keyboard, 390 px, both themes, both browsers, 3000 albums. The motion reviewer of Impeccable judges the frames, two rounds at most; where it and `DESIGN.md` differ, `DESIGN.md` wins. Write to `specs/009-polish/motion.md` what it explains. **The maintainer approves it.** Its springs and times become the rule in `DESIGN.md`
 - [ ] T037 [US5] Polish the rows that go, of T035, in the same way in `page/moves.js`. **The maintainer approves it**

@@ -8,7 +8,7 @@ The findings come from a scan of every section, measurements with 3000 made-up a
 
 ## Rules
 
-They are in [UI-GUIDELINES.md](../../UI-GUIDELINES.md).
+They are in [UI.md](../../UI.md).
 
 ## Built
 

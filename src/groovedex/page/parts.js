@@ -1,4 +1,4 @@
-// The parts that the sections share: UI-GUIDELINES.md tells which. Lit escapes each value by itself.
+// The parts that the sections share: UI.md tells which. Lit escapes each value by itself.
 import {Directive, directive, html, live, nothing, repeat} from './lit.js';
 import {RESULTS, busy, by, cover, day, hasKey, job, lost, moment, plays, plural, requested, state, unfolded, wants} from './state.js';
 

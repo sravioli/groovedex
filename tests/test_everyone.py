@@ -1,4 +1,4 @@
-"""Can everyone use the page? Every scene in Chromium, held against the limits of "Everyone can use it" in UI-GUIDELINES.md."""
+"""Can everyone use the page? Every scene in Chromium, held against the limits of "Everyone can use it" in UI.md."""
 
 import fcntl
 import json

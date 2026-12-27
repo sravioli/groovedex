@@ -70,4 +70,4 @@ Everyone must be able to use groovedex. This is a requirement of the maintainer,
 - The standard is WCAG 2.2: all of level A and AA, and AAA wherever it can be met.
 - The page follows the settings of the computer for theme, contrast, forced colors, motion and text size, and offers its own
   options for them.
-- The rules, and what is not met yet, are in `UI-GUIDELINES.md` under "Everyone can use it".
+- The rules, and what is not met yet, are in `UI.md` under "Everyone can use it".

@@ -18,7 +18,7 @@ faster: accessibility, fixes and animations come after it, in 009.
 
 - Q: May `main` still get changes to the page while it moves to Lit? → A: No. Only this work goes on, by one agent and its subagents.
 - Q: Is something that is broken already fixed at once, or written down? → A: Written down for 009. Only serious things are fixed at once.
-- Q: How slow may a step be with 3000 albums? → A: The limits of `UI-GUIDELINES.md` with 10% leeway, before the migration counts as done: 110 ms for a search, 330 ms for a page. A search in what the page has counts from the key, without a pause, as is usual. Only a search with a field, which asks groovedex, keeps its pause.
+- Q: How slow may a step be with 3000 albums? → A: The limits of `UI.md` with 10% leeway, before the migration counts as done: 110 ms for a search, 330 ms for a page. A search in what the page has counts from the key, without a pause, as is usual. Only a search with a field, which asks groovedex, keeps its pause.
 
 ## User Scenarios & Testing
 
@@ -101,13 +101,13 @@ Today most steps are over the limits, so this story makes the page faster than i
   that does not work at all.
 - **FR-009**: The search fields of Library and the Inbox MUST answer each key without a pause, other than a search with a
   field. This is the one wanted change of behavior.
-- **FR-010**: No change MAY add to "Not met yet" in `UI-GUIDELINES.md`. A new part follows "Everyone can use it" as far as
+- **FR-010**: No change MAY add to "Not met yet" in `UI.md`. A new part follows "Everyone can use it" as far as
   that does not change what is seen.
 
 ## Out of scope
 
 - Any change of the look, the wording or the motion, other than the fixes of FR-008 and the search of FR-009.
-- Repairing what is under "Not met yet" in `UI-GUIDELINES.md`, and the accessibility options: the first part of 009.
+- Repairing what is under "Not met yet" in `UI.md`, and the accessibility options: the first part of 009.
 - Checks by ESLint or TypeScript.
 - Requests and the Python side, other than the list of files that the page may load.
 

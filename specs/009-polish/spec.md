@@ -59,7 +59,7 @@ and text size.
 ### User Story 3 - The rules for the look are in one place (Priority: P2)
 
 Whoever changes the page finds the rules for look, motion, icons and feel in `DESIGN.md`, and those for code, tests, speed and
-accessibility in `UI-GUIDELINES.md`.
+accessibility in `UI.md`.
 
 **Independent Test**: take ten rules at random and look for each: it is in one file only.
 
@@ -118,14 +118,14 @@ feels the same everywhere.
 ## Requirements
 
 - **FR-001**: The page MUST meet all criteria of WCAG 2.2 of level A and AA, in every section, dialog and state, in both themes. It
-  MUST meet those of level AAA that `UI-GUIDELINES.md` names, and others where they can be met.
-- **FR-002**: Everything under "Not met yet" in `UI-GUIDELINES.md` MUST be repaired, and that list MUST be empty or say why not.
+  MUST meet those of level AAA that `UI.md` names, and others where they can be met.
+- **FR-002**: Everything under "Not met yet" in `UI.md` MUST be repaired, and that list MUST be empty or say why not.
 - **FR-003**: The page MUST be accessible with no option touched. Options only add.
 - **FR-004**: Settings MUST have "Accessibility" with theme, contrast, movement and text size, each with "As on the computer".
   They apply at once, belong to this browser, and are reachable from the setup.
 - **FR-005**: The page MUST follow the settings of the computer for theme, contrast, forced colors, movement, transparency and
   text size.
-- **FR-006**: `DESIGN.md` MUST hold the rules for look, motion, icons, words and feel, and `UI-GUIDELINES.md` those for code, tests, speed and
+- **FR-006**: `DESIGN.md` MUST hold the rules for look, motion, icons, words and feel, and `UI.md` those for code, tests, speed and
   accessibility, which tests check.
 - **FR-007**: The maintainer MUST choose what is fixed in each section, and approve each animation, before the next one begins.
 - **FR-008**: Each animation MUST have one line that says what it explains. Without an answer it is not built.
@@ -153,7 +153,7 @@ feels the same everywhere.
 
 ## Assumptions
 
-- The rules for text of 7:1 hold without any option, as `UI-GUIDELINES.md` says. So grey text and the edges of fields get darker
+- The rules for text of 7:1 hold without any option, as `UI.md` says. So grey text and the edges of fields get darker
   for everyone in the light theme.
 - The options are kept in the browser, as the theme is today, and not in the settings file of groovedex.
 - The screen reader to test with is Orca with Firefox, as groovedex is for Linux. The tests can check names, order and what is said,

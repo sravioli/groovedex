@@ -3,8 +3,8 @@
 Rules for everyone who changes `src/groovedex/page/`, people and agents. They describe what the page does now, and
 "Not met yet" says where it does not. If a change needs another rule, change the rule here in the same commit.
 
-The aim: a calm page that answers at once. An icon or a movement must tell the person something. If it only decorates,
-leave it out.
+This file is about code, tests, speed and accessibility. How the page looks, moves and speaks (colors, sizes, buttons, icons,
+motion, words) is in [DESIGN.md](DESIGN.md).
 
 ## Before you add something
 
@@ -47,54 +47,16 @@ All in `src/groovedex/page/`. A new file also goes into `PAGE_FILES` of `ui.py` 
 | `looks.js`                                                                                       | The choices in Accessibility, before the first drawing    |
 | `page.js`                                                                                        | `draw()`, the task box, notices, requests, presses        |
 
-## Icons
+## Motion in code
 
-- Icons come from [Lucide](https://lucide.dev), as a `<symbol>` in `index.html`. Do not draw your own or mix sets.
-- An icon stands beside its label. Only well-known actions go without one (play, close, more), and those need an
-  `aria-label`.
-- One action has one icon on every page. The list is `ACTIONS` in `parts.js`: `button()`, `link()` and `menu()` find the
-  icon by the first words of the label. For a new action, add a line there, not an icon at the button.
-- States have their icons in `SIGNS`, tools in `TOOLS`. Each card of Settings has one too, as `card()` in `settings.js`.
-- No icons on headings, tabs, "Close", "Cancel" or "It's fine".
+What moves, how long and why is in [DESIGN.md](DESIGN.md) under "Motion".
 
-## Buttons and lists
-
-- A list has one filled button at most, for the whole list. The buttons in its rows are `outline`. If there is one row
-  only, its main action may be filled.
-- The label says what happens: "Remove 2 albums", not "OK".
-- Rare or dangerous actions go into the menu at the end of the row. What deletes has `data-tone="danger"`.
-- Give "Undo" where the action can be taken back. Ask first with `sure()` where it cannot.
-- A row that leads to an album opens it wherever it is pressed. Pass the address to `item()` as `href`.
-- Say why a button is off.
-- Lists that can grow go through `begin()`: 200 rows, then "Show all".
-
-## Motion
-
-Movement shows what changed: where something came from, or where it went.
-
-| What                                        | How long      |
-| ------------------------------------------- | ------------- |
-| Under the pointer, small fades              | 120 to 160 ms |
-| Tabs, rows that close, dialogs, the player  | 120 to 200 ms |
-| A switch, fields that come in, "Save"       | 160 to 180 ms |
-| Albums that glide to a new place            | About 300 ms  |
-| A cover that opens its album                | 260 ms        |
-| Progress bars                               | 400 ms        |
-| Endless: the bars of the song, the spinners | While it runs |
-
-- Things leave faster than they come, and use the curve `--ease`. Only what goes to a new place has a spring, from
-  [Motion](https://motion.dev), as in `settle()`. For all else, CSS and `move()` are enough.
-- Never make a click wait for an animation.
 - Move only `transform`, `translate`, `scale`, `rotate` and `opacity`. Colors may fade. The row that closes and the
   progress bars are the exceptions.
 - With reduced motion nothing moves. `looks.js` puts `data-still` on `<html>`, by the computer or by Settings, and one rule in `page.css` then stops all. Never ask for
   `prefers-reduced-motion` or `prefers-contrast` (`data-contrast="more"`) in CSS: the choice of the person would not count. In
   JavaScript, use `move()`, which checks it.
-- Effects under the pointer belong in `@media (hover: hover)`. A touch screen must reach the same action without them.
-- When nothing changes, nothing moves, except while a song plays or a task runs.
-
-Do not add: covers that zoom or tilt, rows that lift, glows, gradients, blur, a bounce that one can count, cards that come in one after
-another, numbers that count up, colors taken from covers, or "sparkles".
+- Something that moves in must also arrive: look at it once with motion on. The tests run without it.
 
 ## Speed
 
@@ -185,11 +147,6 @@ Last changed on 2026-12-27. Whoever repairs one takes it off this list. New work
 
 - No person who uses a screen reader each day has tried the page. Orca with Firefox was tried by a script, without a voice
   (`specs/009-polish/findings.md`). NVDA, VoiceOver and Zen were not tried.
-
-## Words
-
-Short, plain sentences. Name the thing as the person knows it. Say what happened and what to do next. "The library cannot
-be read" and "Try again", not an error code alone. A heading has a capital only at its start.
 
 ## Before you commit
 

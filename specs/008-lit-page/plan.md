@@ -61,7 +61,7 @@ A new file also joins `PAGE_FILES` in `ui.py`, `MODULES` in `page_script.py` and
 1. The pictures of before. Then the shared parts, the requests out of the templates (research 10), and the test of redraws with the real Lit.
 2. Playlists, Discover, Inbox, matches, the other tabs of Library, album, album grid.
 3. Navigation, task box, notices, the two error screens, dialogs, player, lyrics.
-4. Delete the old code. Update `UI-GUIDELINES.md`.
+4. Delete the old code. Update `UI.md`.
 
 A module imports from `lit.js`, `parts.js`, `state.js` and other sections, never from `page.js`, which starts the page when it
 is read.

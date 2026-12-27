@@ -31,7 +31,7 @@ Set each one, load the page again, look at each section, and set it back. Then i
 
 ## 4. The rules
 
-Take ten rules at random. Each is in `DESIGN.md` or in `UI-GUIDELINES.md`, not in both.
+Take ten rules at random. Each is in `DESIGN.md` or in `UI.md`, not in both.
 
 ## 5. Motion
 

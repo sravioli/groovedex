@@ -1473,3 +1473,15 @@ def test_files_that_came_along_among_the_replaced_ones(person, monkeypatch):
     monkeypatch.setattr(site, "run_commands", lambda title, *commands, **_: asked.extend(commands))
     site.start_tool({"tool": "replaced", "action": "restore", "paths": [file["path"] for file in row["files"]]})
     assert asked[0][-2:] == ["--restore=Art/Alb/1.flac", "--restore=Art/Alb/Scans/back.jpg"]
+
+
+def test_design_md_has_the_colors_of_the_page():
+    said = dict(re.findall(r'^  ([\w-]+): "((?:#|oklch).*)"$', (Path(__file__).parents[1] / "DESIGN.md").read_text(), re.M))
+    css = (ui.PAGE / "vendor/basecoat.css").read_text() + (ui.PAGE / "page.css").read_text()
+    used = {"": {}, "-dark": {}}
+    for where, rules in re.findall(r"(:root(?::not\(\.dark\))?|\.dark)\{([^{}]*)\}", css):
+        used["-dark" if where == ".dark" else ""] |= {name: value.strip() for name, value in re.findall(r"--([\w-]+):([^;]+)", rules)}
+    assert len(said) > 20
+    for name, value in said.items():
+        dark = name.endswith("-dark")
+        assert used["-dark" if dark else ""][name.removesuffix("-dark")] == value, name
