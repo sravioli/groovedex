@@ -15,12 +15,13 @@ While you have no library, the page shows only a setup screen. It saves everythi
   <img src="../.github/assets/library/dark.png" alt="The Library section: a grid of album covers, with a search field, filters and a menu for groups" width="1920">
 </picture>
 
-Your albums are here, with search, filters and groups. Point at a cover to play the album from there. Live albums, EPs, compilations and other kinds have a mark, and
+Your albums are here, with search, filters and groups. The search and the groups stay in view while you scroll, and your browser remembers the
+groups. "Newest first" shows what came last. Point at a cover to play the album from there. Live albums, EPs, compilations and other kinds have a mark, and
 their own filter if you have any.
 
 Accents do not matter. If nothing has the words as you typed them, the search shows what is close: the words in another order, or with a wrong letter.
 The search also takes a field with a value, such as `year:1990..1999`, as [`groovedex search`](commands.md#search) does. It
-then lists the songs too.
+then lists all songs that fit. A search for plain words shows the songs with these words in their title above the albums, three at first.
 
 "?" beside the search shows examples. "Save as playlist" makes a
 [playlist that follows the search](playlists.md#playlists-that-follow-a-search), and "Shuffle" plays what is shown in
@@ -47,15 +48,21 @@ differences, and names the other versions of the song in your library. In the sa
 
 ### Needs attention
 
-This filter lists the suspect songs with their spectrum, the missing songs, the albums under 24-bit, and what you hid
-there. The search field works here too. A long list begins with 200 rows, and "Show all" adds the rest.
+This filter lists the suspect songs with their spectrum, the missing songs, and what you hid there. The buttons beside the
+search lead to each list. The search field works here too. A long list begins with 200 rows, and "Show all" adds the rest.
+"Get copies of all" and "Download all" ask you first.
 
 "It's fine" on a suspect song tells groovedex to treat the song as genuine. [Fake quality](library.md#fake-quality)
 explains why a song is suspect.
 
+### Could be better
+
+This filter lists the albums under 24-bit, such as those from a CD. They have no fault, but a
+[better edition](library.md#hi-res-editions) may exist. "No better version exists" takes an album off the list.
+
 ### Maintenance
 
-Here you can:
+The first tools look for problems, the next ones repair and fetch. Here you can:
 
 - check your library
 - find missing songs

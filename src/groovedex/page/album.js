@@ -1,6 +1,6 @@
 // The page of an album. Without the album: null.
 import {html, nothing} from './lit.js';
-import {answered, by, clock, country, cover, dated, day, downloads, fieldQuery, hasKey, kindsOf, lacks, list, missing, player, plays, plural, progress, songsIn, state, stops, suspectSong, suspects, titles, upper, why} from './state.js';
+import {answered, by, clock, country, cover, dated, day, downloads, fieldQuery, hasKey, inWords, kindsOf, lacks, list, missing, player, plays, plural, progress, songsIn, state, stops, suspectSong, suspects, titles, upper, why} from './state.js';
 import {art, back, betterOf, button, columns, copyOf, entry, findMissing, hear, icon, kept, keyed, labelled, link, menu, note, searchFor, songsOf, waitNote} from './parts.js';
 import {LESS} from './matches.js';
 
@@ -24,7 +24,7 @@ export function albumPage(id, from) {
   const known = answered('album', id), shop = a.elsewhere?.includes('discogs.com') ? 'Discogs' : 'Bandcamp';
   return html`${back(from, 'Library')}<header class="top">${art(cover(a))}<div><h1>${a.album}</h1><p class="artist">${a.artist}</p>
       <p class="muted">${[a.year || '', plural(a.tracks, 'song'), `${Math.round(a.songs.reduce((n, s) => n + s.seconds, 0) / 60)} min`].filter(Boolean).join(' · ')}</p>
-      <div class="badges">${[...a.quality.split(', '), a.vinyl ? 'Vinyl rip' : '', ...kindsOf(a), a.edition.media, upper(a.genres[0] || '')].filter(Boolean).map(v => html`<span class="badge" data-variant="secondary">${v}</span>`)}</div>
+      <div class="badges">${[...a.quality.split(', ').map(inWords), a.vinyl ? 'Vinyl rip' : '', ...kindsOf(a), a.edition.media, upper(a.genres[0] || '')].filter(Boolean).map(v => html`<span class="badge" data-variant="secondary">${v}</span>`)}</div>
       <div class="actions">${a.songs.length ? button(player?.key === `album ${a.id}` ? 'Stop' : 'Play', 'primary', {'data-playalbum': a.id}) : nothing}${hasKey() ? betterOf(a, 'outline') : nothing}${a.release ? link('Open in MusicBrainz', `https://musicbrainz.org/release/${encodeURIComponent(a.release)}`) : a.elsewhere ? link(`Open in ${shop}`, a.elsewhere) : nothing}${marksOf(a, 'album', a.album)}${moreOf(a, known)}</div></div></header>
     ${a.elsewhere ? html`<p class="muted">${`From ${shop}. ${LESS}`}</p>` : nothing}${noticesOf(a)}
     <div class="columns">${songsOfAlbum(a)}${aboutOf(a, known)}</div>`;

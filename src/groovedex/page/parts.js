@@ -69,9 +69,10 @@ export const columns = (...names) => html`<thead><tr>${names.map(name => html`<t
 
 // ---- Buttons of more than one section
 // The page sends a title and a picture along, so that the queue can show them.
-export function ask(body, label, variant = 'primary', name = '') {
+// `many`: how many songs "all" is. The page asks first then.
+export function ask(body, label, variant = 'primary', name = '', many = 0) {
   const found = wants(body).map(requested), now = found.every(Boolean) ? found[0] : '';
-  return button(now || label, variant, {'data-ask': JSON.stringify(body)}, {off: now, name});
+  return button(now || label, variant, {'data-ask': JSON.stringify(body), 'data-many': many || null}, {off: now, name});
 }
 export const copyOf = (s, variant, name) => ask({tool: 'download', songs: [s.id], title: by(s.title, s.artist), art: `/cover?id=${s.album_id}`}, 'Get another copy', variant, name);
 export const betterOf = (a, variant, name) => ask({tool: 'better', folder: a.folder, title: by(a.album, a.artist), art: cover(a)}, 'Get a better copy', variant, name);
@@ -87,23 +88,24 @@ export const searchFor = (url, name, label = 'Buy') => url ? menu(label, [['Qobu
 let most = Infinity, cut = false;
 export const beBrief = rows => { most = rows; cut = false; };
 export const wasCut = () => cut;
-const folded = (id, all) => !unfolded.has(id) && all.length > 200;
-export function firstOf(id, all) {
-  const some = folded(id, all) ? all.slice(0, 200) : all;
+const folded = (id, all, first) => !unfolded.has(id) && all.length > first;
+export function firstOf(id, all, first = 200) {
+  const some = folded(id, all, first) ? all.slice(0, first) : all;
   if (some.length <= most) return some;
   cut = true;
   return some.slice(0, most);
 }
-export const rest = (id, all) => folded(id, all) ? html`<div class="actions">${button(`Show all ${all.length}`, 'outline', {'data-unfold': id})}</div>` : nothing;
-export const begin = (id, all, row) => [...firstOf(id, all).map(row), ...(folded(id, all) ? [rest(id, all)] : [])];
+export const rest = (id, all, first = 200) => folded(id, all, first) ? html`<div class="actions">${button(`Show all ${all.length}`, 'outline', {'data-unfold': id})}</div>` : nothing;
+export const begin = (id, all, row) => [...firstOf(id, all).map(row), ...(folded(id, all, 200) ? [rest(id, all)] : [])];
 
 // ---- The form of a command: its tick boxes and fields are `<id>-<option>`.
 const TOOLS = {check: 'checkup', missing: 'gaps', dedupe: 'double', lyrics: 'lyrics', tags: 'tags', backup: 'archive', unzip: 'unpack', phone: 'phone', clear: 'clean', diff: 'compare', playlist: 'csv', listenbrainz: 'radio', smart: 'smart',
   rule: 'smart', lacking: 'missing', changed: 'changed', covers: 'image', clean: 'leftover', 'share-acoustid': 'fingerprint', 'share-musicbrainz': 'collection', concert: 'concert', listens: 'plays', mix: 'mix'};
 export const field = (id, label, hint = '', more = {}) => html`<div class="field"><label for="${id}">${label}</label><input type="text" id="${id}" ${attributes(more)}>${hint ? html`<p class="muted">${hint}</p>` : nothing}</div>`;
 export const choice = (id, label, options, hint) => html`<div class="field"><label for="${id}">${label}</label><select id="${id}">${options.map(([v, t]) => html`<option value="${v}">${t}</option>`)}</select><p class="muted">${hint}</p></div>`;
-export const tool = (id, title, about, options, label, more = '') => keyed(id, html`<form class="tool" data-tool="${id}">${icon(TOOLS[id])}<div><h3>${title}</h3><p class="muted">${about}</p>${options.length ? html`<div class="options">${options.map(([name, text]) => html`<label><input class="input" type="checkbox" id="${id}-${name}"> ${text}</label>`)}</div>` : nothing}${more}</div>
-  <button class="btn" data-variant="outline" ?disabled=${live(!!busy())}>${label}${ofRow(label, title)}</button></form>`);
+// `first`: the page of Settings that it needs something from before it can start.
+export const tool = (id, title, about, options, label, more = '', first = '') => keyed(id, html`<form class="tool" data-tool="${id}">${icon(TOOLS[id])}<div><h3>${title}</h3><p class="muted">${about}</p>${options.length ? html`<div class="options">${options.map(([name, text]) => html`<label><input class="input" type="checkbox" id="${id}-${name}"> ${text}</label>`)}</div>` : nothing}${more}</div>
+  ${first ? link('Open Settings', first, 'outline', title) : html`<button class="btn" data-variant="outline" ?disabled=${live(!!busy())}>${label}${ofRow(label, title)}</button>`}</form>`);
 export const rare = (id, title, ...fields) => html`<details class="more" data-fold="${id}" ?open=${live(unfolded.has(id))}><summary>More options${ofRow('', title)}</summary><div class="pair">${fields}</div></details>`;
 export const lastOf = name => state.results?.[name] ? html` <a class="inline" href="${RESULTS[name]}">See the last result</a>` : nothing;
 const isBackup = ({name}) => name.endsWith('.zip');

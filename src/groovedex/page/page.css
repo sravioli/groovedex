@@ -55,9 +55,14 @@ main h1{outline:none!important}main{display:flex;flex-direction:column;gap:24px;
 h1,.head h2{font-size:1.5rem;line-height:2rem;font-weight:600}
 h2,h3{font-size:1rem;line-height:1.5rem;font-weight:500}
 .search{position:relative;width:20rem;max-width:100%}
-.search svg{position:absolute;left:11px;top:.625rem;color:var(--muted-foreground);pointer-events:none}
+.search svg{position:absolute;left:11px;inset-block:0;margin-block:auto;color:var(--muted-foreground);pointer-events:none}
 .search input{width:100%;padding-left:calc(19px + 1rem)}
 .bar{display:flex;flex-wrap:wrap;gap:12px;justify-content:space-between;align-items:center}
+/* Of a list: it stays in view while one scrolls. Search, help, how many, and what to show. */
+.head.library{min-height:2.25rem}.stays{position:sticky;z-index:2;top:0;margin:-12px 0;padding:12px 0;background:var(--background);flex-wrap:wrap;gap:8px;justify-content:flex-start}
+.stays>.search{flex:0 1 20rem}.stays>.muted{flex:1;padding-inline:8px;font-variant-numeric:tabular-nums}
+main :is(a,button,summary,h2){scroll-margin-top:4.5rem}main .stays *{scroll-margin-top:0}.tool{scroll-margin-top:1rem} /* What gets the focus is not behind it. */
+.picker{position:relative}.picker>.icon{display:none}
 nav.tabs{height:calc(6px + 1.75rem);gap:2px;max-width:100%;overflow-x:auto;scrollbar-width:none;justify-content:flex-start;flex:none}
 nav.tabs>a{flex:none;height:1.75rem;padding:3px 9px;border-radius:8px;font-weight:500;color:color-mix(in oklab,var(--foreground) 78%,transparent)}
 nav.tabs{isolation:isolate}nav.tabs>a{position:relative}nav.tabs>a[aria-current]{color:var(--foreground)}nav.tabs>a[aria-current]::before{background:var(--background)}
@@ -109,7 +114,7 @@ a.album:hover b,button.album:enabled:hover b{text-decoration:underline;text-unde
 .columns{display:flex;flex-wrap:wrap;gap:40px;align-items:flex-start}
 .columns>:first-child{flex:1 1 480px;min-width:0}.columns>.panel{flex:0 0 300px}
 .columns.match{gap:32px}.columns.match>.panel{flex-basis:320px}
-.panel{display:grid;grid-template-columns:minmax(0,1fr);gap:14px;padding:20px;background:var(--card);border:1px solid var(--border);border-radius:12px}
+.panel{display:grid;grid-template-columns:minmax(0,1fr);gap:14px;padding:20px;background:var(--card);border:1px solid var(--border);border-radius:10px}
 .panel dl{display:grid;grid-template-columns:minmax(0,1fr);gap:14px}.panel dt{font-size:.75rem;line-height:1rem;font-weight:500;color:var(--muted-foreground)}.panel dd{margin-top:2px;overflow-wrap:anywhere}
 .panel b{font-weight:500}.panel hr{border:0;border-top:1px solid var(--border)}.panel .btn{justify-self:start}
 .songs{width:100%;border-collapse:collapse}
@@ -217,12 +222,21 @@ input[type=checkbox]{border-color:var(--muted-foreground)}
 .btn[aria-busy=true]:not([data-variant])::after{border-color:var(--primary-foreground);border-inline-end-color:transparent}
 @keyframes unlabel{to{color:transparent}}@keyframes appear{to{opacity:1}}@keyframes turn{to{rotate:1turn}}
 
-@media(max-width:1000px){.about{grid-template-columns:minmax(0,1fr);gap:14px}}
+@media(min-width:768px){nav.tabs{height:auto;flex-wrap:wrap}} /* With a mouse nobody sees that a line of tabs goes on. A finger pushes it. */
+/* Little room: a list to choose from is its icon, and the list lies over it, unseen. */
+@media(max-width:1000px){
+  .about{grid-template-columns:minmax(0,1fr);gap:14px}
+  .stays>.search{flex:1 1 8rem}.stays>.muted{flex:none}
+  .picker{display:grid;width:2.25rem;height:2.25rem;border:1px solid color-mix(in oklab,var(--muted-foreground) 85%,var(--background));border-radius:8px}
+  .picker>.icon{display:block;grid-area:1/1;place-self:center;pointer-events:none}.picker>.select{grid-area:1/1;width:100%;min-width:0;min-height:0;height:100%;padding:0;opacity:0;cursor:pointer}
+  .picker:has(>:focus-visible){outline:2px solid var(--ring);outline-offset:2px}
+  .picker[data-set]{background:var(--foreground);color:var(--background);border-color:var(--foreground)}
+}
 @media(max-width:767px){
   html{scroll-padding-bottom:10rem} /* What gets the focus is not behind the bar. */
   body{display:block}
   main{padding:20px 16px 10rem;gap:16px}.albums{gap:16px}#grid[data-empty]{margin-top:-16px}
-  .head{gap:16px}.head>.search{width:100%}.head>div:first-child{flex-basis:100%}.library>div:first-child p{display:none}
+  .head{gap:16px}.head>.search{width:100%}.head>div:first-child{flex-basis:100%}.head.library{min-height:2.75rem}.head.library>div:first-child{flex:1 1 6rem}.stays{gap:8px}.stays>.muted{display:none}.brief .btn{gap:0;width:2.75rem;padding:0;font-size:0}.brief .icon{margin:0}.picker{width:2.75rem;height:2.75rem}
   .covers{grid-template-columns:1fr 1fr;gap:20px}
   .save.unsaved{bottom:var(--below,0px)}.save.unsaved>div:first-child{flex:1 1 6.5rem}html:has(>body>#view>.lit>.lit>#settings>.save.unsaved){scroll-padding-bottom:calc(var(--below,0px) + 5rem)}
   .tool>.select{width:100%}.tool{gap:12px 14px}.tool>svg+div:nth-of-type(1){flex-basis:calc(100% - 40px)}.item>.text{flex-basis:calc(100% - 80px)}.item>.actions{flex-basis:100%}.note>div:nth-of-type(1){flex-basis:calc(100% - 40px)}
@@ -262,7 +276,7 @@ input[type=checkbox]{border-color:var(--muted-foreground)}
 @media(pointer:coarse){
   .btn,#activity .btn,#player .btn[data-size=icon],.marks>summary,.number,.inline,button.inline,.songs-link,nav.tabs>a{min-width:2.75rem;min-height:2.75rem}
   .input:not([type=checkbox],[type=radio],[type=range]),.select,.field>:is(input,select,textarea),.options label,.checks label,.back,#nav a,.menu>div :is(button,a),#lyrics button,.more>summary,#player input[type=range]{min-height:2.75rem}
-  nav.tabs{height:calc(6px + 2.75rem)}.inline,.back{display:inline-flex;align-items:center}.more>summary{padding-block:.75rem}
+  .head.library{min-height:2.75rem}nav.tabs{min-height:calc(6px + 2.75rem)}.picker{width:2.75rem;height:2.75rem}.inline,.back{display:inline-flex;align-items:center}.more>summary{padding-block:.75rem}
   .hit{padding:14px;margin:-14px}.hit:has([role=switch]){padding:12px 4px;margin:-12px -4px}
   #player .song{position:relative;min-height:2.75rem}#player-song[href]::after{content:"";position:absolute;inset:0}#player-song,#player .song .muted{overflow:visible} /* Cover, song and album lead to the same place: one target. */
 }
@@ -272,8 +286,8 @@ input[type=checkbox]{border-color:var(--muted-foreground)}
   :focus-visible,.btn:focus-visible,nav.tabs>a:focus-visible{outline:3px solid Highlight}
   .btn{background:Canvas!important;color:CanvasText;border-color:CanvasText}.btn:disabled{color:GrayText;border-color:GrayText;opacity:1}
   .btn:not([data-variant]),.btn[data-variant=primary]{border:2px solid Highlight}.btn[aria-pressed=true]{border:3px double Highlight}
-  .back,nav.tabs>a{color:CanvasText}
-  #nav a[aria-current]::before{border:2px solid Highlight}nav.tabs>a[aria-current]{border:2px solid Highlight;text-decoration:underline;text-underline-offset:3px}
+  .back,nav.tabs>a{color:CanvasText}.picker{border-color:CanvasText}.picker[data-set]{background:Canvas;color:CanvasText;border:3px double Highlight}
+  #nav a[aria-current]::before{border:2px solid Highlight}nav.tabs>a[aria-current]{color:CanvasText;border:2px solid Highlight;text-decoration:underline;text-underline-offset:3px}
   .progress{border:1px solid CanvasText}.progress>span,.bars i{forced-color-adjust:none;background:Highlight}
   .input[type=checkbox][role=switch]:not([data-size=sm]){border:1px solid CanvasText;padding:1px}.input[type=checkbox][role=switch]:not([data-size=sm])::before{forced-color-adjust:none;background:CanvasText}
   .input[type=checkbox][role=switch]:not([data-size=sm]):checked::before{background:Highlight}
@@ -289,7 +303,8 @@ html[data-contrast=more]{--foreground:#000;--card-foreground:#000;--muted-foregr
 html.dark[data-contrast=more]{--foreground:#fff;--card-foreground:#fff;--muted-foreground:#fff;--warning:#ffd666;--destructive:#ffb8b8;--border:#a6a6a6;--input:#a6a6a6;--ring:#fff}
 html[data-contrast=more]{
   :focus-visible,.btn:focus-visible,nav.tabs>a:focus-visible{outline-width:3px}
-  nav.tabs>a:not([aria-current]){color:var(--foreground)}nav.tabs>a[aria-current],nav.tabs>a[aria-current] small{color:var(--background)!important}nav.tabs>a[aria-current]::before{background:var(--foreground)}.btn:not(:disabled,[data-variant=outline]),#nav a[aria-current]{box-shadow:inset 0 0 0 1px currentColor}.btn[data-variant=outline]:not(:disabled),.badge{border-color:currentColor;box-shadow:none}
+  @media not (forced-colors:active){nav.tabs>a:not([aria-current]){color:var(--foreground)}nav.tabs>a[aria-current],nav.tabs>a[aria-current] small{color:var(--background)!important}nav.tabs>a[aria-current]::before{background:var(--foreground)}} /* Firefox reports both at once. */
+  .btn:not(:disabled,[data-variant=outline]),#nav a[aria-current]{box-shadow:inset 0 0 0 1px currentColor}.btn[data-variant=outline]:not(:disabled),.badge{border-color:currentColor;box-shadow:none}
   .menu>summary>.icon:last-child:not(:first-child){opacity:1}#lyrics .timed [aria-current] span:not(.later){text-decoration:underline 2px;text-underline-offset:6px}
 }
 /* ---- Motion. In 120 to 250 ms, out faster. Firefox does not wait for `display`, so things close at once there. */

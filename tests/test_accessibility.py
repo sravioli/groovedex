@@ -219,10 +219,10 @@ RESULTS = {
                                                     "found": [{"id": "Muse / Showbiz / Uno", "title": "Uno", "artist": "Muse", "album": "Showbiz", "item": 11, "how": "title"},
                                                               {"id": "Muse / Showbiz / To", "title": "Too", "artist": "Muse", "album": "Showbiz", "item": 12, "how": "close title"}]} for name, file in (("Jams", "/lib/j.m3u8"), ("New", None))]}}
 PAGES = {
-    "library": "''", "numbers": "'numbers'", "attention": "'attention'", "left": "'left'", "album": "'1'", "inbox": "''", "replaced files": "'replaced'", "automatic imports": "'automatic'",
+    "library": "''", "numbers": "'numbers'", "attention": "'attention'", "better": "'better'", "left": "'left'", "album": "'1'", "inbox": "''", "replaced files": "'replaced'", "automatic imports": "'automatic'",
     "match": "'/in/Four'", "rematch": "'1'", "discover": f"'{ID.format(9)}/Albums'", "for you": "''", "settings": "''", "services": "'services'", "devices": "'devices'", "maintenance": "'maintenance'", "playlists": "''", "duplicates": "'duplicates'", "playlist": "'checked'",
     "other folders": "'folders'", "check": "'checked'", "comparison": "'compared'", "listenbrainz": "'listenbrainz/1'"}
-FUNCTION = {"for you": "discover", "numbers": "library", "attention": "library", "left": "library", "replaced files": "inbox", "automatic imports": "inbox", "services": "settings", "devices": "settings", "maintenance": "library", "duplicates": "library", "playlist": "playlists", "other folders": "inbox", "check": "library", "comparison": "library", "listenbrainz": "playlists"}
+FUNCTION = {"for you": "discover", "numbers": "library", "attention": "library", "better": "library", "left": "library", "replaced files": "inbox", "automatic imports": "inbox", "services": "settings", "devices": "settings", "maintenance": "library", "duplicates": "library", "playlist": "playlists", "other folders": "inbox", "check": "library", "comparison": "library", "listenbrainz": "playlists"}
 
 
 @pytest.mark.parametrize("name", PAGES)
@@ -371,7 +371,7 @@ def test_each_icon_is_there():
     """A name without a drawing shows nothing, and no error."""
     there = set(re.findall(r'<symbol id="i-([\w-]+)"', (ui.PAGE / "index.html").read_text()))
     code = source()
-    used = set(re.findall(r"""icon\('([\w-]+)'\)|item\('#([\w-]+)'|empty\('([\w-]+)'|(?:card|choice)\('(\w+)'""", code)) | {(name,) for name in re.findall(r"""\$?/, '([\w-]+)'\]""", code)}
+    used = set(re.findall(r"""icon\('([\w-]+)'\)|item\('#([\w-]+)'|empty\('([\w-]+)'|(?:card|choice)\('(\w+)'|picker\('\w+', '(\w+)'""", code)) | {(name,) for name in re.findall(r"""\$?/, '([\w-]+)'\]""", code)}
     names = {name for found in used for name in found if name} | set(page("return [...Object.values(TOOLS), ...Object.values(SIGNS), ...Object.keys(SECTIONS)];"))
     assert len(names) > 40 and names <= there, names - there
     assert set(re.findall(r"""\btool\('([\w-]+)'""", code)) <= set(page("return Object.keys(TOOLS);"))
@@ -387,7 +387,9 @@ def test_the_results_of_the_tasks():
     check, diff, jams, new, tools = page(code, results=RESULTS)
     assert not any("<i>" in html for html in (check, diff, jams, new))
     assert re.findall("<h2>(.*?)</h2>", check) == ["No lyrics that follow the song", "Small cover", "Songs that are on two albums", "The sound has changed", "Leftover files", "&#60;i&#62;a new kind"]
-    assert "a.txt and a.log" in check and "&#60;i&#62;.nfo" in check and Names(check).found == ["It’s fine: Muse/Showbiz/01-01 - Uno.flac", "It’s fine: Muse/Drones/01-01 - Uno.flac", "It’s fine: <i>x/y.mp3"]
+    assert "a.txt and a.log" in check and "&#60;i&#62;.nfo" in check and Names(check).found == [f"{what}: {path}" for path in ("Muse/Showbiz/01-01 - Uno.flac", "Muse/Drones/01-01 - Uno.flac", "<i>x/y.mp3") for what in ("Play", "It’s fine")]
+    assert "/audio?song=Muse%2FShowbiz%2F01-01%20-%20Uno.flac" in check and re.findall('data-card="(\\w+)"', check) == ["lyrics", "covers", "dedupe", "clean"]  # The tools that help are a press away.
+    assert set(re.findall('data-card="(\\w+)"', check)) <= set(re.findall('data-tool="(\\w+)"', tools))
     assert "Showbiz by Muse" in check and "600 × 500" in check and "All its tracks are also in Muse - B: Sides<" in check and 'href="#library/attention"' in check and "groovedex dedupe" not in check
     assert re.findall("<h2>(.*?)</h2>", diff) == ["Only in the other folder", "Only in your library", "Not the same songs", "Better in the other folder"]
     assert "Only in your library: &#60;i&#62;Two" in diff and "Only on the other side" not in diff
@@ -444,7 +446,7 @@ def test_a_medium_or_a_label_is_no_country():
 
 def test_a_long_list_begins_with_its_first_rows():
     many = [album(number, f"Album {number}", holes=[], fakes=0) for number in range(1, 252)]
-    first, whole = page("const first = pages.library('attention'); unfolded.add('under 24-bit'); return [first, pages.library('attention')];", albums=many, noHires=[], wanted=[], suspects=[])
+    first, whole = page("const first = pages.library('better'); unfolded.add('under 24-bit'); return [first, pages.library('better')];", albums=many, noHires=[], wanted=[], suspects=[])
     assert "Show all 251" in Names(first).found and first.count('<div class="item">') == 200
     assert "Show all 251" not in Names(whole).found and whole.count('<div class="item">') == 251
 
@@ -897,7 +899,7 @@ const open = (system, blocked) => {
   const matchMedia = query => ({get matches() { return system.some(one => query.includes(one)); }, addEventListener: (_, run) => { (on.change ??= []).push(run); }});
   vm.runInNewContext(script, {window, localStorage, matchMedia, Event: class {}, addEventListener: (_, run) => { on.storage = run; },
     document: {documentElement: root, dispatchEvent: () => { told++; }, addEventListener: (_, run) => { on.click = run; }}});
-  return {...window.looks, click: hit => on.click({target: {closest: () => hit}}), system: (...now) => { system = now; on.change[0](); }, storage: () => on.storage(),
+  return {...window.looks, click: hit => on.click({target: {closest: () => hit}}), system: (...now) => { system = now; on.change[0](); }, storage: (key = null) => on.storage({key}),
     now: () => [names.has('dark'), marks['data-contrast'] === 'more', 'data-still' in marks, style.fontSize], told: () => told};
 };
 """
@@ -925,7 +927,7 @@ def test_the_page_looks_as_the_computer_asks_or_as_the_person_chose():
     assert looks("""const page = open([]); for (const [name, value] of [['theme', 'dark'], ['contrast', 'more'], ['movement', 'none'], ['text', '200']]) page.set(name, value);
       seen.push(page.now()); for (const name of ['theme', 'contrast', 'movement', 'text']) page.set(name, ''); seen.push(page.now(), kept);""") == [[True, True, True, "200%"], usual, {}]
     # What is unknown counts as no choice, and another tab may choose.
-    assert looks("Object.assign(kept, {theme: 'blue', text: '9000'}); const page = open([]); seen.push(page.now(), page.get('text')); kept.text = '150'; page.storage(); seen.push(page.now()[3]);") == [usual, "", "150%"]
+    assert looks("Object.assign(kept, {theme: 'blue', text: '9000'}); const page = open([]); seen.push(page.now(), page.get('text')); kept.text = '150'; page.storage('group'); seen.push(page.now()[3]); page.storage('text'); seen.push(page.now()[3]);") == [usual, "", "", "150%"]  # `group` is not of the looks.
 
 
 def test_compare_needs_a_song_in_the_library():
@@ -967,10 +969,73 @@ def test_what_is_not_there_is_said():
 
 
 def test_shops_stay_beside_downloads():
-    html = page("return pages.library('attention');")
+    html = page("return pages.library('attention') + pages.library('better');")
     for title in ("Suspect songs", "Under 24-bit"):
         part = html.split(f"<h2>{title}</h2>")[1].split("</section>")[0]
         assert part.count("Search on Qobuz") == part.count("data-ask=") - ("Get copies of all" in part) > 0
+
+
+def test_an_album_under_24_bit_is_no_fault():
+    attention, better, tabs = page("return [pages.library('attention'), pages.library('better'), [suspects().length, missing().length, low().length]];")
+    counts = {name: int(n) for name, n in re.findall(r">(Needs attention|Could be better) <small>(\d+)</small>", attention)}
+    assert counts == {"Needs attention": tabs[0] + tabs[1], "Could be better": tabs[2]} and tabs[2]
+    assert "Under 24-bit" not in attention and "Get a better copy" not in attention and "<h2>Under 24-bit</h2>" in better and "16-bit, 44.1 kHz" in better
+    assert "Suspect songs" not in better and "exist in 24-bit" in better and "exist in 24-bit" not in attention  # What was hidden is where it was hidden.
+    fine, one, none = page("state.noHires = state.albums.map(nameOf); const fine = pages.library('better'); state.noHires = []; form.find = 'drones'; const one = pages.library('better'); form.find = 'zzz'; return [fine, one, pages.library('better')];")
+    assert "Nothing could be better" in fine and "Show again" in fine and "Drones" in one and "Showbiz" not in one and "Nothing fits" in none
+
+
+def test_a_suspect_song_says_why_and_can_be_fine():
+    html = page("return pages.library('attention');")
+    part = html.split("<h2>Suspect songs</h2>")[1].split("</section>")[0]
+    assert "It’s fine: Uno, Showbiz" in Names(part).found and re.search(r'<span class="warn"><svg.*?#i-alert.*?</svg>The sound stops at 16\.0 kHz</span>', part)
+    assert part.startswith('<span class="muted">2 songs. ') and re.findall('data-goto="(\\w+)"', html) == ["Suspect", "Missing", "Hidden"]
+    assert all(f"<h2>{start}" in html for start in ("Suspect", "Missing", "Hidden"))
+    assert "data-goto" not in page("form.find = 'drones'; return pages.library('attention');") and "data-goto" not in page("return pages.library('attention');", suspects=[])
+
+
+def test_all_says_how_many_and_asks_first():
+    html = page("return pages.library('attention');", wanted=[{"id": f"Low / Far / {name}", "title": name, "artist": "Low", "album": "Far", "search": ""} for name in ("One", "Two", "Three")])
+    assert "Get copies of all 2" in Names(html).found and "Download all 3 songs" in Names(html).found and re.findall(r'data-many="(\d+)"', html) == ["2", "3"]
+
+
+def test_a_search_lists_the_songs_too():
+    code = "form.find = %s; const some = pages.library(''); unfolded.add(`songs named ${asTyped(form.find)}`); return [some, pages.library('')];"
+    few, whole = page(code % "'UNO'")
+    songs = few.split("<h2>Songs</h2>")[1].split("</section>")[0]
+    assert Names(songs).found == [f"Play: Uno, {title}" for title in ("Showbiz", "Drones", "Absolution")] and few.index("<h2>Songs</h2>") < few.index('class="tile"') and whole.count("<h2>Songs</h2>") == 1
+    many = [album(at, f"Album {at}") for at in range(1, 6)]
+    few, whole = page(code % "'uno'", albums=many)
+    assert "Show all 5" in Names(few).found and few.count("<tr><td>") == 3 and "Show all 5" not in Names(whole).found and whole.count("<tr><td>") == 5
+    assert "<h2>Songs</h2>" not in page("form.find = 'drones'; return pages.library('');") and "<h2>Songs</h2>" not in page("form.find = 'u'; return pages.library('');")
+    assert "Play: Lonely Day, Showbiz" in Names(page("state.albums[0].songs[1].title = 'Lonely Day'; form.find = 'lonley'; return pages.library('');")).found  # With a typing error too.
+
+
+def test_an_empty_tab_says_why():
+    hires, vinyl, kind = page("state.albums[0].types = ['live']; const all = ['24-bit', 'vinyl'].map(tab => pages.library(tab)); form.kind = 'live'; return [...all, pages.library('vinyl')];")
+    assert "No album in 24-bit" in hires and 'href="#library/better"' in hires and "No vinyl rips" in vinyl and "Show all albums" in vinyl
+    assert "No live albums here" in kind and "Show all kinds" in Names(kind).found
+    empty = page("state.albums = []; return pages.library('');")
+    assert empty.index("Open Inbox") < empty.index("Open Settings") < empty.index("Restore a backup")  # What helps most comes first.
+
+
+def test_a_tool_that_lacks_a_setting_leads_to_it():
+    values = STATE["settings"]["values"]
+    without, with_it = (page("return pages.library('maintenance');", settings=STATE["settings"] | {"values": values | more}) for more in (
+        {"phone": "", "acoustid_key": False, "musicbrainz_user": "", "musicbrainz_token": False}, {"phone": "/mnt/x", "acoustid_key": True, "musicbrainz_user": "me", "musicbrainz_token": True}))
+    card = lambda html, name: html.split(f'data-tool="{name}"')[1].split("</form>")[0]  # noqa: E731
+    for name, where in (("phone", "#settings/devices"), ("share-acoustid", "#settings/services"), ("share-musicbrainz", "#settings/services")):
+        assert f'href="{where}"' in card(without, name) and "<button" not in card(without, name) and "Open Settings" not in card(with_it, name) and "<button" in card(with_it, name), name
+
+
+def test_the_quality_in_words():
+    assert page("return ['16/44.1', '24/96', 'MP3', 'Opus'].map(inWords);") == ["16-bit, 44.1 kHz", "24-bit, 96 kHz", "MP3", "Opus"]
+    assert "16-bit, 44.1 kHz</span>" in page("return pages.album('1');")
+
+
+def test_the_newest_albums_first():
+    html = page("state.albums.forEach((a, at) => { a.added = [5, 9, 7][at]; }); form.group = 'newest'; return pages.library('');")
+    assert re.findall(r'class="album" href="#album/(\d)"', html) == ["2", "3", "1"] and "<h2>" not in html
 
 
 def test_settings_say_what_is_missing():
@@ -988,7 +1053,7 @@ def test_the_inbox_shows_the_folders():
 def test_settings_holds_only_settings():
     settings, maintenance, playlists = page("return [['', 'services', 'devices'].map(tab => pages.settings(tab)).join(''), pages.library('maintenance'), pages.playlists('')];")
     tools = [re.findall(r'data-tool="([\w-]+)"', html) for html in (settings, maintenance, playlists)]
-    assert tools == [[], ["check", "missing", "dedupe", "lyrics", "tags", "changed", "covers", "clean", "backup", "unzip", "phone", "clear", "diff", "share-acoustid", "share-musicbrainz"], ["playlist", "listenbrainz", "concert", "listens", "mix", "smart"]]
+    assert tools == [[], ["check", "missing", "dedupe", "changed", "lyrics", "tags", "covers", "clean", "backup", "unzip", "phone", "clear", "diff", "share-acoustid", "share-musicbrainz"], ["playlist", "listenbrainz", "concert", "listens", "mix", "smart"]]
     files = [re.findall(r'href="/file\?name=([^"]*)"', html) for html in (settings, maintenance, playlists)]
     assert files == [[], ["groovedex-backup-1.zip", "groovedex-backup-2.zip", "missing.csv"], ["a.m3u8"]]
 

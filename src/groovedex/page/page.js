@@ -18,6 +18,9 @@ let asked = false;
 let host = null, lists, below; // Where Lit draws: the page, the lists of albums, and what comes after them.
 let away = false;          // groovedex does not answer.
 
+// How the albums are grouped stays in this browser. One that keeps nothing: until a reload.
+const keptGroup = value => { try { if (value) localStorage.setItem('group', value); else return localStorage.getItem('group'); } catch { /* As above. */ } };
+
 // ---- The pages
 let picturing = false;
 const wantsPictures = () => state?.settings?.values.artist_pictures === 'yes' && !state.setup && route()[0] === 'library' && (form.group || 'artist') === 'artist';
@@ -154,6 +157,12 @@ function land() {
   if (heading) heading.tabIndex = -1;
   (heading || $('view')).focus({preventScroll: true});
 }
+function goTo(heading) {
+  if (!heading) return;
+  heading.tabIndex = -1;
+  heading.focus({preventScroll: true});
+  (heading.closest('.tool') || heading).scrollIntoView();
+}
 // Between the lists and an album its cover moves, and nothing else. Redraws wait: they would end it.
 let morphing = null;
 async function go(from, to) {
@@ -191,7 +200,9 @@ function alone(content) {
   showGrid(lists, null);
   render(nothing, below);
 }
+let sought = '\n', wantedCard = ''; // The words of the last draw; the card of Maintenance that a link led to.
 let rows = Infinity; // How many of each list a draw may make: see `firstOf`.
+const showTabs = () => $('view').querySelectorAll('.tabs [aria-current]').forEach(tab => { tab.parentElement.scrollLeft = tab.offsetLeft - tab.parentElement.offsetLeft - 40; });
 export function draw() {
   if (away) {
     $('activity').hidden = true;
@@ -211,10 +222,12 @@ export function draw() {
     if (location.hash === '' || location.hash.startsWith('#library')) from = location.hash || '#library';
   }
   if (state.setup || page === 'settings') { for (const [k, v] of Object.entries({auto: state.settings.auto, ...state.settings.values})) if (!isKey(k) && !(state.setup && ['old', 'keep', 'prefer'].includes(k)) && (form[`set-${k}`] === undefined || moved && !edited.has(`set-${k}`))) form[`set-${k}`] = v; }
-  form.group ??= 'artist'; form.which ??= 'all'; form['check-unchecked'] ??= true;
+  form.group ??= keptGroup() || 'artist'; form.which ??= 'all';
   if (!state.setup) askFacts(page, rest);
   const deeper = /^#(album|rematch|match)\b/.test(place), top = moved && deeper && seen[location.hash || '#library'] || 0;
-  if (moved) rows = top ? Infinity : 30;
+  const words = `${form.find || ''}\n${form.inbox || ''}`;
+  if (moved || words !== sought) rows = top ? Infinity : 30; // A search too shows its first rows at once.
+  sought = words;
   beBrief(rows);
   const content = state.setup ? settingsNow().setup() : pages[page](rest), grid = takeAlbums();
   const chosen = () => $('view').querySelector('nav.tabs [aria-current]'), tab = moved ? chosen() : null, bar = tab?.parentElement.ariaLabel, was = spot(tab);
@@ -235,7 +248,7 @@ export function draw() {
     render(grid?.songs ?? nothing, below);
     shown = content;
     for (const [id, value] of Object.entries(form)) { const input = $(id); if (input?.type === 'checkbox') input.checked = value; else if (input && input.value !== value) input.value = value; }
-    if (whole) $('view').querySelectorAll('.tabs [aria-current]').forEach(tab => { tab.parentElement.scrollLeft = tab.offsetLeft - tab.parentElement.offsetLeft - 40; });
+    if (whole) showTabs();
     if (was && chosen()?.parentElement.ariaLabel === bar) glide(chosen(), was);
   });
   if (moved) {
@@ -244,6 +257,7 @@ export function draw() {
     const name = $('view').querySelector('h1')?.textContent || 'groovedex';
     document.title = `${name} · groovedex`;
     if (!first) { scrollTo(0, top); const link = deeper ? [...$('view').querySelectorAll(`a[href=${JSON.stringify(left)}]:not([tabindex])`)].find(a => !a.closest('[data-away]')) : null; link?.closest('.group')?.removeAttribute('inert'); if (link) link.focus({preventScroll: true}); else if (!chosen()?.matches(':focus')) land(); }
+    if (wantedCard) { goTo($('view').querySelector(`[data-tool="${wantedCard}"] h3`)); wantedCard = ''; }
     if (page === 'library') loadPictures();
     if (page === 'discover' && !state.setup) loadMusic();
     if (location.hash === '#inbox/folders' && !state.setup) loadImported();
@@ -626,6 +640,7 @@ document.addEventListener('click', async event => {
     menu.open = false;
   }
   if (event.target.closest('a[href="#discover"]') && !disco?.groups) { set.disco(null); draw(); } // Away from a search.
+  wantedCard = event.target.closest('a[data-card]')?.dataset.card || '';
   if (event.target.closest('a[href^="#"]')) hideLyrics(); // Also to the page that is under them.
   if (!b) return;
   const d = b.dataset;
@@ -651,7 +666,12 @@ document.addEventListener('click', async event => {
   else if (d.find) { form['artist-name'] = d.find; loadDiscography(); }
   else if (d.unfold) { if (!unfolded.delete(d.unfold)) unfolded.add(d.unfold); draw(); }
   else if ('stop' in d) stop(d.stop && JSON.parse(d.stop));
-  else if (d.ask) { $('spectrum').close(); askFor([JSON.parse(d.ask)]); }
+  else if (d.goto) goTo([...$('view').querySelectorAll('h2')].find(h => h.textContent.startsWith(d.goto)));
+  else if (d.ask) {
+    const body = JSON.parse(d.ask);
+    if (d.many && !await sure(`Download ${plural(Number(d.many), 'song')}?`, `groovedex looks for ${body.suspects ? 'another copy of each suspect song' : 'each missing song'} on Soulseek. What it finds goes to the Inbox. Your library stays as it is until that is imported.`, 'Download')) return;
+    $('spectrum').close(); askFor([body]);
+  }
   else if ('retryall' in d) askFor(broken().map(retryOf));
   else if (d.hide) { await close(b.closest('.item')); delete downloads[d.hide]; state.looking = state.looking.filter(l => l.id !== d.hide); draw(); if (await act('/api/hide-download', {id: d.hide})) say('Removed from the list', () => act('/api/hide-download', {id: d.hide, hide: false})); }
   else if (d.spectrum) openSpectrum(d.spectrum);
@@ -808,12 +828,17 @@ document.addEventListener('change', async event => {
   location.hash = '#playlists/checked';
 });
 let typing;
+// The search stays in view far down the list. What it finds begins at the top.
+function toResults(input) {
+  const bar = input.closest('.stays'), start = bar && spot(bar.previousElementSibling).bottom + scrollY;
+  if (bar && scrollY > start) scrollTo(0, start);
+}
 // Once the person stops typing: how much is left.
 let telling = 0;
 function tellFound() {
   clearTimeout(telling); $('live').textContent = '';
   telling = setTimeout(() => {
-    const [page, tab = ''] = route(), albums = page === 'library' && tab !== 'attention';
+    const [page, tab = ''] = route(), albums = page === 'library' && !['attention', 'better'].includes(tab);
     if (albums && fieldSearch() && !found(tab).now) return tellFound(); // groovedex has not answered yet.
     $('live').textContent = $('view').querySelector('.empty h2')?.textContent || (albums ? `${plural(found(tab).shown.length, 'album')}${found(tab).near ? ', close to what you typed' : ''}` : plural($('view').querySelectorAll('.item').length, 'result'));
   }, 800);
@@ -829,9 +854,10 @@ document.addEventListener('input', event => {
   if (input.id === 'tag-song') { drawTags(Number(input.value)); return $('tag-song').focus(); }
   if (input.id.startsWith('look-')) return looks.set(input.id.slice(5), input.value);
   form[input.id] = input.type === 'checkbox' ? input.checked : input.value;
+  if (input.id === 'group') keptGroup(input.value);
   if (input.id.startsWith('set-') && !edited.has(input.id)) { edited.add(input.id); draw(); }
   if (['group', 'which', 'kind', 'set-server'].includes(input.id)) { input.blur(); draw(); $(input.id).focus(); }
-  else if (['find', 'inbox'].includes(input.id)) { clearTimeout(typing); tellFound(); if (event.isComposing) return; if (input.id === 'find' && fieldSearch()) typing = setTimeout(draw, 120); else draw(); } // Only a search with a field asks groovedex.
+  else if (['find', 'inbox'].includes(input.id)) { clearTimeout(typing); tellFound(); if (event.isComposing) return; if (input.id === 'find' && fieldSearch()) typing = setTimeout(draw, 120); else draw(); toResults(input); } // Only a search with a field asks groovedex.
   // These two exclude each other.
   else if (input.checked && ['check-fast', 'check-unchecked'].includes(input.id)) { const other = input.id === 'check-fast' ? 'check-unchecked' : 'check-fast'; form[other] = false; if ($(other)) $(other).checked = false; }
 });
@@ -854,13 +880,13 @@ $('log').addEventListener('close', () => { oldLog = null; drawJob(job); });
 // On a phone, "Save" stays above the bars. Where they would cover too much of a small window, or with large text, they stand at the top instead.
 const measureBars = () => { const high = $('side').offsetHeight, root = document.documentElement, tall = high > innerHeight * .4; root.toggleAttribute('data-tall', tall); root.style.setProperty('--below', `${tall ? 0 : high}px`); };
 new ResizeObserver(measureBars).observe($('side'));
-addEventListener('resize', measureBars);
+addEventListener('resize', () => { measureBars(); showTabs(); }); // Also when a phone is turned.
 document.addEventListener('click', event => { if (event.target.closest('#theme')) $('live').textContent = document.documentElement.classList.contains('dark') ? 'Dark' : 'Light'; }); // After the one in looks.js.
 document.addEventListener('looks', () => { measureBars(); draw(); });
 setInterval(look, 5000);
 setInterval(() => { if (state?.automatic && !document.hidden && !busy()) load(); }, 60000); // The timer imports without this page.
 // Until the library is there: the page in its shape, so that nothing jumps.
 const SECTIONS = {library: 'Library', inbox: 'Inbox', discover: 'Discover', playlists: 'Playlists', settings: 'Settings'};
-alone(SECTIONS[route()[0]] ? html`${head(SECTIONS[route()[0]], '\u00a0')}${route()[0] === 'library' ? html`<div class="bar"><span class="ghosted tabs-ghost"></span></div><div class="title"><span class="line"></span></div>${LOADING}` : waiting('Reading the library…')}` : LOADING);
+alone(SECTIONS[route()[0]] ? html`${route()[0] === 'library' ? head('Library', '', '', 'library') : head(SECTIONS[route()[0]], '\u00a0')}${route()[0] === 'library' ? html`<span class="ghosted tabs-ghost"></span><span class="ghosted tabs-ghost"></span><div class="title"><span class="line"></span></div>${LOADING}` : waiting('Reading the library…')}` : LOADING);
 shown = ''; // The first page is new as a whole.
 load();

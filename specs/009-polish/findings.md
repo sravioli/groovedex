@@ -43,3 +43,40 @@ Tried in Firefox 162 with real forced colors, light and dark, and with axe in Ch
 - axe reports only `target-size`, for buttons behind an open menu.
 - Firefox: each stop of the Tab key on 6 pages has a ring and is on the screen. At 400% and with text at 200%, 8 pages need no sideways scrolling.
 - Not tried: a private window, a real touch screen, Zen, Safari.
+
+## Library (T024)
+
+Looked at on 2026-12-27 with critique and audit, on made-up music, in both themes at 1440, 850 and 390 px. The pictures are on the maintainer's computer,
+in `~/.cache/groovedex-009/library-review`: A is `review-a`, B is `review-b`, L is `review-library`. Nearly every made-up album has a fault, so F1 and F10
+look worse there than with real music. Not tried: a real phone, real covers. Found while building, and repaired: with
+forced colors the tabs had the color for links, which can be dark blue on black.
+
+P1 matters most, P3 least. "Chosen" is filled in by the maintainer.
+
+| No. | How much | What was found                                                                                                       | Suggestion                                                                     | Picture                                      | Chosen |
+| --- | -------- | -------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------ | -------------------------------------------- | ------ |
+| M1  | P1       | From 768 to about 1000 px the tab "Maintenance" is outside the strip, and nothing shows that there is one more         | The tabs wrap to a second line there                                           | B `live-850-library.png`                     | yes    |
+| M2  | P1       | A search in "Needs attention" makes up to 200 rows of each list again at each letter                                 | A search makes the first 30 rows at once and the others after, as a new page does | none: a time                                 | yes    |
+| M3  | P2       | The tabs move when one is pressed, by up to 120 px on a phone, as the controls above them differ                    | Below 1000 px the tabs stand directly under the title                          | B `live-390t-library.png`, `…-attention.png` | yes    |
+| M4  | P2       | The chosen tab is out of view after a phone is turned                                                                | It is brought into view again                                                  | B `resized-390-maintenance.png`              | yes    |
+| M5  | P2       | The magnifier is 4 px too high in the search field on a touch screen                                                 | It is centered at any height                                                   | B `live-390t-library.png`                    | yes    |
+| M6  | P3       | The panel in Numbers has corners of 12 px. `DESIGN.md` says 10 px for a card                                        | 10 px                                                                          | L                                            | yes    |
+| F1  | P1       | "Needs attention" counts each album under 24-bit, so an ordinary CD is a fault                                       | They get a tab of their own, "Could be better"                                 | A `live-1440-attention.png`                  | yes    |
+| F2  | P1       | Far down a large library there is no search, no grouping and no way to a letter; no order by "newest"                | The bar with search and grouping stays on top, "Newest first"                  | A `live-1440-far.png`                        | yes    |
+| F3  | P1       | "The sound has changed. Listen to them" has no button to listen                                                      | "Play" in each row                                                             | L `idle-library-checked--1440-light.png`     | yes    |
+| F4  | P2       | The lists in "Needs attention" follow each other without a count; the second can be thousands of pixels down         | A count at each title, and links to the lists on top                           | A `live-1440-under24.png`                    | yes    |
+| F5  | P2       | A suspect song cannot be called fine in its row, only on another page                                               | "It’s fine" in each row                                                        | L `idle-library-attention--1440-dark.png`    | yes    |
+| F6  | P2       | A search for the title of a song shows albums, but not which song fits                                               | The songs that fit are listed too                                              | A `live-songword.png`                        | yes    |
+| F7  | P2       | "Check the library" checks only the sound of new songs, as that box is ticked beforehand. The text promises more     | The box is not ticked beforehand                                               | L `idle-library-maintenance--1440-dark.png`  | yes    |
+| F8  | P3       | "Make" and "Send" can be pressed before a folder or key is set. groovedex refuses then, so nothing goes wrong        | A link to Settings in place of the button                                      | A `live-1440-maint-end.png`                  | yes    |
+| F9  | P2       | "Download all" and "Get copies of all" start at once and do not say how many songs                                   | The number on the button, and a question first                                 | A `live-1440-attention.png`                  | yes    |
+| F10 | P2       | In "Needs attention" nothing has the amber that marks the same faults on the covers                                  | The reason of a suspect song is amber, with its icon                           | L `idle-library-attention--1440-light.png`   | yes    |
+| F11 | P2       | On a phone the first cover is 404 px down, below three rows of controls                                              | "Shuffle", "Numbers" and the help move beside the search or into a menu        | A `live-390.png`, `live-850.png`             | yes    |
+| F12 | P2       | Maintenance is 13 cards of the same weight                                                                           | "Checks" is split into "Look for problems" and "Repair and fetch"              | A `live-390-maintenance.png`                 | yes    |
+| F13 | P2       | The results of a check name the tool that helps, but do not lead to it                                               | The name is a link to that card                                                | L `idle-library-checked--390-light.png`      | yes    |
+| F14 | P2       | "16/44.1" is explained nowhere                                                                                       | "16-bit, 44.1 kHz" for an album and in "Could be better"; short on the covers    | L `idle-library--1440-light.png`             | yes    |
+| F15 | P3       | An empty tab says only "No album here."                                                                              | It says why, with a way back to all albums                                     | L `idle-library-24-bit--1440-light.png`      | yes    |
+| F16 | P3       | In an empty library, "Open Inbox" stands last, though it is what helps first                                         | It stands first                                                                | L `empty-library--1440-dark.png`             | yes    |
+| F17 | P3       | The grouping is forgotten when the page is loaded again                                                              | The browser remembers it                                                       | none                                         | yes    |
+
+Chosen on 2026-12-27: all of them. For F1 a tab of its own, "Could be better", and not only a number that leaves them out.

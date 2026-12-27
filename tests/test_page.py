@@ -1106,13 +1106,14 @@ def test_a_whole_song(songs):
             assert (status, headers["Content-Range"]) == (416, f"bytes */{songs.size}"), part
         status, found, headers = fetch(ask, "/audio?replaced=Art/Old/1%20%26%202.mp3")
         assert (status, found, headers["Content-Type"]) == (200, b"old", "audio/mpeg")
+        assert fetch(ask, "/audio?song=Alb/1.flac")[:2] == (200, songs.data)  # By its name in the library, as the check writes it.
 
 
 def test_only_what_the_page_lists_can_be_heard(songs, person):
     before = {path: path.stat().st_mtime_ns for path in person.rglob("*") if path.is_file()}
     with served(songs.site) as ask:
         for query in ("id=2", "id=3", "id=99", f"id={'9' * 30}", "id=x", "id=-1", "", f"id={person}/elsewhere.flac", "replaced=../../../../elsewhere.flac", f"replaced={person}/elsewhere.flac",
-                      "replaced=record.json", "replaced=Art/Old", "replaced=", "replaced=Art/Old/../Old/1%20%26%202.mp3", "path=1.flac"):
+                      "replaced=record.json", "replaced=Art/Old", "replaced=", "replaced=Art/Old/../Old/1%20%26%202.mp3", "path=1.flac", "song=../elsewhere.flac", f"song={person}/elsewhere.flac", "song=", "song=none.flac"):
             assert fetch(ask, f"/audio?{query}")[0] == 404, query
         assert ask("/audio?id=1", Sec_Fetch_Site="cross-site")[0] == ask("/audio?id=1", Host="example.org")[0] == 403
         assert "media-src 'self' https://*.dzcdn.net;" in fetch(ask, "/audio?id=1")[2]["Content-Security-Policy"]

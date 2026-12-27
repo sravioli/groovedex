@@ -230,6 +230,13 @@ def test_the_sliders_show_how_far_they_are_with_forced_colors():
         assert re.search(rf"^  \.input\[type=range\]::{track}\{{[^}}]*forced-color-adjust:none;[^}}]*var\(--slider-value\)", forced, re.M), track
 
 
+def test_the_tabs_can_be_read_with_forced_colors_and_more_contrast():
+    """Firefox reports both at once. A color that is not of the system then becomes the one for links, which can be dark blue on black."""
+    code = "await look(1440, 'dark', {'forced-colors': 'active', 'prefers-contrast': 'more'}); await wait(200); return js(`const color = el => getComputedStyle(el).color; return [document.documentElement.dataset.contrast, ...new Set([...document.querySelectorAll('nav.tabs a, nav.tabs small, h1')].map(color))];`);"
+    found, wrong = tour({"idle library": SCENES["idle library"]}, SERVERS, code)
+    assert not wrong and len(found["idle library"]) == 2 and found["idle library"][0] == "more", (found, wrong)
+
+
 # The other scenes are without motion: here a dialog moves in, and must arrive.
 ARRIVE = r"""
 const found = {};
@@ -255,3 +262,53 @@ def test_what_a_screen_reader_needs_to_say_it():
     for name in re.findall(r'aria-describedby="([\w-]+)"', page):
         assert f'id="{name}"' in page + boxes, name
     assert "<main id=\"view\" tabindex=\"-1\">" in page  # Without a name: the heading gets the focus and says it.
+
+
+# The Library: its tabs, and the bar with the search. On a wide window, half of one, and a phone.
+LIBRARY = r"""
+const found = {};
+for (const [name, width, touch] of [['wide', 1440, false], ['half', 850, false], ['phone', 390, true]]) {
+  await look(width, 'light', {touch, height: 700}); await wait(100);
+  found[name] = await js(`
+    const $ = one => document.querySelector(one), at = one => $(one).getBoundingClientRect(), to = async tab => { location.hash = '#library' + tab; await wait(150); };
+    const places = []; for (const tab of ['/attention', '/better', '/24-bit', '/vinyl', '/maintenance', '']) { await to(tab); places.push(Math.round(at('nav.tabs').top)); if ($('#check-unchecked')?.checked) throw Error('It would check less than it says.'); }
+    const strip = at('nav.tabs'), icon = at('.search .icon'), field = at('.search input'), hidden = [...document.querySelectorAll('nav.tabs a')].filter(a => { const one = a.getBoundingClientRect(); return one.right > strip.right + 1 || one.bottom > strip.bottom + 1; }).length;
+    const room = Object.assign(document.createElement('div'), {style: 'height:3000px'}); $('#view').append(room);
+    scrollTo(0, 900); await wait(100); const stays = at('#find').top >= 0 && at('#find').top < 40 && at('#group').top < 40;
+    const input = $('#find'); input.focus({preventScroll: true}); input.value = 'uno'; input.dispatchEvent(new Event('input', {bubbles: true})); await wait(200);
+    const results = $('.stays').getBoundingClientRect().bottom <= [...document.querySelectorAll('h2')].find(h => h.textContent === 'Songs').getBoundingClientRect().top;
+    room.remove(); input.value = ''; input.dispatchEvent(new Event('input', {bubbles: true})); await wait(100);
+    return {places: new Set(places).size, hidden: hidden > 0, middle: Math.abs((icon.top + icon.bottom) - (field.top + field.bottom)) <= 2, stays, results};`);
+}
+// A phone that is turned still shows the chosen tab.
+await look(844, 'light', {touch: true, height: 390}); await js("location.hash = '#library/maintenance'; await wait(200);"); await look(390, 'light', {touch: true, height: 844}); await wait(200);
+found.turned = await js("const a = document.querySelector('nav.tabs [aria-current]').getBoundingClientRect(), all = document.querySelector('nav.tabs').getBoundingClientRect(); return a.left >= all.left && a.right <= all.right + 1;");
+// The links: to a list, from the result of a check to its tool. Then the order of the albums, which stays.
+await look(1440, 'light', {height: 500}); await js("location.hash = '#library/attention'; await wait(200); document.querySelector('[data-goto=Missing]').click(); await wait(100);");
+const where = "const h = document.activeElement, bar = document.querySelector('.stays'); return [h.textContent, h.getBoundingClientRect().top >= (bar ? bar.getBoundingClientRect().bottom : 0) - 1 && h.getBoundingClientRect().bottom <= innerHeight];";
+found.list = await js(where);
+await js("location.hash = '#library/checked'; await wait(200); document.querySelector('[data-card=clean]').click(); await wait(200);"); found.tool = await js(where);
+await js("location.hash = '#library'; await wait(200); const field = document.getElementById('group'); field.value = 'newest'; field.dispatchEvent(new Event('input', {bubbles: true})); await wait(200);");
+await send('Page.reload'); await wait(900); found.order = await js("const now = document.getElementById('group').value; localStorage.removeItem('group'); return now;");
+return found;
+"""
+
+
+def test_the_tabs_and_the_bar_of_the_library():
+    found, wrong = tour({"idle library": SCENES["idle library"]}, SERVERS, LIBRARY)
+    assert not wrong, wrong
+    found, right = found["idle library"], {"places": 1, "hidden": False, "middle": True, "stays": True, "results": True}
+    assert (found["wide"], found["half"], found["phone"]) == (right, right, right | {"hidden": True})  # A finger pushes the tabs.
+    assert found["turned"] and found["list"] == ["Missing songs", True] and found["tool"] == ["Clean up leftover files", True] and found["order"] == "newest"
+
+
+ASK_ALL = r"""
+const sent = "const sent = []; const real = fetch; window.fetch = (...all) => { sent.push(String(all[0])); return real(...all); }; ";
+return js(`${sent} const box = document.querySelector('dialog[open]'), title = box.querySelector('h2').textContent; box.querySelector('[data-close]').click(); await wait(200); const before = sent.filter(one => one.includes('/api/queue')).length;
+  document.querySelector('[data-many]').click(); await wait(200); document.querySelector('dialog[open] [data-yes]').click(); await wait(300); return [title, before, sent.filter(one => one.includes('/api/queue')).length];`);
+"""
+
+
+def test_all_copies_are_asked_first():
+    found, wrong = tour({"ask for all": SCENES["ask for all"]}, SERVERS, ASK_ALL)
+    assert not wrong and found == {"ask for all": ["Download 2 songs?", 0, 1]}, (found, wrong)

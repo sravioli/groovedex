@@ -21,7 +21,7 @@
   };
   window.looks = {get, set};
   for (const one of [dark, more, still]) one.addEventListener('change', apply);
-  addEventListener('storage', load); // Another tab.
+  addEventListener('storage', ({key}) => { if (key === null || key in OPTIONS) load(); }); // Another tab. It also keeps how the albums are grouped.
   document.addEventListener('click', event => {
     if (!event.target.closest('#theme')) return;
     const next = root.classList.contains('dark') ? 'light' : 'dark';

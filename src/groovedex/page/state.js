@@ -62,6 +62,8 @@ export const cover = album => `/cover?id=${album.id}${coversAt ? `&at=${coversAt
 export const hasKey = () => state.settings.values.slskd_key;
 export const albumOf = (artist, album) => state.albums.find(a => key(a.artist, a.album) === key(artist, album));
 const bits = song => parseInt(song.quality) || 0; // "24/96"; 0 for "MP3".
+// "16/44.1" in words, where there is room: "16-bit, 44.1 kHz". "MP3" stays.
+export const inWords = quality => quality.replace(/^(\d+)\/([\d.]+)$/, '$1-bit, $2 kHz');
 export const nameOf = a => `${a.artist} - ${a.album}`; // As in no-hires.txt.
 export const under = a => a.songs.some(song => bits(song) < 24);
 export const suspects = () => state.suspects.filter(s => !s.ok);

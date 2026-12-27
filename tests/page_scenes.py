@@ -35,16 +35,17 @@ def write(field: str, text: str) -> str:
     return f"await until(() => document.getElementById('{field}')); {{ const el = document.getElementById('{field}'); el.focus(); el.value = '{text}'; el.dispatchEvent(new Event('input', {{bubbles: true}})); }} await wait(400);"
 
 
+FORGET = "Storage.prototype.setItem = () => {};"  # The scenes share a browser: the others keep their order.
 PLAY = press("[data-playalbum][data-at]")
 # Name: [server, address, what is done there].
 SCENES = {
     **{f"{server} {address or 'library'}".replace("/", " "): [server, f"#{address or 'library'}", ""] for server in ("idle", "busy", "empty") for address in (
-        "", "library/attention", "library/24-bit", "library/left", "library/maintenance", "library/duplicates", "library/checked", "library/compared", "library/numbers", "album/1", "rematch/1", "inbox", "inbox/replaced", "inbox/automatic",
+        "", "library/attention", "library/better", "library/24-bit", "library/left", "library/maintenance", "library/duplicates", "library/checked", "library/compared", "library/numbers", "album/1", "rematch/1", "inbox", "inbox/replaced", "inbox/automatic",
         "inbox/folders", "match/%2Fin%2FFour", "discover", "discover/lacking", "playlists", "playlists/checked", "playlists/concert", "playlists/listenbrainz/1", "settings", "settings/services", "settings/accessibility", "settings/devices")},
     "artist": ["idle", f"#discover/{made.ID.format(9)}/Albums", ""], "artist chosen": ["idle", f"#discover/{made.ID.format(9)}/Albums", press("[data-selectall]")],
     "which artist": ["idle", "#discover", write("artist-name", "Muse") + "document.getElementById('artist').requestSubmit(); await wait(300);"],
-    "search": ["idle", "#library", write("find", "drones")], "search nothing": ["idle", "#library", write("find", "zzz <i>")], "search field": ["idle", "#library", write("find", "year:1999")], "search attention": ["idle", "#library/attention", write("find", "zzz")],
-    "search inbox": ["idle", "#inbox", write("inbox", "tool")], "groups": ["idle", "#library", write("group", "genre")], "stars": ["idle", "#library", write("group", "stars")],
+    "search": ["idle", "#library", write("find", "drones")], "search nothing": ["idle", "#library", write("find", "zzz <i>")], "search field": ["idle", "#library", write("find", "year:1999")], "search songs": ["idle", "#library", write("find", "uno")], "ask for all": ["idle", "#library/attention", press("[data-many]")], "search attention": ["idle", "#library/attention", write("find", "zzz")],
+    "search inbox": ["idle", "#inbox", write("inbox", "tool")], "groups": ["idle", "#library", FORGET + write("group", "genre")], "stars": ["idle", "#library", FORGET + write("group", "stars")],
     "help to search": ["idle", "#library", press(".menu summary")], "album menu": ["idle", "#album/1", press(".top .menu:last-of-type summary")], "row menu": ["idle", "#inbox", press(".item .menu summary")],
     "replaced songs": ["idle", "#inbox/replaced", press("[data-unfold]")], "duplicate songs": ["idle", "#library/duplicates", press("[data-unfold]") + press("[data-tick]")], "match compared": ["idle", "#match/%2Fin%2FFour", press("[data-compare]")],
     "unsaved": ["idle", "#settings", write("set-old", "/x")], "error": ["idle", "#library", "navigator.clipboard.writeText = async () => { throw Error(); }; location.hash = '#album/1';" + press("[data-copy]")],

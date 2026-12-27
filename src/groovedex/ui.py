@@ -1269,7 +1269,8 @@ class Site:
         return None
 
     def audio_file(self, query: dict[str, str]) -> Path | None:
-        """The song that the page asks for: by its number in the library, a replaced file by its name, or one of a folder that waits."""
+        """The song that the page asks for: by its number in the library, a replaced file by its name, one of a folder that waits,
+        or one of the library by its name there, as the check writes it."""
         if "folder" in query:
             folder = self.waiting_folder(query["folder"])
             path = folder and (folder / query.get("file", "")).resolve()
@@ -1277,6 +1278,9 @@ class Site:
         if "replaced" in query:
             folder = replaced_dir(self.library_db)
             return next((path for path in audio_files(folder) if str(path.relative_to(folder)) == query["replaced"]), None)
+        if "song" in query:
+            path = (self.library / query["song"]).resolve()
+            return path if path.is_relative_to(self.library.resolve()) and path.suffix.lower() in AUDIO_EXTENSIONS and path.is_file() else None
         library = self.open_library()
         if library is None or not re.fullmatch("[0-9]{1,18}", query.get("id", "")) or not (item := library.get_item(int(query["id"]))):
             return None
