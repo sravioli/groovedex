@@ -65,6 +65,7 @@ export const albumOf = (artist, album) => state.albums.find(a => key(a.artist, a
 const bits = song => parseInt(song.quality) || 0; // "24/96"; 0 for "MP3".
 // "16/44.1" in words, where there is room: "16-bit, 44.1 kHz". "MP3" stays.
 export const inWords = quality => quality.replace(/^(\d+)\/([\d.]+)$/, '$1-bit, $2 kHz');
+export const allInWords = quality => quality.split(', ').map(inWords).join(' and '); // Of several songs.
 // For a screen reader: MusicBrainz says `ita`, a page `it`. Empty is unknown, and not English as the page around it.
 export const spoken = language => { try { return ['', 'mul', 'zxx'].includes(language ?? '') ? '' : Intl.getCanonicalLocales(language)[0]; } catch { return ''; } };
 export const nameOf = a => `${a.artist} - ${a.album}`; // As in no-hires.txt.
@@ -123,6 +124,11 @@ export const isImport = request => request?.tool === 'import';
 export const importsWaiting = () => queued().filter(isImport);
 export const importing = () => job.running && job.albums || []; // An older groovedex does not send them.
 export const names = {}; // By folder, with the album that its songs are for: an imported one is no longer in the state.
+// The path of a folder without what all of them begin with. The name of the source folder says which one, if there are several.
+export function fromSource(path) {
+  const all = state.sources.map(s => s.path.replace(/\/$/, '')), of = all.filter(source => path.startsWith(`${source}/`)).sort((a, b) => b.length - a.length)[0];
+  return of === undefined ? path : path.slice((all.length > 1 ? of.lastIndexOf('/') : of.length) + 1);
+}
 export const rowName = w => by(w.joins && w.extra.length === 1 ? w.extra[0] : w.album || w.name, w.artist);
 // The pictures of the artists, by ID. Only with the setting: one after another, as the services take one request a second.
 export const pictures = {};

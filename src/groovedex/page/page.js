@@ -625,6 +625,8 @@ document.addEventListener('focusout', event => {
   if (menu && event.relatedTarget && !menu.contains(event.relatedTarget)) menu.open = false;
   if ($('notice').contains(event.target)) quiet();
 });
+// The links to the lists are one line on a phone. A browser leaves one that is half in view where it is.
+$('view').addEventListener('focusin', event => { if (event.target.closest('.ways')) event.target.scrollIntoView({block: 'nearest', inline: 'nearest'}); });
 $('notice').addEventListener('focusin', () => clearTimeout(hush));
 $('notice').addEventListener('pointerenter', () => clearTimeout(hush));
 $('notice').addEventListener('pointerleave', () => quiet());
@@ -676,6 +678,7 @@ document.addEventListener('click', async event => {
     $('spectrum').close(); askFor([body]);
   }
   else if ('retryall' in d) askFor(broken().map(retryOf));
+  else if (d.startagain) { const {error, ...request} = JSON.parse(d.startagain); askFor([request]); }
   else if (d.hide) { await close(b.closest('.item')); delete downloads[d.hide]; state.looking = state.looking.filter(l => l.id !== d.hide); draw(); if (await act('/api/hide-download', {id: d.hide})) say('Removed from the list', () => act('/api/hide-download', {id: d.hide, hide: false})); }
   else if (d.spectrum) openSpectrum(state.suspects.find(s => s.path === d.spectrum));
   else if ('checkSlskd' in d) hold(b, checkSlskd);
@@ -757,7 +760,7 @@ document.addEventListener('click', async event => {
   else if (d.group) openSongs(d.group);
   else if (d.choose) { $('songs').close(); if (!disco.chosen.delete(d.choose)) disco.chosen.add(d.choose); draw(); }
   else if ('selectall' in d) {
-    const tab = route()[1], all = lackingGroups(disco.groups.some(g => g.kind === tab) ? tab : disco.groups[0].kind), every = all.every(g => disco.chosen.has(g.id));
+    const all = lackingGroups(d.selectall), every = all.every(g => disco.chosen.has(g.id));
     for (const g of all) disco.chosen[every ? 'delete' : 'add'](g.id);
     draw();
   }

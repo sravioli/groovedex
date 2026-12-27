@@ -90,8 +90,9 @@ also has the heart. "Most stars first" sorts the albums.
   <img src="../.github/assets/inbox/dark.png" alt="The Inbox section: three albums that are ready to import, each with the buttons Play, Choose a match and Import" width="1920">
 </picture>
 
-The Inbox lists the folders, [zips](import.md#zips) and [loose songs](import.md#loose-songs) to import. "Play" lets you hear
-a folder or a song first.
+The Inbox lists the folders, [zips](import.md#zips) and [loose songs](import.md#loose-songs) to import, with the quality of
+their files. "Play" lets you hear a folder or a song first. The links on top lead to each list and say how long it is, and
+the search looks in all of them.
 
 - "Import" works like `groovedex import --auto`: it takes sure matches only.
 - "Choose a match" is for the other albums. It shows the MusicBrainz releases with their songs. It is the page's form of
@@ -103,20 +104,21 @@ a folder or a song first.
 - "Import options" has the options of [`groovedex import`](import.md). They count for the next import only.
 - "Remove from the list" hides a folder for good, also from the [automatic import](import.md#automatic-import).
 - "Delete the files" moves a folder to the trash.
+- "Copy the path" in the menu of a row shows and copies the whole path. The row leaves out the source folder.
 - "Other folders" imports any folder, zip or song by its path, and imports a folder of your sources again.
 - "Show again" brings back the downloads that you took off the list. They are at the end of the Inbox.
 
 ### The queue
 
 The Inbox shows the queue of imports and downloads, and how far each album of an import is. Imports go first. After a
-restart of the page, the queue goes on, and what cannot start then stays there with the reason.
+restart of the page, the queue goes on, and what cannot start then stays there with the reason and "Try again".
 
 "Stop" lets a task finish the file that it writes. If that takes too long, press "Stop at once".
 
 ### Replaced files
 
-The Inbox also holds the [files that left your library](library.md#undo). "Compare" plays the old and the current file
-in turn.
+The Inbox also holds the [files that left your library](library.md#undo). Each says its quality and what your
+library has now. "Compare" plays the old and the current file in turn. The menu of a row has "Delete for good".
 
 ## Discover
 

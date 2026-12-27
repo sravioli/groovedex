@@ -27,10 +27,19 @@ LONG = made.album(1, "The Rise and Fall of a Very Long Album Title and the Peopl
                   quality="16/44.1, 24/96", songs=[made.song(TITLES[at % 3], at % 12 + 1, ["stops at 16.0 kHz"] if at in (1, 2, 14) else []) | {"id": 100 + at, "disc": at // 12 + 1, "artist": "Guest" if at % 5 == 0 else ""} for at in range(24)])
 SEVERAL = ANSWERS | {"/api/state": STATE | {"albums": [LONG], "suspects": [made.suspect(at, LONG["album"]) | {"album_id": 1, "item": 100 + at} for at in (1, 2, 14)]},
                      "/api/album": made.KNOWN | {"album": made.KNOWN["album"] | {"credits": [{"field": "performers", "people": [{"name": f"Person {at}", "what": "guitar" if at % 2 else "", "songs": ["Intro"] if at % 3 else []} for at in range(9)]}]}}}
+# An Inbox with many folders, in two source folders with long names.
+FULL = ANSWERS | {"/api/state": STATE | {
+    "sources": [{"path": "/home/somebody/Downloads/Music", "found": True}],
+    "waiting": [made.folder(f"Album {at}", artist=("Low", "Tool", "A Band With a Rather Long Name", f"Solo {at}")[at % 4], tracks=12, quality=("24/96", "16/44.1", "16/44.1, 24/96", "MP3", "")[at % 5], skipped=at % 5 == 0, damaged=["2.flac"] if at == 7 else [])
+                | {"folders": [f"/home/somebody/Downloads/Music/Somebody/{at}. An album with a long folder name (1999) [FLAC 24-96]"]} for at in range(60)],
+    "job": IDLE | {"stuck": [{"tool": "download", "songs": ["x"], "title": "Lost by Low", "art": "", "error": "slskd does not answer"}]},
+    "imports": [{"when": 1.7e9, "added": [f"Album {at} by Low" for at in range(14)], "waiting": [], "failed": True, "log": "l1"}],
+    "replaced": [made.old(1, "Showbiz"), made.old(2, "Drones") | {"files": made.old(2, "Drones")["files"][:1]}]},
+    "/api/imported": [f"/home/somebody/Downloads/Music/Somebody/Old {at}" for at in range(230)]}
 EMPTY = ANSWERS | {"/api/state": STATE | {"albums": [], "suspects": [], "wanted": [], "waiting": [], "looking": [], "hidden": [], "hiddenDownloads": [], "replaced": [], "imports": [], "duplicates": [], "left": [], "results": {}, "rules": [], "files": [], "found": False,
                                               "sources": [{"path": "/<i>gone", "found": False}], "settings": STATE["settings"] | {"values": VALUES | {"slskd_key": False}}},
                    "/api/downloads": {}, "/api/discover": made.MUSIC | {"looked": 0, "asked": False, "releases": [], "artists": [], "saved": [], "hidden": []}, "/api/playlist": "It is <gone>", "/api/imported": []}
-SERVERS = {"idle": ANSWERS, "busy": BUSY, "failed": FAILED, "new": NEW, "empty": EMPTY, "long": SEVERAL, "broken": ANSWERS | {"/api/state": "It is <broken>"}}
+SERVERS = {"idle": ANSWERS, "busy": BUSY, "failed": FAILED, "new": NEW, "empty": EMPTY, "long": SEVERAL, "full": FULL, "broken": ANSWERS | {"/api/state": "It is <broken>"}}
 
 
 def press(selector: str) -> str:
@@ -53,7 +62,8 @@ SCENES = {
     "search": ["idle", "#library", write("find", "drones")], "search nothing": ["idle", "#library", write("find", "zzz <i>")], "search field": ["idle", "#library", write("find", "year:1999")], "search songs": ["idle", "#library", write("find", "uno")], "ask for all": ["idle", "#library/attention", press("[data-many]")], "search attention": ["idle", "#library/attention", write("find", "zzz")],
     "search inbox": ["idle", "#inbox", write("inbox", "tool")], "groups": ["idle", "#library", FORGET + write("group", "genre")], "stars": ["idle", "#library", FORGET + write("group", "stars")],
     "help to search": ["idle", "#library", press(".menu summary")], "album menu": ["idle", "#album/1", press(".top .menu:last-of-type summary")], "row menu": ["idle", "#inbox", press(".item .menu summary")],
-    "replaced songs": ["idle", "#inbox/replaced", press("[data-unfold]")], "duplicate songs": ["idle", "#library/duplicates", press("[data-unfold]") + press("[data-tick]")], "match compared": ["idle", "#match/%2Fin%2FFour", press("[data-compare]")],
+    "replaced songs": ["idle", "#inbox/replaced", press("[data-unfold]")], "full inbox": ["full", "#inbox", ""], "full row menu": ["full", "#inbox", press(".item .menu summary")], "full past imports": ["full", "#inbox/automatic", ""], "full other folders": ["full", "#inbox/folders", ""],
+    "full replaced": ["full", "#inbox/replaced", press("[data-unfold]") + press(".inner .menu summary")], "search downloads": ["idle", "#inbox", write("inbox", "rare")], "search replaced": ["idle", "#inbox/replaced", write("inbox", "drones")], "duplicate songs": ["idle", "#library/duplicates", press("[data-unfold]") + press("[data-tick]")], "match compared": ["idle", "#match/%2Fin%2FFour", press("[data-compare]")],
     "unsaved": ["idle", "#settings", write("set-old", "/x")], "error": ["idle", "#library", "navigator.clipboard.writeText = async () => { throw Error(); }; location.hash = '#album/1';" + press("[data-copy]")],
     "undo": ["idle", "#album/1", press("[data-ok]")], "log": ["busy", "#inbox", press("[data-log]")], "past log": ["idle", "#inbox/automatic", press("[data-autolog]")], "problems": ["failed", "#library", press("[data-problems]")],
     "sure": ["idle", "#library/duplicates", press("[data-dedupe]")], "options": ["idle", "#inbox", press("[data-options]")], "edit": ["idle", "#album/1", press("[data-edit]")], "edit song": ["idle", "#album/1", press("[data-edit]") + write("edit-song", "11")],

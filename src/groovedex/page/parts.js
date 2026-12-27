@@ -49,9 +49,14 @@ const some = actions => actions.some(one => one && one !== nothing);
 // `actions` gets the name for its buttons and returns a list: '' for one that is not there.
 export function item({src = '', title, status = '', actions = () => [], tone = 'muted', name = title, href = '', key = href || name}) {
   const all = actions(name);
-  return keyed(key, html`<div class="item">${src === null ? nothing : href ? html`<a href="${href}" tabindex="-1" aria-hidden="true">${art(src)}</a>` : art(src)}<div class="text"><b>${href ? html`<a href="${href}">${title}</a>` : title}</b><span class="${tone}">${status}</span></div>${some(all) ? html`<div class="actions">${all}</div>` : nothing}</div>`);
+  return Object.assign(keyed(key, html`<div class="item">${src === null ? nothing : href ? html`<a href="${href}" tabindex="-1" aria-hidden="true">${art(src)}</a>` : art(src)}<div class="text"><b>${href ? html`<a href="${href}">${title}</a>` : title}</b><span class="${tone}">${status}</span></div>${some(all) ? html`<div class="actions">${all}</div>` : nothing}</div>`), {title}); // The Inbox searches in it.
 }
 export const section = (title, about, rows, action = '') => rows.length ? html`<section class="section"><div class="title"><h2>${title}</h2><span class="muted">${about}</span>${action}</div>${kept(rows)}</section>` : nothing;
+// The way to each list of a page, with how many it has: the first one can be long. A name is how the heading begins.
+export function toLists(all) {
+  const lists = all.filter(([, n]) => n);
+  return lists.length > 1 ? html`<div class="actions ways" role="group" aria-label="Go to a list">${lists.map(([name, n]) => html`<button type="button" class="btn" data-variant="ghost" data-goto="${name}">${name} <small class="muted">${n}</small></button>`)}</div>` : nothing;
+}
 export const tabs = (label, rows, now) => html`<nav class="tabs" aria-label="${label}">${rows.map(([id, href, name, count]) => html`<a href="${href}" aria-current="${id === now ? 'page' : nothing}">${name}${count === undefined ? nothing : html` <small>${count}</small>`}</a>`)}</nav>`;
 export const head = (title, about = '', side = '', kind = '') => html`<header class="head ${kind}"><div><h1>${title}</h1>${about ? html`<p class="muted">${about}</p>` : nothing}</div>${side}</header>`;
 export const back = (href, title) => html`<a class="back" href="${href}">${icon('back')}${title}</a>`;

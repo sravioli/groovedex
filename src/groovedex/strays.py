@@ -27,6 +27,7 @@ class Track(NamedTuple):
     total: int  # Tracks on the disc by the tags; 0 if they do not say.
     title: str
     seconds: float = 0
+    kind: tuple[int, int, str] | None = None  # As `dedupe.quality_of` takes it. Songs of source folders only.
 
 
 @dataclass
@@ -79,7 +80,7 @@ def read_folder(path: Path) -> Album:
         names.append(tags.album or "")
         albums.add((artists[-1], names[-1]))  # As beets groups them, with --by-tags.
         tracks.append(Track(tags.disc or 1, tags.track or 0, tags.tracktotal or 0, tags.title or file.stem,
-                            tags.length or 0))
+                            tags.length or 0, (tags.bitdepth or 0, tags.samplerate or 0, tags.format or "")))
         releases.append(tags.mb_albumid or "")
     def common(values: list[str]) -> str:
         return max(values, key=values.count, default="")
@@ -97,7 +98,7 @@ def known_folder(path: Path) -> Album:
     return replace(album, tracks=list(album.tracks))  # The caller changes it.
 
 
-@lru_cache(maxsize=1000)
+@lru_cache(maxsize=10000)  # With more folders than this, each look at the Inbox reads all files again.
 def _known_folder(path: Path, stamps: tuple) -> Album:
     return read_folder(path)
 

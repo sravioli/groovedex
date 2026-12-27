@@ -315,6 +315,33 @@ def test_loose_songs_beside_folders(mixed, monkeypatch, tmp_path):
     assert mixed.run("inbox", "--trash", single, "--yes")[0]["removed"] == [str(single)] and trashed == [single]
 
 
+def test_the_quality_before_the_import(tmp_path, monkeypatch):
+    source, db = tmp_path / "in", tmp_path / "x.db"
+    noise(source / "CD/1.flac", title="Uno", track=1, album="CD")
+    noise(source / "MP3/1.mp3", title="Uno", track=1, album="MP3")
+    for n, bits in enumerate((16, 16, 24), 1):
+        noise(source / f"Both/{n}.flac", bits, title=f"Song {n}", track=n, album="Both")
+    noise(source / "Parts/1.flac", title="Uno", track=1, album="Parts")
+    noise(source / "Parts/2.flac", title="Due", track=2, album="Parts")
+    noise(source / "more.flac", 24, title="Tre", track=3, album="Parts")  # Joins the folder.
+    for name in ("Coming/1.flac", "Coming/1.flac.part", "Broken/1.flac", "Half/2.flac"):
+        (source / name).parent.mkdir(exist_ok=True)
+        (source / name).write_bytes(b"not a song")
+    noise(source / "Half/1.flac", title="Uno", track=1, album="Half")
+    shutil.make_archive(str(source / "Zip"), "zip", source / "CD")
+
+    def qualities():
+        return {row["name"]: row["quality"] for row in inbox.waiting(db, [source], [])}
+    found = {"CD": "16/44.1", "MP3": "MP3", "Both": "16/44.1, 24/44.1", "Parts": "16/44.1, 24/44.1",
+             "Coming": "", "Broken": "", "Half": "16/44.1", "Zip.zip": ""}
+    assert qualities() == found
+    opened, read = [], strays.MediaFile
+    monkeypatch.setattr(strays, "MediaFile", lambda file: opened.append(file) or read(file))
+    assert qualities() == found and not opened
+    noise(source / "CD/1.flac", 24, title="Uno", track=1, album="CD")
+    assert qualities() == found | {"CD": "24/44.1"} and opened == [source / "CD/1.flac"]
+
+
 def test_a_damaged_loose_song(mixed, monkeypatch):
     single = mixed.source / "single.mp3"
     monkeypatch.setattr(importer, "decode_error", lambda _: "cut off")

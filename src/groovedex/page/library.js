@@ -1,7 +1,7 @@
 // The section Library: the albums, and the tabs beside them. The page of an album is in album.js.
 import {guard, html, live, nothing} from './lit.js';
 import {KINDS, answered, answers, arrived, asTyped, busy, by, clock, closeTo, country, cover, coversAt, downloads, few, fieldSearch, fitting, form, hasKey, inWords, job, kindsOf, lacks, list, lost, low, missing, nameOf, pictures, player, plural, progress, size, songAt, songName, songsIn, state, suspectSong, suspects, ticks, titles, under, unfolded, upper, why} from './state.js';
-import {art, ask, back, begin, betterOf, button, choice, closeOnes, columns, copyOf, empty, field, files, findMissing, finder, firstOf, head, hear, icon, isAlbumList, item, kept, keyed, lastOf, link, menu, noKey, note, nothingFits, ofLibrary, rare, rest, result, searchFor, section, songsOf, tabs, tool, waitNote, waiting} from './parts.js';
+import {art, ask, back, begin, betterOf, button, choice, closeOnes, columns, copyOf, empty, field, files, findMissing, finder, firstOf, head, hear, icon, isAlbumList, item, kept, keyed, lastOf, link, menu, noKey, note, nothingFits, ofLibrary, rare, rest, result, searchFor, section, songsOf, tabs, toLists, tool, waitNote, waiting} from './parts.js';
 import {hearFrom} from './album.js';
 
 const MAINTENANCE = ['library/maintenance', 'Maintenance'];
@@ -19,7 +19,7 @@ export function libraryPage(tab = '') {
   if (tab === 'maintenance') return page(html`${waitNote()}${maintenance()}`);
   if (!state.albums.length && tab !== 'left') return html`${head('Library')}${empty('library', 'Your library is empty', `Import the albums you have downloaded and they show up here.${arrivals ? ` ${arrivals} ${arrivals === 1 ? 'is' : 'are'} waiting in the Inbox.` : ''}`,
     [link('Open Inbox', '#inbox', 'primary'), link('Open Settings', '#settings'), link('Restore a backup', '#library/maintenance')])}`;
-  if (tab === 'attention') return page(attention(), html`${finder('find', 'Search albums and songs')}${toLists()}`);
+  if (tab === 'attention') return page(attention(), html`${finder('find', 'Search albums and songs')}${(form.find || '').trim() ? nothing : toLists([['Suspect', suspects().length], ['Missing', missing().length], ['Hidden', state.suspects.filter(s => s.ok).length]])}`);
   if (tab === 'better') return page(better(), finder('find', 'Search albums'));
   if (tab === 'left' && state.left) return page(left());
   return albums(tab, page);
@@ -113,11 +113,6 @@ function songTable(id, rows, first) {
 const spectrum = (s, variant, name) => button('See spectrum', variant, {'data-spectrum': s.path}, {name});
 const pageOf = id => id ? `#album/${id}` : '';
 const hiddenByYou = rows => section('Hidden by you', 'groovedex no longer reports these', rows);
-// The way to each list, with how many it has: the first one can be long.
-function toLists() {
-  const lists = [['Suspect', suspects().length], ['Missing', missing().length], ['Hidden', state.suspects.filter(s => s.ok).length]].filter(([, n]) => n);
-  return lists.length > 1 && !(form.find || '').trim() ? html`<div class="actions" role="group" aria-label="Go to a list">${lists.map(([name, n]) => html`<button type="button" class="btn" data-variant="ghost" data-goto="${name}">${name} <small class="muted">${n}</small></button>`)}</div>` : nothing;
-}
 function attention() {
   const words = asTyped(form.find).trim(), get = hasKey();
   const [fakes, rows] = fitting(words, fits => [suspects().filter(s => fits(s.title, s.artist, s.album)), missing().filter(row => fits(row.artist, row.album, ...row.songs.map(s => s.title)))]);

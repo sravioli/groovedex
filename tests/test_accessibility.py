@@ -408,6 +408,58 @@ def test_damaged_folders_in_the_inbox():
     assert ready == ["One", "Two", "Three"] and [request.get("damaged") for request in sent] == [True, None]
 
 
+def test_a_large_inbox():
+    """Lists begin with 200 rows, and links with their numbers lead to them. "Import all" still means all."""
+    rows = [folder(f"A{at}", artist="Low") for at in range(210)] + [folder("Solo", artist="Zed"), folder("X", skipped=True)]
+    some, whole, searched = page("const some = pages.inbox(); unfolded.add('ready'); const whole = pages.inbox(); form.inbox = 'a20'; return [some, whole, pages.inbox()];", waiting=rows)
+    ready = some.split("<h2>Ready to import</h2>")[1].split("</section>")[0]
+    assert ready.count('class="item"') == 200 and "Show all 211" in ready and "211 albums. In your source folders" in ready and "Import all 211" in ready
+    of_low = re.search(r'<h3>Low</h3>.*?data-import="([^"]*)"', ready, re.DOTALL)[1]
+    assert len(json.loads(unescape(of_low))) == 210
+    assert whole.split("<h2>Ready to import</h2>")[1].split("</section>")[0].count('class="item"') == 211
+    assert ready.index("Solo by Zed") < ready.index("<h3>Low</h3>") and "<h3>Zed" not in ready  # One album needs no title of its own.
+    assert re.search(r'data-goto="Ready to import">Ready to import <small class="muted">211<', some) and 'data-goto="Needs your choice"' in some and "data-goto" not in searched
+    assert "A20 by Low" in searched and "A3 by Low" not in searched and "11 albums. In your source folders" in searched
+
+
+def test_the_search_looks_in_all_lists_of_the_inbox():
+    stuck = {"tool": "download", "songs": ["x"], "title": "Lost by Low", "art": "", "error": "slskd is off"}
+    code = "job.stuck = [%s]; return ['lost', 'song b', 'rare', 'h1', 'whole', 'nowhere'].map(words => { form.inbox = words; return pages.inbox(); });" % json.dumps(stuck)
+    for html, there in zip(page(code), ("Lost by Low", "Song B", "Rare 5 by Muse", "H1", "Whole by Low", "Nothing fits “nowhere”"), strict=True):
+        assert there in html and "One by Muse" not in html, there
+
+
+def test_a_task_that_did_not_start_can_be_tried_again():
+    stuck = {"tool": "download", "songs": ["x"], "title": "Lost", "art": "", "error": "slskd is off"}
+    html = page("job.stuck = [%s]; return pages.inbox();" % json.dumps(stuck))
+    assert {"Try again: Lost", "Remove from queue: Lost"} <= set(Names(html).found)
+    assert "const {error, ...request} = JSON.parse(d.startagain); askFor([request]);" in (ui.PAGE / "page.js").read_text()
+
+
+def test_the_path_and_the_quality_of_a_folder():
+    rows = [folder("One", folders=["/in/Low/One <i>"], quality="24/96"), folder("Two", folders=["/in/Two", "/else/Three"], quality="16/44.1, MP3"), folder("Zip")]
+    one = page("return pages.inbox();", waiting=rows, sources=[{"path": "/in/", "found": True}])
+    assert "9 songs · 24-bit, 96 kHz" in one and "9 songs · 16-bit, 44.1 kHz and MP3" in one and "<br>Low/One &#60;i&#62;</span>" in one and "<br>Two, /else/Three</span>" in one
+    assert 'data-copy="/in/Two\n/else/Three"' in one and "Copy the path" in one
+    assert page("return ['/in/a/b', '/in/More/c', '/x/d'].map(fromSource);", sources=[{"path": "/in", "found": True}, {"path": "/in/More", "found": True}]) == ["in/a/b", "More/c", "/x/d"]
+
+
+def test_select_all_takes_the_kind_that_is_shown():
+    code = "set.disco({artist: data.disco.artist, chosen: new Set(), groups: ['Albums', 'EPs'].map((kind, at) => ({id: `g${at}`, title: kind, kind, date: '1999', mark: ''}))}); return ['', '/EPs'].map(tab => pages.discover(data.disco.artist.id + tab));"
+    albums, eps = page(code)
+    assert 'data-selectall="Albums"' in albums and 'data-selectall="EPs"' in eps
+    assert "all = lackingGroups(d.selectall)" in (ui.PAGE / "page.js").read_text()
+
+
+def test_replaced_files_say_what_took_their_place():
+    alone = old(2, "Drones") | {"files": [old(2, "Drones")["files"][0] | {"now": "", "now_id": None}]}
+    html, found, none = page("unfolded.add('r1'); const html = pages.inbox('replaced'); form.inbox = 'drones'; const found = pages.inbox('replaced'); form.inbox = 'zz'; return [html, found, pages.inbox('replaced')];", replaced=[old(1, "Showbiz"), alone])
+    assert "MP3, now 24-bit, 96 kHz · 1 MB" in html and "1 old file · MP3, not in your library now · 5 MB" in html
+    assert re.search(r"<summary[^>]*>(?:(?!</details>).)*Restore(?:(?!</details>).)*Delete for good", html, re.DOTALL) and "Delete all for good" in html
+    assert "Drones by Muse" in found and "Showbiz" not in found and "Delete all for good" not in found  # It would take those too that the search hides.
+    assert "Nothing fits “zz”" in none
+
+
 def test_zips_loose_songs_and_mixed_folders_in_the_inbox():
     rows = [folder("Art - <Alb>.zip", zip=True, artist="", album="<Alb>", tracks=12), folder("one.mp3", tracks=1, album="Lonely"), folder("Mix", albums=3), folder("Left", albums=2, skipped=True)]
     html, sent = page("""const sent = []; askFor = async requests => { sent.push(...requests); return []; }; job.running = false;
@@ -423,6 +475,13 @@ def test_past_imports():
     html = page("return pages.inbox('automatic');", imports=[{"when": 1.7e9, "added": ["A by B"], "waiting": [], "failed": False, "log": "", "here": True, "videos": 1},
                                                              {"when": 1.6e9, "added": ["C by D"], "waiting": [], "failed": False, "log": "x"}])
     assert "1 album added: A by B · 1 video left out" in html and "Automatic · 1 album added: C by D" in html and html.count("Automatic") == 1
+    many = page("return pages.inbox('automatic');", imports=[{"when": 1.7e9, "added": [f"A{at}" for at in range(14)], "waiting": [], "failed": True, "log": "x"}])
+    assert '<span class="warn">Finished with problems</span>' in many and "14 albums added: A0, A1, A2, A3 and 10 more" in many and '<span class="muted"><span class="warn">' in many
+
+
+def test_the_folders_that_were_imported():
+    html, some = page("set.done(['/in/Low/One', '/in/Two']); const html = pages.inbox('folders'); form.inbox = 'low'; return [html, pages.inbox('folders')];")
+    assert "2 folders. Still in your source folders" in html and html.index("Import again") < html.index("Delete the files") and "<b>One</b>" in some and "<b>Two</b>" not in some
 
 
 def test_discover_says_what_it_found():

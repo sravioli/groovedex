@@ -96,8 +96,8 @@ Each task is one section, in these steps:
 No function goes or moves to another section unless it was chosen in step 3 (FR-012).
 
 - [X] T024 [US4] Library with its tabs: `page/library.js`, `page/grid.js`
-- [ ] T025 [US4] The album: `page/album.js`
-- [ ] T026 [US4] Inbox with its tabs: `page/inbox.js`
+- [X] T025 [US4] The album: `page/album.js`
+- [X] T026 [US4] Inbox with its tabs: `page/inbox.js`
 - [ ] T027 [US4] Matches: `page/matches.js`
 - [ ] T028 [US4] Discover: `page/discover.js`
 - [ ] T029 [US4] Playlists: `page/playlists.js`

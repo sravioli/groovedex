@@ -11,6 +11,7 @@ from send2trash import send2trash
 
 from . import ask, auto, discography, records, soulseek, strays
 from .config import Failed, verdicts_path
+from .dedupe import quality_of
 from .importer import damaged_songs, pending_albums, read_damage, skipped_albums
 from .playlist import Wanted, title_key
 from .scan import albums_of, audio_files, is_zip, need_sources, still_downloading, zip_songs
@@ -76,7 +77,7 @@ def waiting(library_db: Path, sources: list[Path], have: list[strays.Album], aut
             row["folders"].append(str(stray.path))
             row["extra"] += [track.title for track in stray.tracks]
             row["parts"][str(stray.path)] = [track.title for track in stray.tracks]
-            row["tracks"], row["holes"] = len(target.tracks), hole_names(target)
+            row["tracks"], row["holes"], row["quality"] = len(target.tracks), hole_names(target), quality_text(target)
         else:
             rows[stray.path] = _row(stray, stray.path in without_match and not (target and strays.copies(stray, target))) | {
                 "joins": f"{target.artist} – {target.name}" if target else "",
@@ -96,16 +97,21 @@ def waiting(library_db: Path, sources: list[Path], have: list[strays.Album], aut
         paths = [Path(folder) for folder in row["folders"]]
         if all(any(path.is_relative_to(source) for source in sources) for path in paths):
             row["auto"] = auto.next_try(paths, library_db)
-    rows |= {folder: {"name": folder.name, "path": str(folder), "downloading": True} for folder in downloading}
+    rows |= {folder: {"name": folder.name, "path": str(folder), "downloading": True, "quality": ""} for folder in downloading}
     return sorted(rows.values(), key=lambda row: row["name"].casefold())
 
 
 def _row(folder: strays.Album, without_match: bool) -> dict:
     return {"name": folder.path.name, "folders": [str(folder.path)], "artist": folder.artist, "album": folder.name,
-            "tracks": len(folder.tracks), "holes": hole_names(folder), "extra": [], "joins": "",
+            "tracks": len(folder.tracks), "holes": hole_names(folder), "quality": quality_text(folder), "extra": [], "joins": "",
             "parts": {},  # The folders that hold only songs for the album, with their titles.
             "skipped": without_match, "downloading": False, "zip": False,
             "albums": folder.albums}  # By the tags of the songs.
+
+
+def quality_text(folder: strays.Album) -> str:
+    """As the quality of an album in the library. "" if no song can be read."""
+    return quality_of(track.kind for track in folder.tracks if track.kind)
 
 
 def hole_names(album: strays.Album) -> list[str]:
