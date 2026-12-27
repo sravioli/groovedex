@@ -29,6 +29,7 @@ export const set = {
 };
 export const plural = (n, word) => `${n} ${word}${n === 1 ? '' : 's'}`;
 export const clock = s => s ? `${Math.floor(Math.round(s) / 60)}:${String(Math.round(s) % 60).padStart(2, '0')}` : '';
+export const runsFor = s => { const all = Math.round(s / 60), rest = all % 60; return all < 60 ? `${all} min` : `${Math.floor(all / 60)} h${rest ? ` ${rest} min` : ''}`; };
 export const upper = s => s.charAt(0).toUpperCase() + s.slice(1);
 export const list = words => new Intl.ListFormat('en').format(words);
 export const day = seconds => new Date(seconds * 1000).toLocaleDateString('en-GB', {day: 'numeric', month: 'long', year: 'numeric'});
@@ -64,6 +65,8 @@ export const albumOf = (artist, album) => state.albums.find(a => key(a.artist, a
 const bits = song => parseInt(song.quality) || 0; // "24/96"; 0 for "MP3".
 // "16/44.1" in words, where there is room: "16-bit, 44.1 kHz". "MP3" stays.
 export const inWords = quality => quality.replace(/^(\d+)\/([\d.]+)$/, '$1-bit, $2 kHz');
+// For a screen reader: MusicBrainz says `ita`, a page `it`. Empty is unknown, and not English as the page around it.
+export const spoken = language => { try { return ['', 'mul', 'zxx'].includes(language ?? '') ? '' : Intl.getCanonicalLocales(language)[0]; } catch { return ''; } };
 export const nameOf = a => `${a.artist} - ${a.album}`; // As in no-hires.txt.
 export const under = a => a.songs.some(song => bits(song) < 24);
 export const suspects = () => state.suspects.filter(s => !s.ok);

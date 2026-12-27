@@ -2,7 +2,7 @@
 // One player, for songs of the library, replaced files and previews. It stays while the page is redrawn. The last press counts.
 // `key`: what was started, for its button. `compare`: the two songs are an old file and the present one.
 import {html, nothing, render} from './lit.js';
-import {by, clock, cover, player, set, songAt, state} from './state.js';
+import {by, clock, cover, player, set, songAt, spoken, state} from './state.js';
 import {$, art, button, kept, keyed} from './parts.js';
 import {call, draw, fail, getJob, hold, say} from './page.js';
 export function play(key, songs, at = 0, compare = false) { set.player({key, songs, at, compare}); playSong(); }
@@ -112,8 +112,6 @@ const lyricsOf = (lines, translated = []) => !lines.length ? html`<p class="mute
   const words = [...parts.map(([from, text]) => html`<span data-from="${from ?? nothing}">${text}</span>`), ...(translated[i] ? [html`<small lang="${state.settings.values.translate_to || ''}">${translated[i]}</small>`] : [])];
   return at === null ? html`<p>${words.length ? words : '\u00a0'}</p>` : html`<button type="button" data-line="${at}" aria-label="${words.length ? nothing : 'No words'}">${words.length ? words : html`<span>♪</span>`}</button>`;
 });
-// For a screen reader: MusicBrainz says `ita`, a page `it`. Empty is unknown, and not English as the page around it.
-const spoken = language => { try { return ['', 'mul', 'zxx'].includes(language ?? '') ? '' : Intl.getCanonicalLocales(language)[0]; } catch { return ''; } };
 const lineAt = (lines, now) => lines.findLastIndex(({at}) => at !== null && at <= now);
 export async function showLyrics() {
   const song = player.songs[player.at], mine = lyrics = {lines: null, at: -1}, panel = $('lyrics');

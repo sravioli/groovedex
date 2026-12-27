@@ -1,6 +1,6 @@
 // The dialogs.
 import {html, nothing, render} from './lit.js';
-import {answered, busy, by, clock, disco, form, hasKey, job, options, plural, ready, state, stops, upper} from './state.js';
+import {answered, busy, by, clock, disco, form, hasKey, job, options, plural, ready, spoken, state, stops, upper} from './state.js';
 import {$, button, columns, copyOf, field, link, searchFor} from './parts.js';
 import {call} from './page.js';
 const shut = (variant = 'ghost', label = 'Close') => button(label, variant, {'data-close': true});
@@ -40,15 +40,29 @@ export function openProblems() {
 }
 
 // ---- Pictures of an album or a song
-export function openSpectrum(path) {
-  const s = state.suspects.find(s => s.path === path);
+// `s`: a suspect song, or any song of an album. That one has no `path`.
+export function openSpectrum(s) {
   if (!s) return;
-  const rate = parseFloat(s.quality.split('/')[1]) || 44.1, cut = stops(s.notes), box = $('spectrum');
-  const about = !cut ? `${upper(s.notes.join('; '))}.` : `${cut < rate / 4 * 1.05 ? 'The top half is empty: the' : 'The'} sound stops at ${cut} kHz, but a ${rate} kHz file has room up to ${rate / 2} kHz. It was probably ${/lossy/.test(s.notes.join()) ? 'made from a lossy file' : 'converted from a smaller file'}, so it takes more space without sounding better.`;
+  const known = parseFloat(s.quality.split('/')[1]), rate = known || 44.1, cut = stops(s.notes), box = $('spectrum'), own = !s.path;
+  const about = !s.notes.length ? 'A straight edge with nothing above it means that the high sounds were cut off, as in a lossy file.' : !cut ? `${upper(s.notes.join('; '))}.` : `${cut < rate / 4 * 1.05 ? 'The top half is empty: the' : 'The'} sound stops at ${cut} kHz, but a ${rate} kHz file has room up to ${rate / 2} kHz. It was probably ${/lossy/.test(s.notes.join()) ? 'made from a lossy file' : 'converted from a smaller file'}, so it takes more space without sounding better.`;
   render(html`<header><h2 id="spectrum-title">${`Spectrum of “${s.title}”`}</h2><p class="muted" id="spectrum-about">Up to a minute of the song. Height is pitch, brightness is loudness.</p></header>
-    <div class="plot"><div><span>${`${rate / 2} kHz`}</span><span>${`${rate / 4} kHz`}</span><span>0</span></div><p class="muted" role="status">Drawing the spectrum…</p><img alt="" src="/spectrum?path=${encodeURIComponent(path)}"></div><p>${about}</p>
-    <footer>${shut()}${s.ok ? nothing : button('It’s fine', 'outline', {'data-ok': path})}${searchFor(s.search)}${hasKey() ? copyOf(s) : nothing}</footer>`, cleared(box));
+    <div class="plot"><div>${known || !own ? html`<span>${`${rate / 2} kHz`}</span><span>${`${rate / 4} kHz`}</span><span>0</span>` : html`<span>High</span><span>Low</span>`}</div><p class="muted" role="status">Drawing the spectrum…</p><img alt="" src="/spectrum?${own ? `id=${s.id}` : `path=${encodeURIComponent(s.path)}`}"></div><p>${about}</p>
+    <footer>${shut(own ? 'outline' : 'ghost')}${own ? nothing : html`${s.ok ? nothing : button('It’s fine', 'outline', {'data-ok': s.path})}${searchFor(s.search)}${hasKey() ? copyOf(s) : nothing}`}</footer>`, cleared(box));
   box.showModal();
+}
+// What the file of a song has, without playing it.
+const timesOf = lines => lines.some(({parts}) => parts.length > 1 && parts.some(([from]) => from !== null)) ? 'With a time for each word' : lines.some(({at}) => at !== null) ? 'With a time for each line' : 'Without times';
+export async function openWords(song) {
+  const box = $('words'), mine = box.dataset.of = String(song.id);
+  const show = (about, content) => render(html`<header><h2 id="words-title">${`Lyrics of “${song.title}”`}</h2><p class="muted" id="words-about" role="status">${about}</p></header>${content}<footer>${shut('outline')}</footer>`, box);
+  cleared(box); show('Reading the lyrics…', nothing); box.showModal();
+  let found, problem = '';
+  try { found = await call(`/api/lyrics?id=${song.id}`); } catch (error) { problem = error.message; }
+  if (!box.open || box.dataset.of !== mine) return;
+  if (problem) return show(`The lyrics cannot be read: ${problem}`, nothing);
+  const {lines, language} = found, timed = lines.some(({at}) => at !== null);
+  if (!lines.length) return show('This file has no lyrics.', html`<p>“Get lyrics” in <a class="inline" href="#library/maintenance" data-card="lyrics">Maintenance</a> looks for them.</p>`);
+  show(timesOf(lines), html`<div class="words" lang="${spoken(language)}" tabindex="0" role="region" aria-label="Lyrics">${lines.map(({at, parts}) => html`<p>${timed ? html`<span class="muted">${at === null ? '' : clock(at) || '0:00'}</span>` : nothing}<span>${parts.map(([, text]) => text).join('').trim() || (at === null ? '\u00a0' : '♪')}</span></p>`)}</div>`);
 }
 // Asked for only by its button. The browser gets the pictures from the Cover Art Archive.
 export async function openScans(id) {
@@ -129,7 +143,7 @@ export function openOptions() {
 
 // ---- What groovedex knows
 let tagged = null; // The songs of the album in the box of all tags.
-export function openTags(id) { tagged = answered('album', id)?.songs; if (!tagged?.length) return; cleared($('tags')); drawTags(); $('tags').showModal(); }
+export function openTags(id, song) { tagged = answered('album', id)?.songs; if (!tagged?.length) return; cleared($('tags')); drawTags(Math.max(0, tagged.findIndex(s => String(s.id) === song))); $('tags').showModal(); }
 export function drawTags(at = 0) {
   const {tags, versions} = tagged[at], cut = v => v.length > 300 ? `${v.slice(0, 300)}…` : v, unread = tags.some(t => t.file === null);
   const name = s => { const n = s.tags.filter(t => t.differs).length; return `${s.number || ''} ${s.title}${n ? ` (${plural(n, 'difference')})` : ''}`.trim(); };

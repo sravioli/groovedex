@@ -73,7 +73,7 @@ await until('the end of the glide', () => !glides(one)); found.clean = !one.getA
 search(''); await until('all albums', () => titles() === all); found.back = [...document.querySelectorAll(seen)].includes(kept); // The same elements.
 
 // The cover moves to its album. News of groovedex waits until it is there.
-const moving = () => document.getAnimations().some(one => one.effect.pseudoElement?.startsWith('::view-transition')), shown = () => $('.top .artist')?.textContent;
+const moving = () => document.getAnimations().some(one => one.effect.pseudoElement?.startsWith('::view-transition')), shown = () => $('.top .artist')?.textContent.split(':')[0];
 await until('the glide back', () => ![...document.querySelectorAll('.tile')].some(glides));
 kept.querySelector('a').click(); await until('the album', () => shown()); await until('the motion', moving); found.moves = true;
 await fetch('/news', {method: 'POST', body: '{}'}); dispatchEvent(new Event('focus'));
@@ -131,9 +131,9 @@ location.hash = link.hash; await until('the album', () => $('.top')); found.away
 $('.back').click(); await until('the list', () => tiles()); await new Promise(go => setTimeout(go, 600));
 found.place = Math.abs(scrollY - from) < 5 || `${scrollY} instead of ${from}`; found.same = all()[600] === tile && tiles() === 900 && document.activeElement === link; found.closed = !$('.menu[open]');
 
-// The hidden albums are gone for everybody, and an album that does not exist leads to the list.
+// The hidden albums are gone for everybody, and an album that does not exist says so and leads to the list.
 location.hash = '#inbox'; await until('the Inbox', () => $('#inbox')); await until('that no hidden album is left for the keyboard', () => [...document.querySelectorAll('.group')].every(el => el.inert)); found.hidden = document.querySelectorAll('.tile').length === 900 && $('#grid').offsetHeight === 0 && document.documentElement.scrollHeight < 5000 || [$('#grid').offsetHeight, document.documentElement.scrollHeight, innerHeight].join();
-location.hash = '#album/99999'; await until('the list for an album that is gone', () => tiles() === 900); found.gone = all()[600] === tile; await until('that all are open again', () => ![...document.querySelectorAll('.fold:not([data-away]) .group')].some(el => el.inert));
+location.hash = '#album/99999'; await until('the words for an album that is gone', () => $('#view .empty h2')?.textContent === 'This album is not in your library' && !tiles()); $('#view .empty a').click(); await until('the list again', () => tiles() === 900); found.gone = all()[600] === tile; await until('that all are open again', () => ![...document.querySelectorAll('.fold:not([data-away]) .group')].some(el => el.inert));
 
 // The play button stands at the bottom right of its cover, and has its icon once it is seen.
 scrollTo(0, 0); await new Promise(go => setTimeout(go, 200));

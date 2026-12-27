@@ -38,7 +38,10 @@ albums" there makes a CSV file of the same albums.
 </picture>
 
 Press a cover to see the songs and the edition of the album. There you can play the songs, get a better copy, correct a
-wrong match, or remove the album.
+wrong match, or remove the album. Press the name of the artist to see all their albums.
+
+The menu at the end of each song shows its lyrics, its spectrum and its tags. The song does not have to play. Several
+suspect songs share one box: "Show the songs" lists them, and "Get copies of all" asks you first.
 
 Beside the songs are facts about the edition, the [files that came along](import.md#booklets-logs-and-cue-sheets), links to
 other services, and the credits. Press a name to see all songs of that person. "Show all tags" in the "More" menu lists the tags of each song, in the file and in the database, marks the

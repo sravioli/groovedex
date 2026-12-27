@@ -80,3 +80,30 @@ P1 matters most, P3 least. "Chosen" is filled in by the maintainer.
 | F17 | P3       | The grouping is forgotten when the page is loaded again                                                              | The browser remembers it                                                       | none                                         | yes    |
 
 Chosen on 2026-12-27: all of them. For F1 a tab of its own, "Could be better", and not only a number that leaves them out.
+
+## The album (T025)
+
+Looked at on 2026-12-27, on made-up music, in both themes at 1440, 850 and 390 px. One album has 34 songs on two discs, long names, 3 suspect songs and
+56 credits. The pictures are in `~/.cache/groovedex-009/album-review`. Not tried: a real phone, real covers, a screen reader.
+
+Chosen on 2026-12-27: all of them.
+
+| No. | How much | What was found                                                                                                               | Suggestion                                                                       | Picture     | Chosen |
+| --- | -------- | ---------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------- | ----------- | ------ |
+| A1  | P1       | On a phone the numbers of the songs never show: a play sign takes their place. On two discs nothing says where disc 2 begins | The number stays, with the play sign beside or under it                          | c-numbers   | yes    |
+| A2  | P2       | At 850 px the cover stands alone and the right half is empty. "Play" is 488 px down, with a long title 672 px                | A smaller cover beside the title, as on a wide window                            | c-850       | yes    |
+| A3  | P2       | Each suspect song has a filled button of its own: 4 on one page. `DESIGN.md` allows one                                      | Only "Play" is filled                                                            | c-top       | yes    |
+| A4  | P2       | The address of an album that is gone shows the Library, without a word                                                       | "This album is not in your library", with "Open Library"                         | c-gone      | yes    |
+| A5  | P2       | On a phone the credits have uneven gaps, as names with a second line are 64 px high and the others 44 px                     | Each name in a row of its own, with what they did below it                       | c-credits   | yes    |
+| A6  | P3       | "113 min"                                                                                                                    | "1 h 53 min"                                                                     | c-top       | yes    |
+| A7  | P3       | The button with the star is 28 px high beside buttons of 36 px                                                               | 36 px at the top of the page, 28 px in the rows                                  | c-clean     | yes    |
+| A8  | P3       | A screen reader cannot jump to the songs: they have no heading                                                               | A heading "Songs" that only it reads                                             | c-clean     | yes    |
+| A9  | P1       | Faults push the songs down. With 3 suspect songs the first song is 774 px down on a wide window and 1781 px on a phone       | One box: "3 suspect songs" with "Get copies of all 3". Press it to see each song | c-phone     | yes    |
+| A10 | P1       | The lyrics show only while a song plays, and the spectrum only for suspect songs, but the page is for examining songs        | A menu at the end of each row: lyrics, spectrum, tags. The stars stay beside it  | c-discs     | yes    |
+| A11 | P2       | Two discs are one list. The titles of the discs are only in the panel                                                        | A heading for each disc, with its title and length                               | c-discs     | yes    |
+| A12 | P2       | The name of the artist leads nowhere                                                                                         | Press it to see all their albums in the Library                                  | c-top       | yes    |
+| A13 | P2       | 56 credits make the panel 2800 px high, 3848 px on a phone                                                                   | The first 5 of each role, then "Show all 14"                                     | c-panel     | yes    |
+| A14 | P2       | The panel mixes facts of the release (label, barcode) with facts of your copy (folder, added, cover from)                    | Two parts: "About this edition" and "Your copy"                                  | c-panel     | yes    |
+| A15 | P2       | "Get a better copy" is the second button even for a 24-bit album without a fault                                             | There it goes into "More"                                                        | c-clean     | yes    |
+| A16 | P3       | A long title takes 280 px on a phone, 7 lines                                                                                | Smaller letters on a phone, and for titles over 60 letters                       | c-phone     | yes    |
+| A17 | P3       | "More" has 9 entries in no clear order                                                                                       | Two groups: what changes the album, and what only shows something                | c-menu      | yes    |

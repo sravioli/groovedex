@@ -21,10 +21,16 @@ ANSWERS = {
 BUSY = ANSWERS | {"/api/state": STATE | {"job": made.STATE["job"] | {"lines": ["\x1b[1;31mOne\x1b[0m", "Two <i>"], "albums": [{"folder": "/in/One", "step": "gain"}, {"folder": "/in/Two", "step": "failed"}]}}, "/api/job": lambda query, sent: BUSY["/api/state"]["job"]}
 FAILED = ANSWERS | {"/api/state": STATE | {"job": IDLE | {"title": "check", "failed": True, "problems": {"server": [{"path": None, "text": "Kodi <i>"}], "no cover": [{"path": "Muse/Showbiz/01-01 - Uno.flac", "text": ""}]}}}}
 NEW = ANSWERS | {"/api/state": made.NEW}
+# An album with two discs, long names, several suspect songs and many credits.
+TITLES = ("Intro", "A Song With a Title That Goes On for Much Longer Than Anybody Would Expect (Live, 1974)", "Donaudampfschifffahrtsgesellschaftskapitän")
+LONG = made.album(1, "The Rise and Fall of a Very Long Album Title and the People Who Had to Type It", artist="Somebody & The Long Orchestra Name of Northern Europe", tracks=24, holes=["1-13", "2-13"], fakes=3, plays=3,
+                  quality="16/44.1, 24/96", songs=[made.song(TITLES[at % 3], at % 12 + 1, ["stops at 16.0 kHz"] if at in (1, 2, 14) else []) | {"id": 100 + at, "disc": at // 12 + 1, "artist": "Guest" if at % 5 == 0 else ""} for at in range(24)])
+SEVERAL = ANSWERS | {"/api/state": STATE | {"albums": [LONG], "suspects": [made.suspect(at, LONG["album"]) | {"album_id": 1, "item": 100 + at} for at in (1, 2, 14)]},
+                     "/api/album": made.KNOWN | {"album": made.KNOWN["album"] | {"credits": [{"field": "performers", "people": [{"name": f"Person {at}", "what": "guitar" if at % 2 else "", "songs": ["Intro"] if at % 3 else []} for at in range(9)]}]}}}
 EMPTY = ANSWERS | {"/api/state": STATE | {"albums": [], "suspects": [], "wanted": [], "waiting": [], "looking": [], "hidden": [], "hiddenDownloads": [], "replaced": [], "imports": [], "duplicates": [], "left": [], "results": {}, "rules": [], "files": [], "found": False,
                                               "sources": [{"path": "/<i>gone", "found": False}], "settings": STATE["settings"] | {"values": VALUES | {"slskd_key": False}}},
                    "/api/downloads": {}, "/api/discover": made.MUSIC | {"looked": 0, "asked": False, "releases": [], "artists": [], "saved": [], "hidden": []}, "/api/playlist": "It is <gone>", "/api/imported": []}
-SERVERS = {"idle": ANSWERS, "busy": BUSY, "failed": FAILED, "new": NEW, "empty": EMPTY, "broken": ANSWERS | {"/api/state": "It is <broken>"}}
+SERVERS = {"idle": ANSWERS, "busy": BUSY, "failed": FAILED, "new": NEW, "empty": EMPTY, "long": SEVERAL, "broken": ANSWERS | {"/api/state": "It is <broken>"}}
 
 
 def press(selector: str) -> str:
@@ -51,6 +57,7 @@ SCENES = {
     "unsaved": ["idle", "#settings", write("set-old", "/x")], "error": ["idle", "#library", "navigator.clipboard.writeText = async () => { throw Error(); }; location.hash = '#album/1';" + press("[data-copy]")],
     "undo": ["idle", "#album/1", press("[data-ok]")], "log": ["busy", "#inbox", press("[data-log]")], "past log": ["idle", "#inbox/automatic", press("[data-autolog]")], "problems": ["failed", "#library", press("[data-problems]")],
     "sure": ["idle", "#library/duplicates", press("[data-dedupe]")], "options": ["idle", "#inbox", press("[data-options]")], "edit": ["idle", "#album/1", press("[data-edit]")], "edit song": ["idle", "#album/1", press("[data-edit]") + write("edit-song", "11")],
-    "covers": ["idle", "#album/1", press("[data-covers]")], "tags": ["idle", "#album/1", "await wait(200);" + press("[data-alltags]")], "scans": ["idle", "#album/1", press("[data-scans]")], "spectrum": ["idle", "#library/attention", press("[data-spectrum]")],
+    "covers": ["idle", "#album/1", press("[data-covers]")], "tags": ["idle", "#album/1", "await wait(200);" + press("[data-alltags]")], "scans": ["idle", "#album/1", press("[data-scans]")], "long album": ["long", "#album/1", ""], "suspect songs": ["long", "#album/1", press("[data-unfold^=suspects]") + press("[data-unfold^=credits]")], "album gone": ["idle", "#album/99", ""],
+    "song menu": ["idle", "#album/1", press(".songs .marks:last-child summary")], "song lyrics": ["idle", "#album/1", press("[data-words]") + "await wait(200);"], "song spectrum": ["idle", "#album/1", press("[data-seesong]")], "spectrum": ["idle", "#library/attention", press("[data-spectrum]")],
     "songs": ["idle", f"#discover/{made.ID.format(9)}/Albums", press("[data-group]")], "player": ["idle", "#album/1", PLAY], "lyrics": ["idle", "#album/1", PLAY + press("[data-lyrics]")],
     "setup": ["new", "#library", ""], "cannot be read": ["broken", "#library", ""], "not running": ["idle", "#library", "fetch = async () => { throw Error(); }; dispatchEvent(new Event('focus')); await wait(200);"]}

@@ -10,7 +10,7 @@ import {matchPage, rematchPage} from './matches.js';
 import {found, libraryPage, takeAlbums, ticked} from './library.js';
 import {afterFrame, discard, groupsShown, orderShown, showGrid} from './grid.js';
 import {albumPage} from './album.js';
-import {choosingCover, drawEdit, drawSongs, drawTags, editing, openCovers, openEdit, openOptions, openProblems, openScans, openSongs, openSpectrum, openTags, setImport, sure, troubled} from './boxes.js';
+import {choosingCover, drawEdit, drawSongs, drawTags, editing, openCovers, openEdit, openOptions, openProblems, openScans, openSongs, openSpectrum, openTags, openWords, setImport, sure, troubled} from './boxes.js';
 import {closePlayer, hearFolder, hideLyrics, listen, lyrics, nextSong, play, showLyrics, singFrom, songBefore, switchFile, togglePlay, translateLyrics} from './player.js';
 // The rules: DESIGN.md for look, icons, buttons and motion, UI.md for code, speed and accessibility.
 
@@ -70,9 +70,10 @@ function askFacts(page, rest) {
   }
 }
 
+const songOf = id => state.albums.flatMap(a => a.songs).find(s => String(s.id) === id);
 const pages = {
   library: libraryPage,
-  album: id => albumPage(id, from) || libraryPage(),
+  album: id => albumPage(id, from),
   inbox: inboxPage,
   match: folder => matchPage(folder) || inboxPage(),
   rematch: id => rematchPage(id) || libraryPage(),
@@ -660,7 +661,9 @@ document.addEventListener('click', async event => {
   else if (d.search) { form.find = d.search; form.kind = ''; location.hash = '#library'; }
   else if ('shuffle' in d) { if (player?.key === 'shuffle') closePlayer(); else { const songs = shuffled(); if (songs.length) play('shuffle', songs); else say('There is nothing to play'); } }
   else if ('savelist' in d) run({tool: 'search', query: fieldSearch()});
-  else if (d.alltags) openTags(d.alltags);
+  else if (d.alltags) openTags(d.alltags, d.song);
+  else if (d.words) openWords(songOf(d.words));
+  else if (d.seesong) openSpectrum(state.suspects.find(s => String(s.item) === d.seesong && !s.ok) || songOf(d.seesong));
   else if (d.open) hold(b, () => openPlayer(Number(d.open)));
   else if (d.scans) openScans(Number(d.scans));
   else if (d.find) { form['artist-name'] = d.find; loadDiscography(); }
@@ -669,12 +672,12 @@ document.addEventListener('click', async event => {
   else if (d.goto) goTo([...$('view').querySelectorAll('h2')].find(h => h.textContent.startsWith(d.goto)));
   else if (d.ask) {
     const body = JSON.parse(d.ask);
-    if (d.many && !await sure(`Download ${plural(Number(d.many), 'song')}?`, `groovedex looks for ${body.suspects ? 'another copy of each suspect song' : 'each missing song'} on Soulseek. What it finds goes to the Inbox. Your library stays as it is until that is imported.`, 'Download')) return;
+    if (d.many && !await sure(`Download ${plural(Number(d.many), 'song')}?`, `groovedex looks for ${body.suspects || state.suspects.some(s => s.id === body.songs[0]) ? 'another copy of each suspect song' : 'each missing song'} on Soulseek. What it finds goes to the Inbox. Your library stays as it is until that is imported.`, 'Download')) return;
     $('spectrum').close(); askFor([body]);
   }
   else if ('retryall' in d) askFor(broken().map(retryOf));
   else if (d.hide) { await close(b.closest('.item')); delete downloads[d.hide]; state.looking = state.looking.filter(l => l.id !== d.hide); draw(); if (await act('/api/hide-download', {id: d.hide})) say('Removed from the list', () => act('/api/hide-download', {id: d.hide, hide: false})); }
-  else if (d.spectrum) openSpectrum(d.spectrum);
+  else if (d.spectrum) openSpectrum(state.suspects.find(s => s.path === d.spectrum));
   else if ('checkSlskd' in d) hold(b, checkSlskd);
   else if (d.ok) { $('spectrum').close(); await close(b.closest('.item')); mark(d.ok, true); hide('/api/ok', {path: d.ok, ok: true}, {path: d.ok, ok: false}, `“${state.suspects.find(s => s.path === d.ok)?.title}”`); }
   else if (d.sound) { const path = `${state.library}/${d.sound}`; await close(b.closest('.item')); if (await act('/api/ok', {path, ok: true})) say('It is not reported again'); }

@@ -5,7 +5,7 @@ import {RESULTS, busy, by, cover, day, hasKey, job, lost, moment, plays, plural,
 export const WAIT = 'Some buttons are grey: groovedex does one task at a time. Imports and downloads can still join the queue.';
 // The icon of an action, by how its label begins: the same one on every page. The first that fits counts. Labels that are not here have none.
 const ACTIONS = [[/^(Play|Listen)\b/, 'play'], [/^Stop looking/, 'hide'], [/^Stop\b/, 'stop'], [/^Compare$/, 'compare'], [/^Download\b/, 'download'], [/^Get a better copy/, 'better'], [/^(Get another copy|Get copies|Try another copy)/, 'another'],
-  [/^Try (again|both|all)/, 'retry'], [/^Buy\b/, 'buy'], [/^Import options/, 'options'], [/^Import\b/, 'import'], [/^Restore\b/, 'restore'], [/^See spectrum/, 'spectrum'], [/^(Open in )?(MusicBrainz|Bandcamp|Discogs)$|^Search on|^Add it to MusicBrainz/, 'external'], [/^Show log/, 'log'],
+  [/^Try (again|both|all)/, 'retry'], [/^Buy\b/, 'buy'], [/^Import options/, 'options'], [/^Import\b/, 'import'], [/^Restore\b/, 'restore'], [/^See spectrum/, 'spectrum'], [/^See lyrics/, 'lyrics'], [/^(Open in )?(MusicBrainz|Bandcamp|Discogs)$|^Search on|^Add it to MusicBrainz/, 'external'], [/^Show log/, 'log'],
   [/^(Look for new folders|Look now|Ask again|Check again|Check slskd|Search again)/, 'refresh'], [/^(Looking|Asking|Searching)\b/, 'running'], [/^Queued/, 'queued'], [/^Choose a match/, 'choose'], [/^Copy\b/, 'copy'], [/^Delete\b/, 'trash'], [/^Remove\b/, 'remove'],
   [/^Show again/, 'show'], [/^Hide$/, 'hide'], [/^Save for later/, 'later'], [/^(Undo|Discard)/, 'undo'], [/^Find missing songs/, 'gaps'], [/in Discover$/, 'discover'], [/^Wrong match/, 'disc'], [/^Get tags/, 'tags'],
   [/^Edit$/, 'edit'], [/^Change cover/, 'image'], [/^Show all tags/, 'table'], [/^Show back cover/, 'booklet'], [/^Open in player/, 'player'], [/^Shuffle/, 'mix'], [/^Numbers$/, 'numbers'], [/^Save the list/, 'file'],
@@ -69,10 +69,11 @@ export const columns = (...names) => html`<thead><tr>${names.map(name => html`<t
 
 // ---- Buttons of more than one section
 // The page sends a title and a picture along, so that the queue can show them.
-// `many`: how many songs "all" is. The page asks first then.
+// `many`: how many songs "all" is. The page asks first then. Without a `variant` it is for a menu.
 export function ask(body, label, variant = 'primary', name = '', many = 0) {
   const found = wants(body).map(requested), now = found.every(Boolean) ? found[0] : '';
-  return button(now || label, variant, {'data-ask': JSON.stringify(body), 'data-many': many || null}, {off: now, name});
+  const data = {'data-ask': JSON.stringify(body), 'data-many': many || null}, more = {off: now, name};
+  return variant ? button(now || label, variant, data, more) : entry(now || label, data, more);
 }
 export const copyOf = (s, variant, name) => ask({tool: 'download', songs: [s.id], title: by(s.title, s.artist), art: `/cover?id=${s.album_id}`}, 'Get another copy', variant, name);
 export const betterOf = (a, variant, name) => ask({tool: 'better', folder: a.folder, title: by(a.album, a.artist), art: cover(a)}, 'Get a better copy', variant, name);

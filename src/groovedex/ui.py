@@ -1302,9 +1302,10 @@ class Site:
         except (OSError, UnreadableFileError, TypeError):  # Not a song that can be read, or gone meanwhile.
             return ""
 
-    def spectrogram(self, path: str) -> bytes | None:
-        # Only tracks groovedex has analyzed: the page cannot make ffmpeg read any other file.
-        if path not in Verdicts(self.verdicts_record).entries:
+    def spectrogram(self, query: dict[str, str]) -> bytes | None:
+        # Only songs of the library, or tracks groovedex has analyzed: the page cannot make ffmpeg read any other file.
+        path = str(self.audio_file({"id": query["id"]}) or "") if "id" in query else query.get("path", "")
+        if not path or "id" not in query and path not in Verdicts(self.verdicts_record).entries:
             return None
         try:
             start = start_of(MutagenFile(path).info)  # The part that was analyzed.
@@ -1452,7 +1453,7 @@ def handler(site: Site, port: int) -> type[BaseHTTPRequestHandler]:
                 elif url.path == "/cover" and query.get("folder"):
                     image, kind = site.folder_cover(query["folder"]), "image/jpeg"
                 elif url.path == "/spectrum":
-                    image, kind = site.spectrogram(query.get("path", "")), "image/png"
+                    image, kind = site.spectrogram(query), "image/png"
                 if isinstance(image, str):
                     self.headers_of(302, 0, "text/plain")
                     self.send_header("Location", image)

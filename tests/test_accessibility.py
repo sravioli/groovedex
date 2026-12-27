@@ -693,7 +693,7 @@ def test_stop_is_on_the_song_that_plays():
     one, two, both, shut = page(PLAYER + """
         play('', songsIn(first), 0); const one = pages.album('1'); nextSong(); const two = pages.album('1');
         play('album 1', songsIn(first)); const all = pages.album('1'); closePlayer(); return [one, two, all, pages.album('1')];""")
-    assert (stops(one), stops(two), stops(both), stops(shut)) == (["Stop: Uno"], ["Stop: Two"], ["Stop", "Stop: Uno"], [])
+    assert (stops(one), stops(two), stops(both), stops(shut)) == (["Stop 1: Uno"], ["Stop 2: Two"], ["Stop", "Stop 1: Uno"], [])
     html = page("play('', [suspectSong(state.suspects[0])]); return pages.library('attention');")
     assert len(stops(html)) == 1 and 'id=21' in html
 
@@ -808,8 +808,8 @@ def test_a_folder_can_be_heard_before_its_import():
 def test_the_play_button_of_a_song_is_at_its_number():
     html = page("return pages.album('1');")
     first = re.search(r"<tbody><tr>(<td.*?</td>)", html, re.DOTALL)[1]
-    assert 'data-at="0"' in first and Names(first).found == ["Play: Uno"] and "<span>1</span>" in first
-    assert html.count("<th ") == 6 and "Missing" in html
+    assert 'data-at="0"' in first and Names(first).found == ["Play 1: Uno"] and "<span>1</span>" in first  # A person who speaks to the computer says what they see.
+    assert html.count("<th ") == 7 and "Missing" in html  # One name for each column.
 
 
 def test_a_cover_names_two_qualities():
@@ -1003,12 +1003,12 @@ def test_a_search_lists_the_songs_too():
     code = "form.find = %s; const some = pages.library(''); unfolded.add(`songs named ${asTyped(form.find)}`); return [some, pages.library('')];"
     few, whole = page(code % "'UNO'")
     songs = few.split("<h2>Songs</h2>")[1].split("</section>")[0]
-    assert Names(songs).found == [f"Play: Uno, {title}" for title in ("Showbiz", "Drones", "Absolution")] and few.index("<h2>Songs</h2>") < few.index('class="tile"') and whole.count("<h2>Songs</h2>") == 1
+    assert Names(songs).found == [f"Play 1: Uno, {title}" for title in ("Showbiz", "Drones", "Absolution")] and few.index("<h2>Songs</h2>") < few.index('class="tile"') and whole.count("<h2>Songs</h2>") == 1
     many = [album(at, f"Album {at}") for at in range(1, 6)]
     few, whole = page(code % "'uno'", albums=many)
     assert "Show all 5" in Names(few).found and few.count("<tr><td>") == 3 and "Show all 5" not in Names(whole).found and whole.count("<tr><td>") == 5
     assert "<h2>Songs</h2>" not in page("form.find = 'drones'; return pages.library('');") and "<h2>Songs</h2>" not in page("form.find = 'u'; return pages.library('');")
-    assert "Play: Lonely Day, Showbiz" in Names(page("state.albums[0].songs[1].title = 'Lonely Day'; form.find = 'lonley'; return pages.library('');")).found  # With a typing error too.
+    assert "Play 2: Lonely Day, Showbiz" in Names(page("state.albums[0].songs[1].title = 'Lonely Day'; form.find = 'lonley'; return pages.library('');")).found  # With a typing error too.
 
 
 def test_an_empty_tab_says_why():
@@ -1133,13 +1133,74 @@ def test_an_album_shows_who_made_it():
     names = Names(html).found
     assert {'John "Mutt" <b>Lange: Producers', "Paul: Producers", "Paul: DJ mixers", "Paul: Performers, guitar", "Paul: Performers, bass", "Show all tags"} <= set(names)
     assert len(set(names)) == len(names)
-    assert "on Uno" in html and "4 October 1999" in html and "United Kingdom" in html and "1: &#60;i&#62;Day" in html and "/in/&#60;b&#62;Showbiz" in html
+    assert ">On Uno<" in html and ">Guitar, on Two<" in html and "4 October 1999" in html and "United Kingdom" in html and "1: &#60;i&#62;Day" in html and "/in/&#60;b&#62;Showbiz" in html
     assert "Files that came along" in html and "Scans/&#60;b&#62;back.jpg, rip.log" in html
     assert 'href="https://open.spotify.com/album/x"' in html and "<b>Lange" not in html
     searches = [unescape(one) for one in re.findall(r'data-search="([^"]*)"', html)]
-    assert searches[0] == r'producers:"John \"Mutt\" <b>Lange"' and searches[2] == 'djmixers:"Paul"'
+    assert searches[0] == 'albumartist:"Muse"' and searches[1] == r'producers:"John \"Mutt\" <b>Lange"' and searches[3] == 'djmixers:"Paul"'
+    assert html.index(">About this edition<") < html.index(">Barcode<") < html.index(">Your copy<") < html.index(">Folder<") < html.index(">Credits<")
     bare = page("return pages.album('1');")  # Before the answer.
     assert "<h2>Credits" not in bare and re.search(r"disabled><svg[^>]*><use[^>]*></use></svg>Show all tags", bare)
+
+
+def test_long_credits_show_five_names_first():
+    code = "answers.album = {path: PATHS.album('1'), data: {album: {credits: [{field: 'producers', people: [1, 2, 3, 4, 5, 6, 7].map(n => ({name: `P${n}`, what: '', songs: []}))}]}, songs: []}}; const some = pages.album('1'); unfolded.add('credits 1 producers'); return [some, pages.album('1')];"
+    some, whole = page(code)
+    assert len(re.findall(r">P\d<", some)) == 5 and "Show all 7: Producers" in Names(some).found and len(re.findall(r">P\d<", whole)) == 7 and "Show all 7" not in whole
+
+
+def test_several_suspect_songs_are_one_box():
+    songs = [song("Uno", 1, ["stops at 16.0 kHz"]), song("Two", 2, ["stops at 16.0 kHz"])]
+    data = {"albums": [album(1, "Showbiz", songs=songs)], "suspects": [suspect(1, "Showbiz"), suspect(1, "Showbiz") | {"id": "Muse / Showbiz / Two", "title": "Two", "path": "/lib/2.flac", "item": 22}]}
+    code = "job.running = false; const some = pages.album('1'); unfolded.add('suspects 1'); const whole = pages.album('1'); state.suspects.pop(); return [some, whole, pages.album('1')];"
+    some, whole, one = page(code, **data)
+    assert "<b>2 suspect songs</b>" in some and {"Show the songs", "Get copies of all 2"} <= set(Names(some).found) and 'data-many="2"' in some and "data-ok" not in some
+    asked = json.loads(unescape(re.search(r'data-ask="([^"]*)"[^>]*data-many', some)[1]))
+    assert (asked["tool"], asked["songs"]) == ("download", ["Muse / Showbiz / Uno", "Muse / Showbiz / Two"])
+    assert {"Hide the songs", "It’s fine: Uno", "It’s fine: Two", "Get another copy: Two"} <= set(Names(whole).found) and 'aria-expanded="true"' in whole
+    assert "suspect songs" not in one and "“Uno” is probably not real 24/96" in one
+    for html in (some, whole, one):
+        assert html.count('data-variant="primary"') == 1  # "Play".
+
+
+def test_an_album_with_discs():
+    songs = [song("Uno", 1) | {"seconds": 3600}, song("Two", 1) | {"id": 90, "disc": 2}]
+    html = page("answers.album = {path: PATHS.album('1'), data: {album: {discs: [{disc: 2, title: '<i>Night'}]}, songs: []}}; return pages.album('1');", albums=[album(1, "Showbiz", songs=songs, holes=["1-2", "3-1"])])
+    parts = html.split("<tbody>")[1:]
+    assert [re.search(r"<h3>(.*?)</h3><span class=\"muted\">(.*?)</span>", part).groups() for part in parts] == [("Disc 1", "1 song · 1 h"), ("Disc 2: &#60;i&#62;Night", "1 song · 3 min"), ("Disc 3", "")]
+    assert "1 h 3 min" in html and "1-2" not in html.split("<table")[1] and ">Discs<" not in html
+    assert "<h3>" not in page("return pages.album('1');") and '<h2 class="sr-only">Songs</h2>' in html
+
+
+def test_the_length_in_words():
+    assert page("return [0, 200, 3570, 3600, 6780, 7260].map(runsFor);") == ["0 min", "3 min", "1 h", "1 h", "1 h 53 min", "2 h 1 min"]
+
+
+def test_an_album_that_is_gone():
+    html = page("return pages.album('99');")
+    assert "This album is not in your library" in html and 'class="btn" data-variant="outline" href="#library"' in html and html.count("<h1>") == 1
+
+
+def test_a_better_copy_only_where_it_can_help():
+    fine = album(1, "Showbiz", fakes=0, holes=[], quality="24/96", bits=24, songs=[song("Uno", 1) | {"quality": "24/96"}])
+    for data, first in ((fine, False), (fine | {"fakes": 1}, True), (album(1, "Showbiz"), True)):
+        html = page("return pages.album('1');", albums=[data], suspects=[])
+        before, menu = html.split("</summary>", 2)[0], html.split(">Edit<")[0].rsplit("<summary", 1)[1]
+        assert ("Get a better copy" in before) is first and ("Get a better copy" in menu) is not first
+
+
+def test_what_a_song_has_without_playing_it():
+    html = page("return pages.album('1');")
+    assert {"See lyrics: Two", "See spectrum: Two", "Show all tags: Two"} <= set(Names(html).found)
+    timed, lined, plain, none, wrong = page("""const box = document.getElementById('words'), seen = []; box.showModal = () => { box.open = true; };
+      for (const answer of [{lines: [{at: 0, parts: [[0, 'Uno '], [1, '<i>two']]}, {at: 65, parts: []}], language: 'ita'}, {lines: [{at: 5, parts: [[5, 'Hi']]}], language: ''}, {lines: [{at: null, parts: [[null, 'Hi']]}], language: ''}, {lines: [], language: ''}, null]) {
+        fetch = async path => ({ok: !!answer, status: answer ? 200 : 500, json: async () => answer || {error: 'the disk'}}); await openWords({id: 12, title: 'Two'}); seen.push(box.innerHTML); }
+      return seen;""")
+    assert "Lyrics of “Two”" in timed and "With a time for each word" in timed and "Uno &#60;i&#62;two" in timed and ">1:05<" in timed and "♪" in timed and 'lang="it"' in timed
+    assert "With a time for each line" in lined and "Without times" in plain and "0:00" not in plain and "This file has no lyrics." in none and 'data-card="lyrics"' in none and "cannot be read" in wrong
+    known, lossy = page("""const box = document.getElementById('spectrum'); box.showModal = () => {}; openSpectrum({id: 12, title: 'Two', quality: '16/44.1', notes: []}); const known = box.innerHTML;
+      openSpectrum({id: 13, title: 'Two', quality: 'MP3', notes: []}); return [known, box.innerHTML];""")
+    assert 'src="/spectrum?id=12"' in known and "22.05 kHz" in known and "It’s fine" not in known and "Get another copy" not in known and "kHz" not in lossy and ">High<" in lossy
 
 
 def test_all_tags_of_a_song():
@@ -1153,7 +1214,7 @@ def test_a_search_with_a_field_asks_groovedex():
     search = ANSWERED + "answers['/api/search'] = %s; form.find = %s; draw(); const before = view(); await settle(); return [before, view(), asked_for];"
     before, html, asked = page(search % ({"songs": [12], "albums": [1]}, json.dumps('producers:"Paul"')))
     assert "Searching" in before and [name for name, _ in asked] == ["/api/search"]
-    assert 'href="#album/1"' in html and 'href="#album/2"' not in html and Names(html).found[-1] == "Play: Two, Showbiz"
+    assert 'href="#album/1"' in html and 'href="#album/2"' not in html and Names(html).found[-1] == "Play 2: Two, Showbiz"
     _, html, _ = page(search % (json.dumps({"error": "There is no field 'yera'. Did you mean 'year'? <b>", "meant": "year", "wrong": "yera"}), "'yera:1999'"))
     assert "Did you mean &#39;year&#39;? &#60;b&#62;" in html
     _, html, _ = page(search % ({"songs": [], "albums": []}, "'year:1800'"))

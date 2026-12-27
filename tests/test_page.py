@@ -793,7 +793,7 @@ def test_the_spectrum_of_a_short_song(person, seconds):
     subprocess.run(["ffmpeg", "-v", "error", "-f", "lavfi", "-i", f"anoisesrc=d={seconds}:r=44100", str(song)], check=True)
     site = opened(person)
     site.verdicts_record.write_text(json.dumps({str(path): {"stamp": "s", "notes": [], "ok": False, "limit": 0} for path in (song, person / "lib/gone.flac")}))
-    assert site.spectrogram(str(song)).startswith(b"\x89PNG") and site.spectrogram(str(person / "lib/gone.flac")) is None
+    assert site.spectrogram({"path": str(song)}).startswith(b"\x89PNG") and site.spectrogram({"path": str(person / "lib/gone.flac")}) is None
 
 
 # ---- Without a library: the setup
@@ -1121,6 +1121,18 @@ def test_only_what_the_page_lists_can_be_heard(songs, person):
 
 
 @pytest.mark.skipif(not shutil.which("ffmpeg"), reason="needs ffmpeg")
+@pytest.mark.skipif(not shutil.which("ffmpeg"), reason="needs ffmpeg")
+def test_the_spectrum_of_any_song_of_the_library(songs, person):
+    """By its number, also if groovedex never analyzed it. No other file."""
+    for path in (person / "lib/Alb/1.flac", person / "elsewhere.flac"):
+        noise(path, seconds=1, title="One")
+    with served(songs.site) as ask:
+        status, found, headers = fetch(ask, "/spectrum?id=1")
+        assert status == 200 and found.startswith(b"\x89PNG") and headers["Content-Type"] == "image/png"
+        for query in ("id=2", "id=3", "id=99", "id=x", "id=", "", f"path={person}/lib/Alb/1.flac", f"id=3&path={person}/elsewhere.flac"):
+            assert fetch(ask, f"/spectrum?{query}")[0] == 404, query
+
+
 def test_the_lyrics_of_a_song(songs, person):
     (person / "lib/Alb/1.flac").unlink()
     noise(person / "lib/Alb/1.flac", seconds=1, title="One", lyrics="[00:01.00]<00:01.00>One <00:01.50>two", language="ita")
