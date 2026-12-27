@@ -358,7 +358,7 @@ def test_the_albums_you_lack():
     code = "job.running = %s; job.title = 'lacking'; return [pages.discover('lacking'), pages.discover(''), artistOf('%s')?.name];"
     html, home, artist = page(code % ("false", ID.format("7e")), results={"lacking": {"when": 1.7e9, "albums": rows}}, job=STATE["job"] | {"waiting": [], "request": None})
     assert "<i>" not in html and artist == "Low <i>" and 'href="#discover/lacking"' in home and "2 releases" in html
-    assert {"Download: Hey by Low <i>", "Show albums: Ho by Low <i>"} <= set(names := Names(html).found) and len(names) == len(set(names)) and "Showbiz" not in html
+    assert {"Download: Hey by Low <i>", "Show albums: Low <i>"} <= set(names := Names(html).found) and len(names) == len(set(names)) and "Showbiz" not in html
     empty, _, _ = page(code % ("false", "x"), results={"lacking": {"when": 1.7e9, "albums": []}})
     assert "You lack nothing" in empty and "Asking MusicBrainz." in page(code % ("true", "x"))[0]
 
@@ -710,7 +710,9 @@ def rows(html: str) -> dict[str, str]:
 def test_discover_begins_with_what_is_new():
     html = page("return pages.discover('');")
     shown = rows(html)
-    assert list(shown) == ["Hey What", "Songs", "Later", "Placebo", "&#60;i&#62;Karnivool", "Low &#60;Roar&#62;", "Old by Muse", "Creed"]
+    assert list(shown) == ["Hey What", "Songs", "Later", "Placebo", "&#60;i&#62;Karnivool", "Low &#60;Roar&#62;"]
+    assert "Old by Muse" not in html and "2 · These stay off the lists" in html and list(rows(page("unfolded.add('hidden music'); return pages.discover('');")))[-2:] == ["Old by Muse", "Creed"]
+    assert re.findall(r'data-goto="([^"]+)"', html) == ["New from your artists", "Artists you may like", "Saved for later", "Hidden by you"] and "3 · Checked: " in html
     assert "Low · Album · 5 November 2026" in shown["Hey What"] and "Low · EP · October 2026 · Incomplete in library" in shown["Songs"]
     assert "Album · 1 February 2027 · Not out yet" in shown["Later"]
     assert [name for name in shown if "Download" in shown[name]] == ["Hey What", "Songs"]
@@ -737,10 +739,59 @@ def test_an_open_artist_is_no_list():
     here = DISCO["artist"]["id"]
     html = page(f"return pages.discover('{here}/Albums');")
     assert "New from your artists" not in html and 'href="#discover"' in html and "Listen" in html
-    assert "New from your artists" in page(f"return pages.discover('{ID.format(7)}');")  # Nobody knows that artist.
+    assert re.search("<h1>(.*?)</h1>", html)[1] == "Muse"  # From the first moment, and also without an answer.
+    for state in ("{loading: true, artist: data.disco.artist}", "null", "{error: 'no <answer>', artist: data.disco.artist}"):
+        early = page(f"disco = {state}; return pages.discover('{here}');")
+        assert "<h1>Muse</h1>" in early and ("Try again" in early and "no &#60;answer&#62;" in early) is ("error" in state)
+    unknown, early = page(f"const seen = [pages.discover('{ID.format(7)}')]; recent = null; return [...seen, pages.discover('{ID.format(7)}')];")
+    assert "groovedex does not know this artist yet" in unknown and 'id="artist-name"' in unknown and "does not know" not in early and "New from" not in unknown
+    assert 'href="#discover/lacking"' in page(f"listed = '#discover/lacking'; return pages.discover('{here}');").split("Search for an artist")[0]
     # Those of the lists open too, although they are not among the recent ones.
     assert page(f"disco = null; recent = []; return [artistOf('{ID.format('e')}'), artistOf('{MUSIC['artists'][0]['id']}').name];") == [
         {"id": ID.format("e"), "name": "Low", "details": []}, "Placebo"]
+
+
+def test_an_album_of_the_library_opens_from_discover():
+    html = page("Object.assign(disco.groups[0], {library: 1, quality: '24/96, 16/44.1'}); return pages.discover(disco.artist.id);")
+    assert 'class="album" href="#album/1"' in html and "1999 · In library · 24-bit, 96 kHz and 16-bit, 44.1 kHz" in html
+    gone = page("state.albums = []; return pages.discover(disco.artist.id);")
+    assert 'href="#album' not in gone and "1999 · In library" in gone
+
+
+def test_what_is_on_its_way_cannot_be_chosen():
+    code = "const id = disco.groups[1].id; disco.chosen = new Set([id]); const seen = []; for (const state of ['active', 'checking', 'failed']) { downloads[id] = {...Object.values(data.downloads)[0], state, songs: 9, left: 3, checking: 0, percent: 50}; seen.push([chosenGroups().length, lackingGroups('Albums').length, pages.discover(disco.artist.id)]); } return seen;"
+    active, checking, bad = page(code)
+    assert (active[:2], checking[:2], bad[:2]) == ([0, 0], [0, 0], [1, 1])
+    assert "Downloading · 6 of 9 songs" in active[2] and "Selected" not in active[2] and "Selected" in bad[2]
+    assert 'class="warn"' in page(code.replace("new Set([id])", "new Set()"))[2][2].split("Drones</b>")[1].split("</button>")[0]
+
+
+LACKING = {"lacking": {"when": 1.7e9, "albums": [{"id": ID.format(at), "title": title, "kind": "Albums", "date": "1999-01", "artist": "Low <i>", "artist_id": ID.format("7e")} for at, title in (("1", "Hey"), ("2", "Ho"))]}}
+
+
+def test_a_failed_download_can_be_tried_again():
+    code = "const wrong = {...Object.values(data.downloads)[0], state: 'failed', songs: 9}, lack = state.results.lacking.albums; downloads[music.releases[0].id] = downloads[lack[0].id] = wrong; const all = [pages.discover(''), pages.discover('lacking')]; job.asked = {[music.releases[0].id]: 'queued', [lack[0].id]: 'queued'}; return [...all, pages.discover(''), pages.discover('lacking')];"
+    new, lacking, *queued = page(code, results=LACKING)
+    for html, name in ((new, "Hey What"), (lacking, "Hey")):
+        assert "Try again" in rows(html)[name] and "The download failed" in rows(html)[name]
+    assert not any("Try again" in html or "The download failed" in html for html in queued) and all("Queued" in html for html in queued)
+
+
+def test_a_search_in_the_albums_you_lack():
+    every, some, none = page("return ['', 'ho', 'zzzz'].map(words => { form.lack = words; return pages.discover('lacking'); });", results=LACKING)
+    assert (list(rows(every)), list(rows(some))) == (["Hey", "Ho"], ["Ho"]) and "Nothing fits “zzzz”" in none and 'data-clear="lack"' in none
+    assert every.count("Show albums") == 1  # Beside the artist.
+
+
+def test_asking_again_keeps_the_list_and_the_choice():
+    code = """disco.chosen = new Set([disco.groups[1].id]); disco.loading = false; location.hash = `#discover/${disco.artist.id}`; let answer; call = path => path === '/api/discography' ? new Promise((yes, no) => { answer = {yes, no}; }) : Promise.resolve([]);
+      const seen = [], look = () => seen.push([disco.groups?.length, disco.chosen.size, pages.discover(disco.artist.id)]);
+      const first = loadDiscography(disco.artist, true); await null; await null; look(); answer.no(Error('no <answer>')); await first; look(); const second = loadDiscography(disco.artist, true); await null; await null; answer.yes({groups: disco.groups.slice(0, 2), time: 1}); await second; look();
+      loadDiscography({id: 'other', name: 'Other', details: []}); return [...seen, [disco.groups?.length, disco.chosen.size]];"""
+    during, wrong, after, other = page(code)
+    assert during[:2] == [3, 1] and "Asking MusicBrainz…" in during[2] and "Drones" in during[2]
+    assert wrong[:2] == [3, 1] and "no &#60;answer&#62;" in wrong[2] and "Try again" in wrong[2] and "Drones" in wrong[2]
+    assert after[:2] == [2, 1] and "answer" not in after[2] and other == [None, 0]
 
 
 def test_not_for_me():

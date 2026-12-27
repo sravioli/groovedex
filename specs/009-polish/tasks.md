@@ -99,7 +99,7 @@ No function goes or moves to another section unless it was chosen in step 3 (FR-
 - [X] T025 [US4] The album: `page/album.js`
 - [X] T026 [US4] Inbox with its tabs: `page/inbox.js`
 - [X] T027 [US4] Matches: `page/matches.js`
-- [ ] T028 [US4] Discover: `page/discover.js`
+- [X] T028 [US4] Discover: `page/discover.js`
 - [ ] T029 [US4] Playlists: `page/playlists.js`
 - [ ] T030 [US4] Settings and the setup: `page/settings.js`
 - [ ] T031 [US4] The player and the lyrics: `page/player.js`

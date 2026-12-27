@@ -46,10 +46,26 @@ RELEASES = [made.release(1) | {"release": made.ID.format(at + 10), "score": 97 -
 CHOICES = FULL | {"/api/matches": {"matches": [*RELEASES, made.release(1) | {"score": 99}], "song_list": "1. Uno", "unanswered": []}}
 NO_ANSWER = FULL | {"/api/matches": "MusicBrainz does not answer. Try again in a minute."}
 CHOOSE = "#match/" + quote("/home/somebody/Downloads/Music/Somebody/0. An album with a long folder name (1999) [FLAC 24-96]", safe="")
+# An artist with a long name and many releases, of which one comes and two failed. Long lists in Discover, and a long one of songs.
+SOMEBODY = {"id": made.ID.format(9), "name": "Somebody & The Extraordinarily Long Orchestra Name of Northern Europe", "details": ["GB", "rock band"]}
+WORDS = ("Intro", "The Rise and Fall of a Very Long Album Title and the People Who Had to Type It (50th Anniversary Edition)", "Drones", "Donaudampfschifffahrtsgesellschaftskapitänsmütze")
+MANY = FULL | {
+    "/api/recent": [SOMEBODY, *({"id": made.ID.format(at + 40), "name": name, "details": []} for at, name in enumerate(("Tool", "Godspeed You! Black Emperor", "Nick Cave and the Bad Seeds", "Sigur Rós", "Björk", "Low", "…And You Will Know Us by the Trail of Dead")))],
+    "/api/discography": {"time": 1e9, "groups": [{"id": made.ID.format(at + 100), "title": f"{WORDS[at % 4]} {at + 1}", "kind": "Albums" if at < 20 else "EPs", "date": f"{1980 + at}", "library": 1 if at == 0 else None, "quality": "24/96" if at == 0 else "",
+                                                  "mark": ("have", "", "", "incomplete", "", "waiting", "")[at % 7]} for at in range(28)]},
+    "/api/downloads": {made.ID.format(at): made.download("x", state) for at, state in ((101, "active"), (102, "failed"), (104, "partial"), (501, "failed"), (601, "failed"))},
+    "/api/discover": made.MUSIC | {
+        "releases": [made.MUSIC["releases"][0] | {"id": made.ID.format(at + 500), "title": f"{WORDS[at % 4]} {at}", "artist": SOMEBODY["name"] if at % 3 else "Low"} for at in range(30)],
+        "artists": [made.MUSIC["artists"][0] | {"id": made.ID.format(at + 800), "name": f"Artist {at}"} for at in range(12)], "hidden": [{"id": made.ID.format(at + 950), "kind": "artist", "name": f"Hidden {at}"} for at in range(30)]},
+    "/api/editions": [EDITION | {"tracks": [[at // 17 + 1, at % 17 + 1, WORDS[at % 4], 230] for at in range(34)]}, EDITION | {"year": 2001}]}
+MANY["/api/state"] = FULL["/api/state"] | {"results": STATE["results"] | {"lacking": {"when": 1.7e9, "albums": [
+    {"id": made.ID.format(at + 600), "title": f"{WORDS[at % 4]} {at}", "kind": "Albums", "date": "1999-01", "artist": f"Artist {at // 6:03}", "artist_id": made.ID.format(at // 6 + 300)} for at in range(90)]}}}
+SILENT = ANSWERS | {"/api/discography": "MusicBrainz does not answer.", "/api/artists": "MusicBrainz does not answer."}
+ARTIST = f"#discover/{SOMEBODY['id']}/Albums"
 EMPTY = ANSWERS | {"/api/state": STATE | {"albums": [], "suspects": [], "wanted": [], "waiting": [], "looking": [], "hidden": [], "hiddenDownloads": [], "replaced": [], "imports": [], "duplicates": [], "left": [], "results": {}, "rules": [], "files": [], "found": False,
                                               "sources": [{"path": "/<i>gone", "found": False}], "settings": STATE["settings"] | {"values": VALUES | {"slskd_key": False}}},
                    "/api/downloads": {}, "/api/discover": made.MUSIC | {"looked": 0, "asked": False, "releases": [], "artists": [], "saved": [], "hidden": []}, "/api/playlist": "It is <gone>", "/api/imported": []}
-SERVERS = {"idle": ANSWERS, "busy": BUSY, "failed": FAILED, "new": NEW, "empty": EMPTY, "long": SEVERAL, "full": FULL, "choices": CHOICES, "no answer": NO_ANSWER, "broken": ANSWERS | {"/api/state": "It is <broken>"}}
+SERVERS = {"idle": ANSWERS, "busy": BUSY, "failed": FAILED, "new": NEW, "empty": EMPTY, "long": SEVERAL, "full": FULL, "choices": CHOICES, "no answer": NO_ANSWER, "many": MANY, "silent": SILENT, "broken": ANSWERS | {"/api/state": "It is <broken>"}}
 
 
 def press(selector: str) -> str:
@@ -68,6 +84,9 @@ SCENES = {
         "", "library/attention", "library/better", "library/24-bit", "library/left", "library/maintenance", "library/duplicates", "library/checked", "library/compared", "library/numbers", "album/1", "rematch/1", "inbox", "inbox/replaced", "inbox/automatic",
         "inbox/folders", "match/%2Fin%2FFour", "discover", "discover/lacking", "playlists", "playlists/checked", "playlists/concert", "playlists/listenbrainz/1", "settings", "settings/services", "settings/accessibility", "settings/devices")},
     "artist": ["idle", f"#discover/{made.ID.format(9)}/Albums", ""], "artist chosen": ["idle", f"#discover/{made.ID.format(9)}/Albums", press("[data-selectall]")],
+    "hard artist": ["many", ARTIST, ""], "hard artist chosen": ["many", ARTIST, press("[data-selectall]")], "hard songs": ["many", ARTIST, press("[data-group]")], "long discover": ["many", "#discover", ""], "hidden music": ["many", "#discover", press("[data-unfold]")],
+    "long lacking": ["many", "#discover/lacking", ""], "search lacking": ["many", "#discover/lacking", write("lack", "drones 2")], "artist without answer": ["silent", f"#discover/{made.ID.format(9)}", ""], "artist unknown": ["idle", f"#discover/{made.ID.format(77)}", ""],
+    "search without answer": ["silent", "#discover", write("artist-name", "Muse") + "document.getElementById('artist').requestSubmit(); await wait(300);"],
     "which artist": ["idle", "#discover", write("artist-name", "Muse") + "document.getElementById('artist').requestSubmit(); await wait(300);"],
     "search": ["idle", "#library", write("find", "drones")], "search nothing": ["idle", "#library", write("find", "zzz <i>")], "search field": ["idle", "#library", write("find", "year:1999")], "search songs": ["idle", "#library", write("find", "uno")], "ask for all": ["idle", "#library/attention", press("[data-many]")], "search attention": ["idle", "#library/attention", write("find", "zzz")],
     "search inbox": ["idle", "#inbox", write("inbox", "tool")], "groups": ["idle", "#library", FORGET + write("group", "genre")], "stars": ["idle", "#library", FORGET + write("group", "stars")],

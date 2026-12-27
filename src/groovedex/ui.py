@@ -719,8 +719,8 @@ class Site:
         discography.remember_artist(artist)
         have = discography.marks(groups, name, discography.owned(self.library, self.library_db, self.sources))
         library = self.open_library()
-        qualities = {album.mb_releasegroupid: quality_text(list(album.items())) for album in library.albums()} if library else {}
-        return {"groups": [group | {"mark": have.get(group["id"], ""), "quality": qualities.get(group["id"], "")} for group in groups],
+        own = {album.mb_releasegroupid: {"library": album.id, "quality": quality_text(list(album.items()))} for album in library.albums()} if library else {}
+        return {"groups": [group | {"mark": have.get(group["id"], ""), "library": None, "quality": ""} | own.get(group["id"], {}) for group in groups],
                 "time": discography.albums_time(artist["id"])}
 
     def discover(self) -> dict:

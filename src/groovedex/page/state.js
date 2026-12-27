@@ -5,7 +5,7 @@ import uFuzzy from './ufuzzy.js';
 export let state = null;
 export let job = {waiting: [], lines: []};
 export let downloads = {};
-export let recent = [];   // Artists.
+export let recent = null; // Artists. `null`: not read yet.
 export let disco = null;  // The search in Discover, or the artist that is open there.
 export let music = null;  // What Discover shows before a search.
 export let asking = '';   // Which list of it is asked for.
@@ -167,16 +167,17 @@ export const oldSong = (f, r) => songAt(f.title, r.artist, f.quality, `replaced=
 // Someone that a list of Discover names.
 export const artistOf = id => {
   const lack = state.results?.lacking?.albums.find(g => g.artist_id === id), r = music?.releases.find(r => r.artist_id === id), a = music && [...music.artists, ...music.saved].find(a => a.id === id);
-  return [...(disco?.artists || []), ...recent].find(a => a.id === id) || a && {id, name: a.name, details: a.about ? [a.about] : []}
+  return [...(disco?.artists || []), ...(recent || [])].find(a => a.id === id) || a && {id, name: a.name, details: a.about ? [a.about] : []}
     || r && {id, name: state.albums.find(a => a.artistId === id)?.artist || r.artist, details: []} || lack && {id, name: lack.artist, details: []};
 };
 export const dated = value => value.length > 7 ? day(new Date(`${value}T12:00`) / 1000) : new Date(`${value}-15T12:00`).toLocaleDateString('en-GB', {month: 'long', year: 'numeric'});
 
 export const NOUNS = {Albums: 'album', EPs: 'EP', Singles: 'single', Live: 'live album', Compilations: 'compilation', Other: 'release'};
 export const about = artist => artist.details.map(v => /^X?[A-Z]{2}$/.test(v) ? country(v) : v).join(', ');
-export const chosenGroups = () => disco.groups.filter(g => disco.chosen.has(g.id) && g.mark !== 'have');
+export const onItsWay = id => !!requested(id) || ['active', 'checking'].includes(downloads[id]?.state);
+export const chosenGroups = () => disco.groups.filter(g => disco.chosen.has(g.id) && g.mark !== 'have' && !onItsWay(g.id));
 // Neither in the library, nor in the Inbox, nor on their way.
-export const lackingGroups = kind => disco.groups.filter(g => g.kind === kind && !g.mark && !requested(g.id) && !['active', 'checking'].includes(downloads[g.id]?.state));
+export const lackingGroups = kind => disco.groups.filter(g => g.kind === kind && !g.mark && !onItsWay(g.id));
 
 // The source folders that were imported before, and any other folder.
 export let done = null;

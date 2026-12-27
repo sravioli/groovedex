@@ -127,7 +127,8 @@ Before a search, this section shows what is new from your artists, and artists t
 for later" keeps an artist in a separate list. The tab "Albums you lack" lists what your library lacks [of all its
 artists](discover.md#albums-you-lack).
 
-After a search, it shows the albums, EPs, singles and live albums of an artist. You can download the ones that you lack.
+After a search, it shows the albums, EPs, singles and live albums of an artist. A ring marks each cover that you can
+select to download. The cover of an album that you have opens it in your library.
 
 [Discover](discover.md) describes where the suggestions come from.
 

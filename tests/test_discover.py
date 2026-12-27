@@ -14,7 +14,7 @@ from beets.library import Item, Library
 from requests.exceptions import ConnectionError as Offline
 from requests.exceptions import HTTPError, JSONDecodeError, RetryError, Timeout
 
-from groovedex import ask, auto, backup, cli, config, discography, discover, notify, playlist, strays
+from groovedex import ask, auto, backup, cli, config, discography, discover, notify, playlist, strays, ui
 from groovedex.fields import open_library
 
 
@@ -692,3 +692,10 @@ def test_a_playlist_of_the_person_with_that_name(library, made, heard, groovedex
     assert groovedex("playlist", "--listenbrainz")[0] == 1 and len(asked) == 1 and jams.read_text() == mine and not other.exists()
     assert groovedex("playlist", "--listenbrainz", "--dry-run")[0] == 0 and len(asked) == 1 and jams.read_text() == mine
     assert groovedex("playlist", "--listenbrainz", "--yes")[0] == 0 and len(asked) == 1 and jams.read_text() != mine and other.exists()
+
+
+def test_the_albums_of_an_artist_know_the_one_in_the_library(library, monkeypatch):
+    own = library.add("Muse", "Showbiz", MUSE, mb_releasegroupid=mbid(1001))
+    monkeypatch.setattr(discography, "albums_by", lambda *_: [{"id": mbid(at), "title": title, "kind": "Albums", "date": "1999"} for at, title in ((1001, "Showbiz"), (1002, "Drones"))])
+    found = ui.Site(library.root, library.sources, None).discography({"id": MUSE, "name": "Muse", "details": []}, False)["groups"]
+    assert [(one["mark"], one["library"], one["quality"]) for one in found] == [("have", own.id, "16/44.1"), ("", None, "")]

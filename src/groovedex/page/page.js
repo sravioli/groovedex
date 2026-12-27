@@ -73,7 +73,7 @@ function askFacts(page, rest) {
     const a = state.albums.find(a => String(a.id) === rest);
     if (a && match?.folder !== a.folder) startMatch([a.folder], a.artist, a.album, true);
   } else if (page === 'discover') {
-    const who = rest?.split('/')[0], known = who && who !== 'lacking' && disco?.artist?.id !== who && !disco?.loading && artistOf(who);
+    const who = rest?.split('/')[0], known = who && who !== 'lacking' && disco?.artist?.id !== who && artistOf(who);
     if (known) loadDiscography(known); // A bookmark, or the way back in the browser.
   }
 }
@@ -85,7 +85,7 @@ const pages = {
   inbox: inboxPage,
   match: matchPage,
   rematch: rematchPage,
-  discover: discoverPage,
+  discover: at => discoverPage(at, listed),
   playlists: playlistsPage,
 
   settings: tab => settingsNow().page(tab),
@@ -113,7 +113,8 @@ const SHARES = { // What the page says before it sends something.
 
 // ---- Drawing
 const route = () => { const [page, ...rest] = (location.hash.slice(1) || 'library').split('/'); return [Object.hasOwn(pages, page) ? page : 'library', rest.length ? decodeURIComponent(rest.join('/')) : undefined]; };
-let shown = '', place = '', from = '#library';
+let shown = '', place = '', from = '#library', listed = '#discover';
+const ofArtist = address => address.match(/^#discover\/(?!lacking$)([^/]+)/)?.[1];
 const seen = {};  // How far each page was scrolled.
 // A redraw may replace elements: not while the person presses a button, or has a menu or a list of choices open.
 let pressed = false, choosing = 0, late = false;
@@ -166,6 +167,11 @@ function land() {
   if (heading) heading.tabIndex = -1;
   (heading || $('view')).focus({preventScroll: true});
 }
+// What opened the page that one comes back from. An artist can be in more than one list: the one in view.
+function cameBy(left) {
+  const all = [...$('view').querySelectorAll(ofArtist(left) ? `[data-artist="${ofArtist(left)}"]` : `a[href=${JSON.stringify(left)}]:not([tabindex])`)].filter(one => !one.closest('[data-away]'));
+  return all.find(one => spot(one).top >= 0 && spot(one).bottom <= innerHeight) || all[0];
+}
 // Back in the Inbox, and the folder has left it: to the next one that needs a choice.
 function toNextChoice() {
   const next = [...$('view').querySelectorAll('a[href^="#match/"]')].find(link => spot(link).top > 0);
@@ -214,7 +220,7 @@ function alone(content) {
   showGrid(lists, null);
   render(nothing, below);
 }
-let sought = '\n', wantedCard = ''; // The words of the last draw; the card of Maintenance that a link led to.
+let sought = '\n\n', wantedCard = ''; // The words of the last draw; the card of Maintenance that a link led to.
 let rows = Infinity; // How many of each list a draw may make: see `firstOf`.
 const showTabs = () => $('view').querySelectorAll('.tabs [aria-current]').forEach(tab => { tab.parentElement.scrollLeft = tab.offsetLeft - tab.parentElement.offsetLeft - 40; });
 export function draw() {
@@ -235,12 +241,13 @@ export function draw() {
     seen[place] = scrollY;
     $('view').querySelectorAll('.menu[open]').forEach(menu => { menu.open = false; });
     if (location.hash === '' || location.hash.startsWith('#library')) from = location.hash || '#library';
+    if (['#discover', '#discover/lacking'].includes(location.hash)) listed = location.hash;
   }
   if (state.setup || page === 'settings') { for (const [k, v] of Object.entries({auto: state.settings.auto, ...state.settings.values})) if (!isKey(k) && !(state.setup && ['old', 'keep', 'prefer'].includes(k)) && (form[`set-${k}`] === undefined || moved && !edited.has(`set-${k}`))) form[`set-${k}`] = v; }
   form.group ??= keptGroup() || 'artist'; form.which ??= 'all';
   if (!state.setup) askFacts(page, rest);
-  const deeper = /^#(album|rematch|match)\b/.test(place), top = moved && deeper && seen[location.hash || '#library'] || 0;
-  const words = `${form.find || ''}\n${form.inbox || ''}`;
+  const deeper = /^#(album|rematch|match)\b/.test(place) || ofArtist(place) && !ofArtist(location.hash), top = moved && deeper && seen[location.hash || '#library'] || 0;
+  const words = `${form.find || ''}\n${form.inbox || ''}\n${form.lack || ''}`;
   if (moved || words !== sought) rows = top ? Infinity : 30; // A search too shows its first rows at once.
   sought = words;
   beBrief(rows);
@@ -271,7 +278,7 @@ export function draw() {
     place = location.hash || '#library';
     const name = $('view').querySelector('h1')?.textContent || 'groovedex';
     document.title = `${name} · groovedex`;
-    if (!first) { scrollTo(0, top); const link = deeper ? [...$('view').querySelectorAll(`a[href=${JSON.stringify(left)}]:not([tabindex])`)].find(a => !a.closest('[data-away]')) : null; link?.closest('.group')?.removeAttribute('inert'); if (link) link.focus({preventScroll: true}); else if (deeper && page === 'inbox') toNextChoice(); else if (!chosen()?.matches(':focus')) land(); }
+    if (!first) { scrollTo(0, top); const link = deeper ? cameBy(left) : null; link?.closest('.group')?.removeAttribute('inert'); if (link) link.focus({preventScroll: true}); else if (deeper && page === 'inbox') toNextChoice(); else if (!chosen()?.matches(':focus')) land(); }
     if (wantedCard) { goTo($('view').querySelector(`[data-tool="${wantedCard}"] h3`)); wantedCard = ''; }
     if (page === 'library') loadPictures();
     if (page === 'discover' && !state.setup) loadMusic();
@@ -530,7 +537,7 @@ async function startImport(folders, more = {}) {
   const refused = await askFor([{tool: 'import', folders, ...chosen, ...more, title, art: rows.length === 1 ? `/cover?folder=${encodeURIComponent(folders[0])}` : ''}]);
   if (refused.length) { setImport(chosen); draw(); } else if (chosen['dry-run'] && direct) openLog();
 }
-async function loadRecent() { try { set.recent(await call('/api/recent')); draw(); } catch {} } // Only a shortcut.
+async function loadRecent() { try { set.recent(await call('/api/recent')); } catch { set.recent(recent || []); } draw(); } // Only a shortcut.
 let musics = 0;
 async function loadMusic() {
   const mine = ++musics;
@@ -559,7 +566,8 @@ async function hideMusic(one, off = true) {
   if (problem) fail(problem); else if (off || saved) say(`${one.name} is ${!saved ? 'hidden' : off ? 'saved for later' : 'not saved any more'}`, () => hideMusic(one, !off));
 }
 async function loadDiscography(artist, fresh = false) {
-  const mine = set.disco({loading: true, artist, chosen: new Set()});
+  const old = artist && disco?.artist?.id === artist.id && disco.groups ? disco : {}; // Asked again: the list and what is selected stay.
+  const mine = set.disco({chosen: new Set(), ...old, loading: true, error: '', artist});
   $('live').textContent = 'Searching MusicBrainz…';
   const goal = artist ? `#discover/${artist.id}` : '#discover';
   if (!fresh && (artist ? !location.hash.startsWith(goal) : location.hash !== goal)) location.hash = goal;
@@ -567,7 +575,7 @@ async function loadDiscography(artist, fresh = false) {
   draw();
   try {
     if (!artist) { mine.artists = await call('/api/artists', {name: form['artist-name'] || ''}); const exact = mine.artists.filter(a => a.exact); if (exact.length === 1) artist = exact[0]; }
-    if (artist && !location.hash.startsWith(`#discover/${artist.id}`)) { mine.artist = artist; if (route()[0] === 'discover') history.replaceState(null, '', `#discover/${artist.id}`); }
+    if (artist && !location.hash.startsWith(`#discover/${artist.id}`)) { mine.artist = artist; if (route()[0] === 'discover') history.replaceState(null, '', `#discover/${artist.id}`); draw(); }
     if (artist) Object.assign(mine, {artist}, await call('/api/discography', {artist, fresh}));
   } catch (error) { mine.error = error.message; }
   mine.loading = false;
@@ -773,7 +781,8 @@ document.addEventListener('click', async event => {
   else if (d.hidemusic) { await close(b.closest('.item')); hideMusic(JSON.parse(d.hidemusic)); }
   else if (d.showmusic) { await close(b.closest('.item')); hideMusic(JSON.parse(d.showmusic), false); }
   else if (d.getnew) { const r = music.releases.find(r => r.id === d.getnew); askFor([{tool: 'discography', artist: r.artist_id, albums: [r.id], title: by(r.title, r.artist), art: front(r.id)}]); }
-  else if ('fresh' in d) loadDiscography(disco.artist, true);
+  else if ('fresh' in d) { if (!disco.loading) loadDiscography(disco.artist, true); }
+  else if ('artistagain' in d) loadDiscography(disco.artist);
   else if (d.group) openSongs(d.group);
   else if (d.choose) { $('songs').close(); if (!disco.chosen.delete(d.choose)) disco.chosen.add(d.choose); draw(); }
   else if ('selectall' in d) {
@@ -880,7 +889,7 @@ document.addEventListener('input', event => {
   if (input.id === 'group') keptGroup(input.value);
   if (input.id.startsWith('set-') && !edited.has(input.id)) { edited.add(input.id); draw(); }
   if (['group', 'which', 'kind', 'set-server'].includes(input.id)) { input.blur(); draw(); $(input.id).focus(); }
-  else if (['find', 'inbox'].includes(input.id)) { clearTimeout(typing); tellFound(); if (event.isComposing) return; if (input.id === 'find' && fieldSearch()) typing = setTimeout(draw, 120); else draw(); toResults(input); } // Only a search with a field asks groovedex.
+  else if (['find', 'inbox', 'lack'].includes(input.id)) { clearTimeout(typing); tellFound(); if (event.isComposing) return; if (input.id === 'find' && fieldSearch()) typing = setTimeout(draw, 120); else draw(); toResults(input); } // Only a search with a field asks groovedex.
   // These two exclude each other.
   else if (input.checked && ['check-fast', 'check-unchecked'].includes(input.id)) { const other = input.id === 'check-fast' ? 'check-unchecked' : 'check-fast'; form[other] = false; if ($(other)) $(other).checked = false; }
 });

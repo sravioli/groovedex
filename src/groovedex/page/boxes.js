@@ -1,6 +1,6 @@
 // The dialogs.
 import {html, nothing, render} from './lit.js';
-import {answered, busy, by, clock, disco, form, hasKey, job, options, plural, ready, spoken, state, stops, upper} from './state.js';
+import {answered, busy, by, clock, disco, form, hasKey, job, onItsWay, options, plural, ready, runsFor, spoken, state, stops, upper} from './state.js';
 import {$, button, columns, copyOf, field, link, searchFor} from './parts.js';
 import {call} from './page.js';
 const shut = (variant = 'ghost', label = 'Close') => button(label, variant, {'data-close': true});
@@ -167,9 +167,9 @@ export function drawSongs(at = 0) {
   const {g, artist, list, error} = group, x = list?.[at], total = x?.tracks.reduce((n, t) => n + (t[3] || 0), 0), discs = x?.tracks.at(-1)[0] > 1;
   const edition = o => [[o.media, o.year].filter(Boolean).join(', '), plural(o.tracks.length, 'song'), plural(o.releases, 'release')].join(' · ');
   const body = error ? html`<p class="bad">${error}</p>` : !list ? html`<p class="muted" role="status">Asking MusicBrainz…</p><div class="ghosts" aria-hidden="true">${Array(8).fill(html`<span class="line"></span>`)}</div>` : !x ? html`<p class="muted">MusicBrainz has no list of songs for it.</p>`
-    : html`<table class="songs plain">${columns('Number', 'Title', 'Length')}<tbody>${x.tracks.map(([disc, number, title, seconds]) => html`<tr><td>${`${discs ? `${disc}-` : ''}${number}`}</td><td>${title}</td><td>${clock(seconds)}</td></tr>`)}</tbody></table>
-      ${list.length > 1 ? html`<div class="field"><label for="edition">Edition</label><select id="edition">${list.map((o, i) => html`<option value="${i}" ?selected=${i === at}>${edition(o)}</option>`)}</select></div>` : nothing}`;
-  render(html`<header><h2 id="songs-title">${g.title}</h2><p class="muted" id="songs-about">${[artist, g.date.slice(0, 4), x ? `${plural(x.tracks.length, 'song')}${total ? `, ${Math.round(total / 60)} min` : ''}` : ''].filter(Boolean).join(' · ')}</p></header>${body}
+    : html`<table class="songs plain">${columns('Number', 'Title', 'Length')}<tbody>${x.tracks.map(([disc, number, title, seconds]) => html`<tr><td>${`${discs ? `${disc}-` : ''}${number}`}</td><td>${title}</td><td>${clock(seconds)}</td></tr>`)}</tbody></table>`;
+  const editions = list?.length > 1 ? html`<div class="field"><label for="edition">Edition</label><select id="edition">${list.map((o, i) => html`<option value="${i}" ?selected=${i === at}>${edition(o)}</option>`)}</select></div>` : nothing;
+  render(html`<header><h2 id="songs-title">${g.title}</h2><p class="muted" id="songs-about">${[artist, g.date.slice(0, 4), x ? `${plural(x.tracks.length, 'song')}${total ? `, ${runsFor(total)}` : ''}` : ''].filter(Boolean).join(' · ')}</p></header>${editions}${body}
     <footer>${shut()}${button('Copy the search words', 'ghost', {'data-copy': `${artist} ${g.title}`, 'data-said': 'Search words copied'})}${link('Open in MusicBrainz', x ? `https://musicbrainz.org/release/${encodeURIComponent(x.release)}` : `https://musicbrainz.org/release-group/${encodeURIComponent(g.id)}`)}
-    ${hasKey() && g.mark !== 'have' ? button(disco.chosen.has(g.id) ? 'Do not select' : 'Select', 'primary', {'data-choose': g.id}) : nothing}</footer>`, $('songs'));
+    ${hasKey() && g.mark !== 'have' && !onItsWay(g.id) ? button(disco.chosen.has(g.id) ? 'Do not select' : 'Select', 'primary', {'data-choose': g.id}) : nothing}</footer>`, $('songs'));
 }
