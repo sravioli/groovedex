@@ -1,7 +1,7 @@
 // The section Discover.
 import {html, live, nothing} from './lit.js';
 import {NOUNS, about, albumOf, allInWords, artistOf, asTyped, asking, awaited, by, chosenGroups, dated, day, disco, downloads, failed, fitting, form, front, hasKey, job, lackingGroups, list, lost, moment, music, onItsWay, player, plural, progress, recent, requested, state, unfolded, upper} from './state.js';
-import {LOADING, art, ask, back, button, empty, finder, firstOf, head, icon, item, kept, keyed, noKey, rest, section, tabs, toLists, tool, waitNote, waiting} from './parts.js';
+import {LOADING, art, ask, back, button, empty, finder, firstOf, head, icon, item, kept, keyed, noKey, rest, section, tabs, toLists, tool, waitNote, waiting, warning} from './parts.js';
 
 const seeker = () => html`<form id="artist">${finder('artist-name', 'Search for an artist')}</form>`;
 const lately = () => recent?.length ? html`<div class="actions ways lately" role="group" aria-label="Recent artists"><span class="muted">Recent</span>${recent.slice(0, 8).map(a => button(html`<span>${a.name}</span>`, 'outline', {'data-artist': a.id, title: a.details.join(', ')}))}</div>` : nothing;
@@ -34,7 +34,6 @@ function whichArtist(artists) {
 const MARKS = {incomplete: 'Incomplete in library', waiting: 'In the Inbox'};
 // What happens to a release now, or an empty text.
 const underWay = id => downloads[id] && downloads[id].state !== 'done' ? progress(downloads[id]) : '';
-const warning = words => html`<span class="warn">${icon('alert')}${words}</span>`;
 const artistHead = (d, actions = nothing, chosen = false) => html`<header class="head artist ${chosen ? 'chosen' : ''}"><div class="who"><span class="art face">${icon('person')}${d.picture && !lost.has(d.picture) ? html`<img alt="" ?hidden=${live(false)} src="${d.picture}">` : nothing}</span><div><h1>${d.artist.name}</h1><p class="muted">${[about(d.artist), d.time ? `list of ${day(d.time)}` : ''].filter(Boolean).join(' · ')}${d.groups ? html`${about(d.artist) || d.time ? ' · ' : ''}<button type="button" class="inline" data-fresh aria-busy="${d.loading ? 'true' : nothing}">${d.loading ? 'Asking MusicBrainz…' : 'Check MusicBrainz again'}</button>` : nothing}</p></div>${listenTo(d.artist)}</div>
   ${actions === nothing ? nothing : html`<div class="actions ${chosen ? 'chosen' : ''}">${actions}</div>`}</header>`;
 function discography(d, tab) {

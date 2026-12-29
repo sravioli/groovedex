@@ -215,6 +215,12 @@ def m3u8_entries(text: str, folder: Path) -> dict[Path, str]:
     return entries
 
 
+def playlist_paths(path: Path) -> list[Path]:
+    """The songs of an M3U file, in order. As `change_lines` reads it: links are not followed, which takes long for thousands."""
+    lines = path.read_text(encoding="utf-8-sig", errors="surrogateescape").splitlines()
+    return [Path(os.path.normpath(path.parent / line)) for line in lines if line.strip() and not line.startswith("#")]
+
+
 def change_lines(path: Path, now: Callable[[Path], Path | None]) -> None:
     """Change the paths in an M3U file for which `now` knows another one. All other bytes stay."""
     old = path.read_bytes()

@@ -59,6 +59,8 @@ export function toLists(all) {
 }
 export const tabs = (label, rows, now) => html`<nav class="tabs" aria-label="${label}">${rows.map(([id, href, name, count]) => html`<a href="${href}" aria-current="${id === now ? 'page' : nothing}">${name}${count === undefined ? nothing : html` <small>${count}</small>`}</a>`)}</nav>`;
 export const head = (title, about = '', side = '', kind = '') => html`<header class="head ${kind}"><div><h1>${title}</h1>${about ? html`<p class="muted">${about}</p>` : nothing}</div>${side}</header>`;
+// Something that went wrong, among grey text.
+export const warning = words => html`<span class="warn">${icon('alert')}${words}</span>`;
 export const back = (href, title) => html`<a class="back" href="${href}">${icon('back')}${title}</a>`;
 export const finder = (id, hint) => html`<div class="search">${icon('search')}<input class="input" type="search" id="${id}" placeholder="${hint}" aria-label="${hint}"></div>`;
 export const empty = (name, title, about, actions = '') => html`<div class="empty"><header><figure>${icon(name)}</figure><h2>${title}</h2><p>${about}</p></header><div class="actions">${actions}</div></div>`;
@@ -110,20 +112,37 @@ const TOOLS = {check: 'checkup', missing: 'gaps', dedupe: 'double', lyrics: 'lyr
   rule: 'smart', lacking: 'missing', changed: 'changed', covers: 'image', clean: 'leftover', 'share-acoustid': 'fingerprint', 'share-musicbrainz': 'collection', concert: 'concert', listens: 'plays', mix: 'mix'};
 export const field = (id, label, hint = '', more = {}) => html`<div class="field"><label for="${id}">${label}</label><input type="text" id="${id}" ${attributes(more)}>${hint ? html`<p class="muted">${hint}</p>` : nothing}</div>`;
 export const choice = (id, label, options, hint) => html`<div class="field"><label for="${id}">${label}</label><select id="${id}">${options.map(([v, t]) => html`<option value="${v}">${t}</option>`)}</select><p class="muted">${hint}</p></div>`;
-// `first`: the page of Settings that it needs something from before it can start.
-export const tool = (id, title, about, options, label, more = '', first = '') => keyed(id, html`<form class="tool" data-tool="${id}">${icon(TOOLS[id])}<div><h3>${title}</h3><p class="muted">${about}</p>${options.length ? html`<div class="options">${options.map(([name, text]) => html`<label><input class="input" type="checkbox" id="${id}-${name}"> ${text}</label>`)}</div>` : nothing}${more}</div>
-  ${first ? link('Open Settings', first, 'outline', title) : html`<button class="btn" data-variant="outline" ?disabled=${live(!!busy())}>${label}${ofRow(label, title)}</button>`}</form>`);
+export const ticksOf = (id, options) => options.length ? html`<div class="options">${options.map(([name, text]) => html`<label><input class="input" type="checkbox" id="${id}-${name}"> ${text}</label>`)}</div>` : nothing;
+// `first`: the page of Settings that it needs something from before it can start. To choose a playlist file is no task: it need not wait for one.
+export const tool = (id, title, about, options, label, more = '', first = '') => keyed(id, html`<form class="tool" data-tool="${id}">${icon(TOOLS[id])}<div><h3>${title}</h3><p class="muted">${about}</p>${ticksOf(id, options)}${more}</div>
+  ${first ? link('Open Settings', first, 'outline', title) : html`<button class="btn" data-variant="outline" ?disabled=${live(id !== 'playlist' && !!busy())}>${label}${ofRow(label, title)}</button>`}</form>`);
 export const rare = (id, title, ...fields) => html`<details class="more" data-fold="${id}" ?open=${live(unfolded.has(id))}><summary>More options${ofRow('', title)}</summary><div class="pair">${fields}</div></details>`;
-export const lastOf = name => state.results?.[name] ? html` <a class="inline" href="${RESULTS[name]}">See the last result</a>` : nothing;
+export const lastOf = name => state.results?.[name] ? html`<a class="inline last" href="${RESULTS[name]}">See the last result</a>` : nothing;
 const isBackup = ({name}) => name.endsWith('.zip');
 export const isAlbumList = ({name}) => name === 'albums.csv';
 export const ofLibrary = file => isBackup(file) || isAlbumList(file) || /^missing\.(csv|m3u8)$/.test(file.name);
-export const files = (which, about) => section('Files made here', about, state.files.filter(which).map(file => {
-  const {name, when} = file, backup = isBackup(file), playlist = /\.m3u8?$/.test(name);
-  return item({key: name, src: backup ? '#archive' : playlist ? '#playlists' : '#file', title: backup ? `Backup of ${day(when)}` : name,
-    status: backup ? `Library database, import history and your marks · ${name}` : playlist ? 'Playlist' : name === 'missing.csv' ? 'List of missing songs' : isAlbumList(file) ? 'List of albums' : 'List of songs',
-    actions: row => [backup ? button('Restore', 'outline', {'data-unzip': name}, {off: busy(), name: row}) : '', html`<a class="btn" data-variant="outline" download="${name}" href="/file?name=${encodeURIComponent(name)}">${labelled('Download')}${ofRow('', row)}</a>`]});
-}));
+const getFile = (name, label, row) => html`<a download="${name}" href="/file?name=${encodeURIComponent(name)}">${label}${ofRow(label, row)}</a>`;
+const FORMS = {txt: 'Links for Spotify (TXT)', csv: 'Table (CSV)', m3u8: 'Links as a playlist (M3U8)'};
+export function files(which, about) {
+  const rows = [], lists = new Map(); // The songs that a playlist lacks are in up to three files: one row.
+  for (const file of state.files.filter(which)) {
+    const [, of, form] = file.name.match(/^(.+) - missing\.(txt|csv|m3u8)$/) || [];
+    if (!of) rows.push(file);
+    else {
+      if (!lists.has(of)) { lists.set(of, {of, when: file.when, forms: {}}); rows.push(lists.get(of)); }
+      lists.get(of).forms[form] = file.name;
+    }
+  }
+  return section('Files made here', about, rows.map(file => {
+    const {name, when, of, forms} = file;
+    if (of) return item({key: `missing ${of}`, src: '#missing', title: `Missing songs of ${of}`, status: `List of songs · ${moment(when)}`,
+      actions: row => [menu('Download', Object.keys(FORMS).filter(form => forms[form]).map(form => getFile(forms[form], FORMS[form], row)), {side: 'end-side', name: row})]});
+    const backup = isBackup(file), playlist = /\.m3u8?$/.test(name);
+    return item({key: name, src: backup ? '#archive' : playlist ? '#playlists' : '#file', title: backup ? `Backup of ${day(when)}` : name,
+      status: backup ? `Library database, import history and your marks · ${name}` : `${playlist ? 'Playlist' : name === 'missing.csv' ? 'List of missing songs' : isAlbumList(file) ? 'List of albums' : 'List of songs'} · ${moment(when)}`,
+      actions: row => [backup ? button('Restore', 'outline', {'data-unzip': name}, {off: busy(), name: row}) : '', html`<a class="btn" data-variant="outline" download="${name}" href="/file?name=${encodeURIComponent(name)}">${labelled('Download')}${ofRow('', row)}</a>`]});
+  }));
+}
 
 // The last result of a task, on a page of its own. `about` and `body` get it. `from`: the page that starts it.
 export function result(id, title, from, doing, none, about, body) {

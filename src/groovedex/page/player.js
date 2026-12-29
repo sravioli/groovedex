@@ -2,7 +2,7 @@
 // One player, for songs of the library, replaced files and previews. It stays while the page is redrawn. The last press counts.
 // `key`: what was started, for its button. `compare`: the two songs are an old file and the present one.
 import {html, nothing, render} from './lit.js';
-import {by, clock, cover, player, set, songAt, spoken, state} from './state.js';
+import {by, clock, cover, player, set, songAt, songsIn, spoken, state} from './state.js';
 import {$, art, button, kept, keyed} from './parts.js';
 import {call, draw, fail, getJob, hold, say} from './page.js';
 export function play(key, songs, at = 0, compare = false) { set.player({key, songs, at, compare}); playSong(); }
@@ -22,6 +22,10 @@ export const listen = artist => playLater(`artist ${artist.id}`, async () =>
   (await call('/api/listen', {artist: artist.id})).songs.map(song => ({...song, artist: artist.name, quality: 'Preview'})), `There is no preview of ${artist.name}`);
 export const hearFolder = w => playLater(`folder ${w.folders[0]}`, async () => (await call('/api/songs', {folders: w.folders})).songs.map(s =>
   songAt(s.title, s.artist, s.quality, `folder=${encodeURIComponent(s.folder)}&file=${encodeURIComponent(s.file)}`, {name: w.album || w.name, cover: `/cover?folder=${encodeURIComponent(s.folder)}`})), `There is no song to play in ${w.name}`);
+export const hearPlaylist = name => playLater(`playlist ${name}`, async () => {
+  const here = new Map(state.albums.flatMap(a => { const all = songsIn(a); return a.songs.map((s, i) => [s.id, all[i]]); }));
+  return (await call('/api/playlist-songs', {name})).songs.map(id => here.get(id)).filter(Boolean);
+}, `No song of “${name}” is in your library`);
 function playSong() {
   const song = player.songs[player.at], name = by(song.title, song.artist), last = player.compare || player.at + 1 >= player.songs.length;
   const about = [player.compare ? ['Old file', 'Present file'][player.at] : '', song.quality].filter(Boolean).join(' · '), leaves = last && document.activeElement === $('player-next');

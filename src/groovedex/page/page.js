@@ -3,7 +3,7 @@ import {animate, spring} from './motion.js';
 import {PATHS, RESULTS, answers, arrived, artistOf, asking, broken, busy, by, checked, chosenGroups, disco, done, downloads, edited, fieldSearch, form, front, hurt, importing, isKey, job, lackingGroups, like, list, lost, match, music, names, options, pictures, player, plays, plural, queued, retryOf, rowName, same, sending, set, size, songsIn, starting, state, stuck, ticks, unfolded} from './state.js';
 import {$, LOADING, beBrief, button, empty, head, icon, labelled, waiting, wasCut} from './parts.js';
 import {KEYS, settings} from './settings.js';
-import {playlistsPage} from './playlists.js';
+import {foundOf, playlistsPage} from './playlists.js';
 import {discoverPage} from './discover.js';
 import {AFTER, ENDS, importRows, inboxPage, onTheWay} from './inbox.js';
 import {matchPage, othersToChoose, rematchPage} from './matches.js';
@@ -11,7 +11,7 @@ import {found, libraryPage, takeAlbums, ticked} from './library.js';
 import {afterFrame, discard, groupsShown, orderShown, showGrid} from './grid.js';
 import {albumPage} from './album.js';
 import {choosingCover, drawEdit, drawSongs, drawTags, editing, openCovers, openEdit, openOptions, openProblems, openScans, openSongs, openSpectrum, openTags, openWords, setImport, sure, troubled} from './boxes.js';
-import {closePlayer, hearFolder, hideLyrics, listen, lyrics, nextSong, play, showLyrics, singFrom, songBefore, switchFile, togglePlay, translateLyrics} from './player.js';
+import {closePlayer, hearFolder, hearPlaylist, hideLyrics, listen, lyrics, nextSong, play, showLyrics, singFrom, songBefore, switchFile, togglePlay, translateLyrics} from './player.js';
 // The rules: DESIGN.md for look, icons, buttons and motion, UI.md for code, speed and accessibility.
 
 let asked = false;
@@ -101,7 +101,10 @@ async function checkPlaylist(file) {
   draw();
   let found;
   try { found = await call('/api/playlist', file || {}); } catch (error) { found = {...before, error: error.message}; }
-  if (checked === mine) { set.checked({...found, loading: false}); draw(); }
+  if (checked !== mine) return;
+  set.checked({...found, loading: false});
+  draw();
+  return !found.error;
 }
 
 // ---- Settings
@@ -113,7 +116,7 @@ const SHARES = { // What the page says before it sends something.
 
 // ---- Drawing
 const route = () => { const [page, ...rest] = (location.hash.slice(1) || 'library').split('/'); return [Object.hasOwn(pages, page) ? page : 'library', rest.length ? decodeURIComponent(rest.join('/')) : undefined]; };
-let shown = '', place = '', from = '#library', listed = '#discover';
+let shown = '', place = '', titled = '', from = '#library', listed = '#discover';
 const ofArtist = address => address.match(/^#discover\/(?!lacking$)([^/]+)/)?.[1];
 const seen = {};  // How far each page was scrolled.
 // A redraw may replace elements: not while the person presses a button, or has a menu or a list of choices open.
@@ -273,11 +276,11 @@ export function draw() {
     if (whole) showTabs();
     if (was && chosen()?.parentElement.ariaLabel === bar) glide(chosen(), was);
   });
+  const name = $('view').querySelector('h1')?.textContent || 'groovedex';
+  if (moved || name !== titled) document.title = `${titled = name} · groovedex`; // A name may come later.
   if (moved) {
     const first = !place, left = place;
     place = location.hash || '#library';
-    const name = $('view').querySelector('h1')?.textContent || 'groovedex';
-    document.title = `${name} · groovedex`;
     if (!first) { scrollTo(0, top); const link = deeper ? cameBy(left) : null; link?.closest('.group')?.removeAttribute('inert'); if (link) link.focus({preventScroll: true}); else if (deeper && page === 'inbox') toNextChoice(); else if (!chosen()?.matches(':focus')) land(); }
     if (wantedCard) { goTo($('view').querySelector(`[data-tool="${wantedCard}"] h3`)); wantedCard = ''; }
     if (page === 'library') loadPictures();
@@ -771,6 +774,7 @@ document.addEventListener('click', async event => {
   else if ('closeplayer' in d) closePlayer();
   else if ('switch' in d) switchFile();
   else if (d.hearfolder) { const w = state.waiting.find(w => w.folders[0] === d.hearfolder); player?.key === `folder ${d.hearfolder}` ? closePlayer() : w && hearFolder(w); }
+  else if (d.hearplaylist) player?.key === `playlist ${d.hearplaylist}` ? closePlayer() : hearPlaylist(d.hearplaylist);
   else if (d.hear) { const song = JSON.parse(d.hear); plays(song) ? closePlayer() : play('', [song]); }
   else if (d.both) { const {key, songs} = JSON.parse(d.both); player?.key === key ? closePlayer() : play(key, songs, 0, true); }
   else if (d.playalbum) {
@@ -792,7 +796,7 @@ document.addEventListener('click', async event => {
   }
   else if ('getmany' in d) getAlbums();
   else if ('choosecsv' in d) $('csv').click();
-  else if ('checkagain' in d) checkPlaylist();
+  else if ('checkagain' in d) { if (!checked.loading && await checkPlaylist()) say(foundOf(checked)); }
   else if ('makeplaylist' in d) {
     const yes = checked.change === 'updated';
     if (yes && !await sure(`Update the playlist “${checked.name}”?`, 'It is in your library folder already. It gets the songs that are found now, in the order of the file.', 'Update')) return;
@@ -828,7 +832,14 @@ document.addEventListener('submit', async event => {
     saveSettings(values);
   }
   else if (f.dataset.tool === 'playlist') $('csv').click();
-  else if (f.dataset.tool === 'name') { const name = form['playlist-name'] || ''; form['playlist-name'] = ''; checkPlaylist({...checked.error && checked.file, name}); }
+  else if (f.dataset.tool === 'name') {
+    const name = form['playlist-name'] || '', fold = f.closest('details');
+    form['playlist-name'] = '';
+    unfolded.delete('playlist-name');
+    const change = checkPlaylist({...checked.error && checked.file, name});
+    fold?.querySelector('summary').focus({preventScroll: true}); // The field is no longer there.
+    if (await change) say(`The playlist is called “${checked.name}”`);
+  }
   else if (f.dataset.tool === 'folder') {
     const path = form['folder-path'].trim(), chosen = options('import');
     if (!(await askFor([{tool: 'import', ...chosen, path, title: path.split('/').filter(Boolean).pop() || path, art: ''}])).length) { setImport({}); form['folder-path'] = ''; location.hash = '#inbox'; draw(); }

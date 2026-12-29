@@ -134,7 +134,7 @@ select to download. The cover of an album that you have opens it in your library
 
 ## Playlists
 
-Check a [playlist from Spotify](playlists.md#playlists-from-spotify) here, or make the
+Your playlists come first: all that are in the library folder, to play them. Below, check a [playlist from Spotify](playlists.md#playlists-from-spotify), or make the
 [playlists from ListenBrainz](playlists.md#playlists-from-listenbrainz) and the
 [smart playlists](playlists.md#smart-playlists). The files that groovedex made are here too.
 

@@ -159,7 +159,7 @@ a.album:hover b,button.album:enabled:hover b{text-decoration:underline;text-unde
 .tool{display:flex;flex-wrap:wrap;gap:16px;align-items:center;padding:16px;border:1px solid var(--border);border-radius:10px}
 .tool{overflow-wrap:anywhere}.tool>svg{width:1.25rem;height:1.25rem;align-self:flex-start;color:var(--muted-foreground)}.tool>div:nth-of-type(1){flex:1 1 320px;min-width:0;display:grid;grid-template-columns:minmax(0,1fr);gap:4px}.tool h3{font-size:.875rem;line-height:1.25rem}
 .options{display:flex;flex-wrap:wrap;gap:8px 20px;padding-top:8px}.options label{display:flex;gap:8px;align-items:center;cursor:pointer}
-.tool>.btn{min-width:88px}.tool .field{max-width:480px}.tool p a{text-decoration:underline;text-underline-offset:3px}
+.tool>.btn{min-width:88px}.tool .field{max-width:480px}.tool p a{text-decoration:underline;text-underline-offset:3px}.tool p .last{display:flex;align-items:center;width:fit-content;margin-top:4px}.tool p+.field{padding-top:8px}
 .empty{flex:1;min-height:60vh;gap:16px}.empty>header{gap:6px;max-width:400px}.empty h2{font-size:1rem;line-height:1.5rem}
 .empty>header>p{text-wrap:pretty;line-height:1.25rem}.empty>.actions{flex-direction:row;justify-content:center;width:auto}.empty figure{margin:0 0 10px}.empty figure svg.icon{width:1.25rem;height:1.25rem}
 
@@ -216,7 +216,7 @@ input[type=checkbox]{border-color:var(--muted-foreground)}
 .inner>div{display:flex;flex-wrap:wrap;gap:4px 14px;align-items:center;padding:8px 0 8px 62px}.inner>div+div{border-top:1px solid var(--border)}
 .inner .actions{margin-inline-start:auto}.inner .text{flex:1 1 200px;min-width:0;display:grid;gap:2px;overflow-wrap:anywhere}.item .inner b{font-weight:400}
 .more>summary{display:list-item;list-style:disclosure-closed inside;cursor:pointer;color:var(--muted-foreground);padding-top:8px}
-.more[open]>summary{list-style-type:disclosure-open}
+.more[open]>summary{list-style-type:disclosure-open}.more>.tool{margin-top:8px}.head+.more{margin-top:-12px} /* What it changes is in the heading. */
 .pair{display:flex;flex-wrap:wrap;gap:14px;padding-top:12px}.pair>.field{flex:1 1 200px}
 .sub{display:flex;flex-wrap:wrap;gap:8px;align-items:center;padding-top:4px}.sub h3{font-weight:500;flex:1;min-width:0;overflow-wrap:anywhere}
 .marks>summary{gap:4px;padding:0 8px;height:1.75rem;color:var(--muted-foreground)}.songs .marks{display:inline-block;margin:-4px 0}.songs .marks>div{white-space:normal}.songs .marks+.marks{margin-inline-start:4px}
@@ -304,7 +304,7 @@ input[type=checkbox]{border-color:var(--muted-foreground)}
   .btn:not([data-variant]),.btn[data-variant=primary]{border:2px solid Highlight}.btn[aria-pressed=true]{border:3px double Highlight}
   /* Firefox gives a button without a box the color for one with a box, which can be that of the page. */
   button:not(.btn,:disabled){color:CanvasText}
-  .back,nav.tabs>a{color:CanvasText}.picker{border-color:CanvasText}.picker[data-set]{background:Canvas;color:CanvasText;border:3px double Highlight}
+  .back,a.inline,nav.tabs>a{color:CanvasText}.picker{border-color:CanvasText}.picker[data-set]{background:Canvas;color:CanvasText;border:3px double Highlight}
   #nav a[aria-current]::before{border:2px solid Highlight}nav.tabs>a[aria-current]{color:CanvasText;border:2px solid Highlight;text-decoration:underline;text-underline-offset:3px}
   .progress{border:1px solid CanvasText}.progress>span,.bars i{forced-color-adjust:none;background:Highlight}
   .input[type=checkbox][role=switch]:not([data-size=sm]){border:1px solid CanvasText;padding:1px}.input[type=checkbox][role=switch]:not([data-size=sm])::before{forced-color-adjust:none;background:CanvasText}

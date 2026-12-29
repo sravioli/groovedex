@@ -5,7 +5,7 @@ from urllib.parse import quote
 import test_accessibility as made
 
 IDLE = made.STATE["job"] | {"running": False, "waiting": [], "request": None, "stuck": [], "title": ""}
-VALUES = made.STATE["settings"]["values"] | {"slskd_key": True, "source": "/in", "server": "plex", "server_key": True, "translator_key": True, "translate_to": "it"}
+VALUES = made.STATE["settings"]["values"] | {"slskd_key": True, "source": "/in", "server": "plex", "server_key": True, "listenbrainz_user": "me", "setlist_key": True, "translator_key": True, "translate_to": "it"}
 STATE = made.STATE | {"job": IDLE, "results": made.RESULTS | {
     "lacking": {"when": 1.7e9, "albums": [{"id": made.ID.format(at), "title": title, "kind": "Albums", "date": "1999-01", "artist": "Low <i>", "artist_id": made.ID.format("7e")} for at, title in (("1", "Hey"), ("2", "Ho"))]},
     "concert": {"when": 1.7e9, "file": "/lib/Muse live.m3u8", **{name: made.RESULTS["listenbrainz"]["playlists"][0][name] for name in ("missing", "found")}}}, "settings": made.STATE["settings"] | {"values": VALUES}}
@@ -58,12 +58,17 @@ MANY = FULL | {
         "releases": [made.MUSIC["releases"][0] | {"id": made.ID.format(at + 500), "title": f"{WORDS[at % 4]} {at}", "artist": SOMEBODY["name"] if at % 3 else "Low"} for at in range(30)],
         "artists": [made.MUSIC["artists"][0] | {"id": made.ID.format(at + 800), "name": f"Artist {at}"} for at in range(12)], "hidden": [{"id": made.ID.format(at + 950), "kind": "artist", "name": f"Hidden {at}"} for at in range(30)]},
     "/api/editions": [EDITION | {"tracks": [[at // 17 + 1, at % 17 + 1, WORDS[at % 4], 230] for at in range(34)]}, EDITION | {"year": 2001}]}
-MANY["/api/state"] = FULL["/api/state"] | {"results": STATE["results"] | {"lacking": {"when": 1.7e9, "albums": [
+LONG_LIST = {"name": f"The best songs of {SOMEBODY['name']}", "change": "updated", "missing": [CHECKED["missing"][at % 2] | {"id": f"m{at}", "title": f"{WORDS[at % 4]} {at}"} for at in range(60)],
+             "found": [*(CHECKED["found"][1] | {"id": f"c{at}"} for at in range(3)), *(CHECKED["found"][0] | {"id": f"f{at}"} for at in range(230))]}
+MANY["/api/playlist"] = LONG_LIST
+MANY["/api/downloads"] |= {"m0": made.download("x", "failed"), "m1": made.download("x", "active")}
+MANY["/api/state"] = FULL["/api/state"] | {"playlists": [*made.STATE["playlists"], *({"name": f"{WORDS[at % 4]} {at}", "kind": "smart", "rule": "", "songs": at * 7 + 1, "when": 1e9} for at in range(30))],
+    "files": [{"name": name, "when": 1.7e9} for name in ("Trip - missing.csv", "Trip - missing.m3u8", "Trip - missing.txt", "Trip.csv", "a.m3u8")], "results": STATE["results"] | {"lacking": {"when": 1.7e9, "albums": [
     {"id": made.ID.format(at + 600), "title": f"{WORDS[at % 4]} {at}", "kind": "Albums", "date": "1999-01", "artist": f"Artist {at // 6:03}", "artist_id": made.ID.format(at // 6 + 300)} for at in range(90)]}}}
 SILENT = ANSWERS | {"/api/discography": "MusicBrainz does not answer.", "/api/artists": "MusicBrainz does not answer."}
 ARTIST = f"#discover/{SOMEBODY['id']}/Albums"
-EMPTY = ANSWERS | {"/api/state": STATE | {"albums": [], "suspects": [], "wanted": [], "waiting": [], "looking": [], "hidden": [], "hiddenDownloads": [], "replaced": [], "imports": [], "duplicates": [], "left": [], "results": {}, "rules": [], "files": [], "found": False,
-                                              "sources": [{"path": "/<i>gone", "found": False}], "settings": STATE["settings"] | {"values": VALUES | {"slskd_key": False}}},
+EMPTY = ANSWERS | {"/api/state": STATE | {"albums": [], "suspects": [], "wanted": [], "waiting": [], "looking": [], "hidden": [], "hiddenDownloads": [], "replaced": [], "imports": [], "duplicates": [], "left": [], "results": {}, "playlists": [], "files": [], "found": False,
+                                              "sources": [{"path": "/<i>gone", "found": False}], "settings": STATE["settings"] | {"values": VALUES | {"slskd_key": False, "listenbrainz_user": "", "setlist_key": False}}},
                    "/api/downloads": {}, "/api/discover": made.MUSIC | {"looked": 0, "asked": False, "releases": [], "artists": [], "saved": [], "hidden": []}, "/api/playlist": "It is <gone>", "/api/imported": []}
 SERVERS = {"idle": ANSWERS, "busy": BUSY, "failed": FAILED, "new": NEW, "empty": EMPTY, "long": SEVERAL, "full": FULL, "choices": CHOICES, "no answer": NO_ANSWER, "many": MANY, "silent": SILENT, "broken": ANSWERS | {"/api/state": "It is <broken>"}}
 
@@ -94,6 +99,8 @@ SCENES = {
     "replaced songs": ["idle", "#inbox/replaced", press("[data-unfold]")], "full inbox": ["full", "#inbox", ""], "hard match": ["choices", CHOOSE, press("[data-compare]")], "hard rematch": ["choices", "#rematch/1", ""], "match without answer": ["no answer", CHOOSE, ""], "match gone": ["idle", "#match/%2Fnowhere", ""], "rematch gone": ["idle", "#rematch/99", ""],
     "match options": ["choices", "#inbox", press("[data-options]") + press("#import-dry-run") + press("#options [data-yes]") + f"location.hash = '{CHOOSE}'; await wait(300);"], "full row menu": ["full", "#inbox", press(".item:has([data-hide]) .menu summary")], "folder menu": ["full", "#inbox", press(".item:has([data-hearfolder]) .menu summary")], "full past imports": ["full", "#inbox/automatic", ""], "full other folders": ["full", "#inbox/folders", ""],
     "full replaced": ["full", "#inbox/replaced", press("[data-unfold]") + press(".inner .menu summary")], "search downloads": ["idle", "#inbox", write("inbox", "rare")], "search replaced": ["idle", "#inbox/replaced", write("inbox", "drones")], "duplicate songs": ["idle", "#library/duplicates", press("[data-unfold]") + press("[data-tick]")], "match compared": ["idle", "#match/%2Fin%2FFour", press("[data-compare]")],
+    "many playlists": ["many", "#playlists", ""], "long playlist": ["many", "#playlists/checked", "await wait(300);"], "rename playlist": ["idle", "#playlists/checked", "await wait(300);" + press(".more summary")], "playlist files": ["many", "#playlists", press(".item .menu summary")],
+    "download all": ["many", "#playlists/checked", press("[data-many]")],
     "unsaved": ["idle", "#settings", write("set-old", "/x")], "error": ["idle", "#library", "navigator.clipboard.writeText = async () => { throw Error(); }; location.hash = '#album/1';" + press("[data-copy]")],
     "undo": ["idle", "#album/1", press("[data-ok]")], "log": ["busy", "#inbox", press("[data-log]")], "past log": ["idle", "#inbox/automatic", press("[data-autolog]")], "problems": ["failed", "#library", press("[data-problems]")],
     "sure": ["idle", "#library/duplicates", press("[data-dedupe]")], "options": ["idle", "#inbox", press("[data-options]")], "edit": ["idle", "#album/1", press("[data-edit]")], "edit song": ["idle", "#album/1", press("[data-edit]") + write("edit-song", "11")],

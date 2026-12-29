@@ -7,7 +7,7 @@ import pytest
 from beets.library import Library
 from test_groovedex import library_item
 
-from groovedex import cli, config, facts, phone, playlist, query, records
+from groovedex import cli, config, facts, phone, playlist, query, records, ui
 
 
 @pytest.fixture
@@ -144,3 +144,23 @@ def test_the_rule_for_the_phone_is_checked_when_it_is_set(world):
     config.change_settings({"phone_rule": "year:1990.."})
     assert config.user_setting("phone_rule") == "year:1990.."
     assert json.dumps(config.read_settings())
+
+
+def test_the_page_lists_all_playlists_and_their_songs(world):
+    one, two = world.add("One, #1", 1991), world.add("Two é", 1992)
+    playlist.save_rule(world.root, world.db, "Early", "year:1991")
+    playlist.mix(world.root, world.db, 60, "", "My mix", False, False)
+    playlist.smart(world.root, world.db)
+    (world.root / "Mine.m3u8").write_text(f"\ufeff#EXTM3U\nMuse/Two é.flac\n{one.filepath}\ngone.flac\nMuse/Two é.flac\n")
+    site = ui.Site(world.root, [], None)
+    found = {one["name"]: one for one in site.playlists()}
+    assert {name: (found[name]["kind"], found[name]["rule"], found[name]["songs"]) for name in ("Early", "My mix", "Mine", "Genre - Rock")} == {
+        "Early": ("rule", "year:1991", 1), "My mix": ("mix", "", 2), "Mine": ("", "", 4), "Genre - Rock": ("smart", "", 2)}
+    kinds = [one["kind"] == "smart" for one in site.playlists()]
+    assert kinds == sorted(kinds)  # The person's own come first.
+    assert site.playlist_items("Mine") == [two.id, one.id, two.id]
+    (world.root / "Mine.m3u8").unlink()
+    assert "Mine" not in {one["name"] for one in site.playlists()}
+    for name in ("Mine", "../other", ""):
+        with pytest.raises(ValueError, match="there is no playlist"):
+            site.playlist_items(name)

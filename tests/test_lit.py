@@ -257,3 +257,9 @@ def test_a_song_plays_on_in_another_section(tmp_path):
     lyrics = {"lines": [{"at": 0, "parts": [[0, "First "], [0.1, "<i>"]]}, {"at": 50, "parts": []}]}
     found = checked(tmp_path, "#album/1", PLAYS, {"/api/state": STATE | {"job": job}, "/api/job": job, "/audio": sound.getvalue(), "/api/lyrics": lyrics}, motion=True)
     assert found and all(found.values()), found
+
+
+def test_the_tab_gets_the_name_of_a_playlist_that_comes_later(tmp_path):
+    found = checked(tmp_path, "#playlists/checked", "\nconst found = {}; await new Promise(done => setTimeout(done, 1500)); found.tab = document.title; document.title = JSON.stringify(found);\n",
+                    {"/api/state": STATE, "/api/playlist": {"name": "Trip", "change": "created", "missing": [], "found": []}})
+    assert found["tab"] == "Trip · groovedex"

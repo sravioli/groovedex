@@ -136,7 +136,7 @@ STATE = {
     "job": {"title": "Download", "running": True, "stopping": False, "failed": False, "number": 1, "first": 0, "lines": [], "done": 0, "total": 0, "unit": "song", "albums": [], "after": "",
             "problems": {}, "reason": "", "request": wait("download", "Song A", songs=["a"]), "stuck": [wait("better", f"Stuck {at}", folder=f"s{at}", error="no slskd") for at in (1, 2)],
             "waiting": [wait("download", "Song B", songs=["b"]), wait("download", "Song C", songs=["c"]), wait("import", "New D", folders=["/in/D"]), wait("import", "New E", folders=["/in/E"])], "asked": {}},
-    "rules": [{"name": f"Rule <i>{at}", "rule": f"year:199{at}..", "songs": at} for at in (1, 2)], "replaced": [old(1, "Showbiz"), old(2, "Drones")], "wanted": [{"id": "Muse / Drones / Lost", "title": "Lost", "artist": "Muse", "album": "Drones"}, {"id": "Muse / Absolution / Gone", "title": "Gone", "artist": "Muse", "album": "Absolution"}],
+    "playlists": [*({"name": f"Rule <i>{at}", "kind": "rule", "rule": f"year:199{at}..", "songs": at, "when": 1.7e9} for at in (1, 2)), {"name": "Trip <i>", "kind": "", "rule": "", "songs": 9, "when": 1.7e9}, {"name": "Weekly", "kind": "listenbrainz", "rule": "", "songs": 0, "when": 1.7e9}], "replaced": [old(1, "Showbiz"), old(2, "Drones")], "wanted": [{"id": "Muse / Drones / Lost", "title": "Lost", "artist": "Muse", "album": "Drones"}, {"id": "Muse / Absolution / Gone", "title": "Gone", "artist": "Muse", "album": "Absolution"}],
     "noHires": ["Muse - Absolution"], "duplicates": [double(1, "Showbiz"), double(2, "Drones")],
     "settings": {"path": "/config.toml", "auto": False, "values": {"library": "/lib", "source": "/in", "old": "/old", "keep": "", "prefer": "", "slskd_url": "", "slskd_key": True, "genius_token": True}},
     "automatic": None, "imports": [{"when": 1.7e9 + at * 1e5, "added": [], "waiting": ["/in/Four"], "failed": False, "log": f"l{at}"} for at in (1, 2)],
@@ -375,8 +375,9 @@ def test_sharing_is_asked_first():
 
 def test_the_playlist_of_a_concert():
     last = {"when": 1.7e9, "file": "/lib/Muse - <i>.m3u8", "missing": RESULTS["listenbrainz"]["playlists"][0]["missing"], "found": RESULTS["listenbrainz"]["playlists"][0]["found"]}
-    home, html, none = page("job.running = false; const all = [pages.playlists(''), pages.playlists('concert')]; state.results = {}; return [...all, pages.playlists('concert')];", results={"concert": last})
-    assert 'id="concert-link"' in home and 'href="#playlists/concert"' in home and "Muse - &#60;i&#62;" in html and "<i>" not in html
+    home, html, none = page("job.running = false; state.settings.values.setlist_key = true; const all = [pages.playlists(''), pages.playlists('concert')]; state.results = {}; return [...all, pages.playlists('concert')];", results={"concert": last})
+    assert 'id="concert-link"' in home and 'href="#playlists/concert"' in home and "<h1>Muse - &#60;i&#62;</h1>" in html and "2 of 3 songs are in your library · " in html and "<i>" not in html
+    assert "<h1>From a concert</h1>" in none and home.index('id="concert-link"') < home.index('id="concert-yes"')  # What one must enter comes first.
     assert "Not in your library" in html and "Similar title" in html and "Not in your library" not in none
 
 
@@ -937,6 +938,9 @@ def test_a_checked_playlist():
     assert {json.dumps(one["songs"]) for one in asked} == {json.dumps(songs) for songs in (["Low / Far / Lost", "Air / Moon / Sexy"], ["Low / Far / Lost"], ["Air / Moon / Sexy"], ["Muse / Showbiz / To"])}
     assert all(one["tool"] == "download" and one["playlist"] is True for one in asked)
     heard = [json.loads(unescape(one))["url"] for one in re.findall(r'data-hear="([^"]*)"', html)]
+    assert re.findall(r'data-many="(\d+)"', html) == ["2"]  # "Download all" asks first.
+    assert re.findall(r'data-goto="([^"]*)"', html) == ["Not in your library", "Similar title", "In your library"] and 'href="#album/' in html
+    assert html.index("Change name") < html.index("Not in your library<")
     assert heard == ["/audio?id=12", "/audio?id=11"] and html.index("Similar title") < html.index("In your library<")  # What needs a look comes first.
     assert "data-ask" not in bare and "Downloads are off" in bare and "Buy" in bare
     assert "Make playlist" in html and "Update playlist" in made and "Make playlist" not in same and "up to date" in same
@@ -1434,8 +1438,10 @@ def test_a_search_can_be_saved_and_shuffled():
     assert {"How to search by field", "Shuffle"} <= {name.removeprefix("?") for name in Names(html).found}
 
 
-def test_the_rules_are_listed():
+def test_the_playlists_are_listed():
     html = page("return pages.playlists('');")
+    assert html.index("Your playlists") < html.index("New playlists") and "New playlists" in page("return pages.playlists('');", playlists=[]) and "Your playlists" not in page("return pages.playlists('');", playlists=[])
+    assert {"Play: Rule <i>1", "Play: Trip <i>"} <= set(Names(html).found) and "Play: Weekly" not in Names(html).found and "From ListenBrainz · 0 songs" in html  # An empty one has nothing to play.
     assert "Show songs: Rule <i>1" in Names(html).found and "year:1991.. · 1 song" in html and "Rule <i>" not in html
     assert "Rock" in page("form.group = 'broad'; return pages.library('');")
 
@@ -1445,3 +1451,58 @@ def test_plays_are_shown_only_if_they_are_known():
       form.group = 'plays'; const html = pages.library(''); return [before, pages.album('2') + pages.album('1'), [...html.matchAll(/href="#album\\/(\\d+)"/g)].map(m => m[1])];""")
     assert "Played" not in unknown and "Never" in known and "0×" in known and "1×" in known and "<dd>1 time</dd>" in known
     assert list(dict.fromkeys(order)) == ["3", "2", "1"]
+
+
+# ---- Playlists, reviewed (009, T029)
+
+def test_many_playlists_leave_room_for_the_tools():
+    many = [{"name": f"List {at}", "kind": "smart", "rule": "", "songs": 5, "when": 1} for at in range(30)]
+    short, whole = page("const short = pages.playlists(''); unfolded.add('your playlists'); return [short, pages.playlists('')];", playlists=many)
+    assert short.count("data-hearplaylist") == 10 and "Show all 30" in short and whole.count("data-hearplaylist") == 30
+
+
+def test_a_playlist_plays_in_its_order():
+    asked, queue, again, unknown, none, said = page("""const sent = []; call = async (path, body) => { sent.push([path, body]); return {songs: [12, 99, 11]}; };
+        await hearPlaylist('Trip'); const queue = player.songs.map(s => s.url), again = pages.playlists('');
+        call = async () => ({songs: []}); let said = ''; say = words => said = words; await hearPlaylist('Weekly'); return [sent, queue, again, state.albums.length, player, said];""",
+        playlists=[{"name": "Trip", "kind": "", "rule": "", "songs": 3, "when": 1}])
+    assert asked == [["/api/playlist-songs", {"name": "Trip"}]] and queue == ["/audio?id=12", "/audio?id=11"] and "Stop: Trip" in Names(again).found
+    assert none is None and "Weekly" in said
+
+
+def test_a_long_checked_playlist_begins_with_200_rows_a_list():
+    songs = [{"id": f"L / A / {at}", "title": f"Song {at}", "artist": "L", "album": "A", "search": ""} for at in range(230)]
+    short, whole = page(CHECKED + f"checked.missing = {json.dumps(songs)}; const short = pages.playlists('checked'); unfolded.add('lacks ' + checked.name); return [short, pages.playlists('checked')];")
+    assert "Song 199 by" in short and "Song 200 by" not in short and "Show all 230" in short and "230 songs" in short and "Song 229 by" in whole
+
+
+def test_a_failed_song_of_a_playlist_is_easy_to_see():
+    failed, coming = page(CHECKED + """downloads = {[checked.missing[0].id]: {state: 'failed'}}; const failed = pages.playlists('checked');
+        downloads = {[checked.missing[0].id]: {state: 'active', percent: 5}}; return [failed, pages.playlists('checked')];""")
+    assert re.search(r'<span class="warn"><svg.*?</svg>The download failed', failed) and "Downloading · 5%" in coming and "The download failed" not in coming
+
+
+def test_a_tool_that_needs_something_from_settings_leads_there():
+    ready = STATE["settings"]["values"] | {"listenbrainz_user": "x", "setlist_key": True}
+    without, with_it = page("return pages.playlists('');"), page("return pages.playlists('');", settings=STATE["settings"] | {"values": ready})
+    leads = [f'Open Settings<span class="sr-only">: {name}</span>' for name in ("Playlists from ListenBrainz", "From a concert", "Update plays")]
+    assert all(one in without for one in leads) and 'id="concert-link"' not in without and 'id="listenbrainz-yes"' not in without
+    assert not any(one in with_it for one in leads) and {"Make: From a concert", "Update: Update plays"} <= set(Names(with_it).found)
+
+
+def test_a_playlist_file_can_be_chosen_while_a_task_runs():
+    html = page("job.running = true; job.title = 'check'; return pages.playlists('');")
+    assert re.search(r"<button(?![^>]*disabled)[^>]*>Choose file", html) and not re.search(r"<button(?![^>]*disabled)[^>]*>Make<", html)
+
+
+def test_the_missing_songs_of_a_playlist_are_one_row():
+    files = [{"name": name, "when": 1e9} for name in ("Trip - missing.csv", "Trip - missing.txt", "Trip.csv", "Trip - missing.m3u8", "Other - missing.csv")]
+    html = page("return pages.playlists('');", files=files)
+    assert re.findall(r"<b>(Missing[^<]*|Trip.csv)</b>", html) == ["Missing songs of Trip", "Trip.csv", "Missing songs of Other"] and html.count("9 September 2001") == 3
+    assert re.findall(r'href="/file\?name=([^"]*)"', html) == ["Trip%20-%20missing.txt", "Trip%20-%20missing.csv", "Trip%20-%20missing.m3u8", "Trip.csv", "Other%20-%20missing.csv"]
+
+
+def test_check_again_shows_that_it_works():
+    rests, works = page(CHECKED + "const rests = pages.playlists('checked'); checked.loading = true; return [rests, pages.playlists('checked')];")
+    button = r'<button[^>]*data-checkagain[^>]*>'
+    assert "aria-busy" not in re.search(button, rests)[0] and 'aria-busy="true"' in (now := re.search(button, works)[0]) and "disabled" not in now  # It keeps the focus.

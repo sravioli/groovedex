@@ -64,10 +64,14 @@ from .importer import album_names
 from .lyrics.formats import timed_lines
 from .lyrics.tags import read_text
 from .playlist import (
+    MIX,
+    RECOMMENDED,
+    SMART,
     as_wanted,
-    m3u8_entries,
+    is_smart,
     missing_text,
     playlist_name,
+    playlist_paths,
     read_exportify,
     rule_of,
     search_words,
@@ -483,7 +487,7 @@ class Site:
             "hidden": [{"folder": str(folder), "name": folder.name} for folder in inbox.hidden_folders(self.library_db) if folder.exists()],
             "hiddenDownloads": self.hidden_downloads(),
             "left": self.left(have), "job": self.job_state(number, known),
-            "replaced": self.replaced(), "rules": self.rules(), "wanted": self.wanted(),
+            "replaced": self.replaced(), "playlists": self.playlists(), "wanted": self.wanted(),
             "noHires": recorded_no_hires(), "duplicates": self.duplicates_now(albums), "settings": settings,
             "automatic": {"last": auto.last_look()} if automatic else None, "results": self.results,
             "imports": sorted([*self.imported, *auto.read_runs(self.library_db)], key=lambda run: -run["when"]),
@@ -580,10 +584,28 @@ class Site:
                 unknown or name in asked or (downloads or {}).get(name, {}).get("state") in held for name in row["downloads"]))
         return [row | {"ready": ready(row)} for row in rows]
 
-    def rules(self) -> list[dict]:
-        """The smart playlists that the person made from a search."""
-        return [{"name": path.stem, "rule": rule, "songs": len(m3u8_entries(path.read_text(encoding="utf-8", errors="replace"), path.parent))}
-                for path in sorted(self.library.glob("*.m3u8")) if (rule := rule_of(path)) is not None]
+    def playlists(self) -> list[dict]:
+        """The playlists of the library: the newest first, then those that `playlist --smart` makes, by name."""
+        def read(path: Path) -> dict:
+            rule = rule_of(path)
+            kind = "rule" if rule is not None else next((kind for kind, mark in (("smart", SMART), ("mix", MIX), ("listenbrainz", RECOMMENDED)) if is_smart(path, mark)), "")
+            return {"name": path.stem, "kind": kind, "rule": rule or "", "songs": len(playlist_paths(path)), "when": path.stat().st_mtime}
+
+        def every() -> list[dict]:
+            found = []
+            for path in paths:
+                with suppress(OSError):  # It may be gone since.
+                    found.append(read(path))
+            return sorted(found, key=lambda one: (one["kind"] == "smart", one["name"].casefold() if one["kind"] == "smart" else -one["when"]))
+        paths = tuple(sorted(self.library.glob("*.m3u8")))
+        return self.kept("playlists", (self.library, *paths), every)
+
+    def playlist_items(self, name: str) -> list[int]:
+        """The songs of a playlist by their numbers in the library, in its order. Without those that are not there."""
+        if name not in {one["name"] for one in self.playlists()}:
+            raise ValueError(f"there is no playlist {name}")
+        numbers = {item.filepath: item.id for item in self.items()}
+        return [numbers[path] for path in playlist_paths(self.library / f"{name}.m3u8") if path in numbers]
 
     def replaced(self) -> list[dict]:
         """The replaced files, per album folder, with what the library has in their place."""
@@ -1511,6 +1533,8 @@ def handler(site: Site, port: int) -> type[BaseHTTPRequestHandler]:
                     return self.json(site.check_playlist(body))
                 elif self.path == "/api/songs":
                     return self.json({"songs": site.folder_songs(list(map(str, body["folders"])))})
+                elif self.path == "/api/playlist-songs":
+                    return self.json({"songs": site.playlist_items(str(body["name"]))})
                 elif self.path == "/api/listen":
                     return self.json({"songs": discover.listen(str(body["artist"]))})
                 elif self.path == "/api/picture":
