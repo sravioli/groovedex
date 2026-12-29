@@ -1439,13 +1439,13 @@ def test_the_page_names_a_song_to_translate(songs, monkeypatch):
     """The service gets the lyrics of a song that is there, never a text that the page sends."""
     from groovedex import others
     asked = []
-    monkeypatch.setattr(others, "translate", lambda lines: asked.append(lines) or [line.upper() for line in lines])
+    monkeypatch.setattr(others, "translate", lambda lines, to: asked.append(lines) or [line.upper() for line in lines])
     monkeypatch.setattr(ui, "read_text", lambda *_: "[00:01.00]One <00:01.50>two\n[00:02.00]")
     monkeypatch.setattr(ui, "MutagenFile", lambda path: path)
     with served(songs.site) as ask:
         status, found, _ = ask("/api/translate", {"id": 1, "lines": ["mine"]})
         assert status == 200 and json.loads(found) == {"lines": ["ONE TWO", ""]} and asked == [["One two", ""]]
-        for wrong in ({}, {"id": 99}, {"id": 3}, {"folder": "/etc", "file": "passwd"}, {"lines": ["mine"]}):
+        for wrong in ({}, {"id": 99}, {"id": 3}, {"id": 1, "to": "../x"}, {"folder": "/etc", "file": "passwd"}, {"lines": ["mine"]}):
             assert ask("/api/translate", wrong)[0] == 400 and len(asked) == 1, wrong
 
 

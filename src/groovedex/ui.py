@@ -1515,7 +1515,9 @@ def handler(site: Site, port: int) -> type[BaseHTTPRequestHandler]:
                 elif self.path == "/api/translate":
                     if (lines := site.lyrics({name: str(value) for name, value in body.items()})) is None:
                         raise ValueError("this song is not there")
-                    return self.json({"lines": others.translate(["".join(text for _, text in line["parts"]) for line in lines])})
+                    to = str(body.get("to") or "")  # The language of the browser, if the settings have none.
+                    checked({"translate_to": to}, read_settings())
+                    return self.json({"lines": others.translate(["".join(text for _, text in line["parts"]) for line in lines], to)})
                 elif self.path == "/api/scans":
                     return self.json({"scans": site.scans(int(body["album"]))})
                 elif self.path == "/api/artists":

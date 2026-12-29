@@ -6,7 +6,7 @@ import wave
 from threading import Event
 
 from page_browser import checked
-from test_accessibility import STATE
+from test_accessibility import NEW, STATE
 from test_redraw import pytestmark  # noqa: F401
 
 from groovedex import ui
@@ -45,6 +45,77 @@ document.title = JSON.stringify(found);
 """
 
 
+MISTAKES = """
+const $ = id => document.getElementById(id), found = {}, until = async done => { while (!done()) await new Promise(go => setTimeout(go, 10)); };
+const type = (id, value) => { $(id).focus(); $(id).value = value; $(id).dispatchEvent(new Event('input', {bubbles: true})); };
+const open = async (tab, id) => { location.hash = tab; await until(() => $(id)); }, save = () => document.querySelector('.save button:not([type])').click();
+const leaves = () => !dispatchEvent(new Event('beforeunload', {cancelable: true})), marks = () => [...document.querySelectorAll('.tabs a')].filter(tab => tab.querySelector('.dot')).map(tab => tab.textContent).join();
+const at = id => $(id).ariaInvalid === 'true' && document.activeElement === $(id) && $(id).getAttribute('aria-describedby').split(' ').includes($(id).closest('.tool').querySelector('.wrong').id);
+await open('#settings/services', 'set-translate_to');
+found.language = $('set-translate_to').value === 'en' && !leaves() && marks() === '' && !document.querySelector('.save.unsaved');
+type('set-slskd_url', 'nas'); found.asks = leaves(); found.marked = marks() === 'Services, unsaved changes';
+await open('#settings', 'set-library'); save();
+await until(() => $('set-slskd_url')?.ariaInvalid); found.tab = location.hash === '#settings/services' && at('set-slskd_url') && $('set-slskd_url').value === 'nas' && !$('notice').matches(':popover-open');
+const box = $('wrong-slskd_url').getBoundingClientRect(); found.seen = box.top >= $('set-slskd_url').getBoundingClientRect().bottom && box.bottom < document.querySelector('.save').getBoundingClientRect().top;
+type('set-slskd_url', 'http://nas'); found.gone = !$('wrong-slskd_url') && !$('set-slskd_url').ariaInvalid && document.activeElement === $('set-slskd_url');
+await open('#settings', 'set-library'); type('set-library', ' '); await open('#settings/devices', 'set-server'); save();
+await until(() => $('set-library')); found.library = at('set-library') && $('wrong-library').textContent === 'Enter the library folder';
+type('set-library', '/lib'); save(); await until(() => $('notice').textContent.includes('Settings saved'));
+found.saved = marks() === '' && !leaves(); found.sent = await (await fetch('/sent')).json();
+document.title = JSON.stringify(found);
+"""
+
+
+def test_a_wrong_setting_in_a_browser(tmp_path):
+    values = VALUES | {"library": "/lib", "slskd_url": "", "translate_to": "", "translator_key": False}
+    for key in (False, True):  # The language that the page chose is saved only if there is a key.
+        sent, now = [], values | {"translator_key": key}
+
+        def save(_, body, sent=sent, now=now):
+            sent.append(body)
+            if body["slskd_url"] == "nas":
+                return "slskd_url must be an address such as http://127.0.0.1:5030"
+            now.update({name: value for name, value in body.items() if name != "auto"})
+            return {}
+        state = STATE | {"settings": {"path": "/config.toml", "auto": False, "values": now}, "job": STATE["job"] | {"running": False, "waiting": [], "request": None}}
+        found = checked(tmp_path, "#settings/services", MISTAKES, {"/api/state": state, "/api/settings": save, "/sent": lambda *_, sent=sent: sent[-1]})
+        assert found.pop("sent").get("translate_to") == ("en" if key else None) and len(sent) == 2
+        assert all(found.values()), found
+
+
+SETUP = """
+const $ = id => document.getElementById(id), found = {}, until = async done => { while (!done()) await new Promise(go => setTimeout(go, 10)); };
+const type = (id, value) => { $(id).focus(); $(id).value = value; $(id).dispatchEvent(new Event('input', {bubbles: true})); }, save = () => document.querySelector('.save button:not([type])');
+await until(() => $('set-library'));
+const inView = () => save().getBoundingClientRect().bottom <= innerHeight; found.view = inView() && [...document.querySelectorAll('.part')].every(part => !part.open);
+found.first = save().textContent === 'Save and open the Library'; save().click(); await until(() => $('wrong-library')); found.needed = document.activeElement === $('set-library');
+type('set-library', '/lib'); type('set-source', '/'); type('set-source', '/in'); found.inbox = save().textContent === 'Save and open the Inbox';
+type('set-source', ''); found.library = save().textContent === 'Save and open the Library'; if (SOURCE) type('set-source', '/in');
+document.querySelector('.head a').click(); await until(() => $('look-theme')); found.looks = !$('set-library') && document.activeElement.tagName === 'H1';
+document.querySelector('.back').click(); await until(() => $('set-library')); found.typed = $('set-library').value === '/lib';
+type('set-slskd_url', 'nas'); document.querySelector('.part').open = false; await new Promise(go => setTimeout(go, 50)); save().click(); await until(() => $('wrong-slskd_url'));
+found.opened = $('set-slskd_url').closest('details').open && document.activeElement === $('set-slskd_url'); await new Promise(go => setTimeout(go, 50)); type('set-slskd_url', ''); found.stays = $('set-slskd_url').closest('details').open && inView();
+type('set-library', '/phone'); save().click(); await until(() => $('notice').textContent.includes('Phone folder: no such directory')); found.other = !document.querySelector('.wrong'); type('set-library', '/lib');
+save().click(); await until(() => !$('set-library')); found.at = location.hash;
+document.title = JSON.stringify(found);
+"""
+
+
+def test_the_setup_in_a_browser(tmp_path):
+    for source, address in (("true", "#inbox"), ("false", "#library")):
+        now = {"/api/state": NEW | {"programs": [], "settings": NEW["settings"] | {"values": NEW["settings"]["values"] | {"source": ""}}}}
+
+        def save(_, body, now=now):
+            if body["slskd_url"] == "nas":
+                return "slskd_url must be an address such as http://127.0.0.1:5030"
+            if body["library"] == "/phone":
+                return "phone: no such directory: /x"
+            now["/api/state"] = STATE | {"job": NEW["job"], "sources": [{"path": "/in", "found": True}] if body["source"] else []}
+            return {}
+        found = checked(tmp_path, "", SETUP.replace("SOURCE", source), {"/api/state": lambda *_, now=now: now["/api/state"], "/api/settings": save, "/api/recent": []})
+        assert found.pop("at") == address and all(found.values()), found
+
+
 def test_settings_in_a_browser(tmp_path):
     values, sent = dict(VALUES), []
 
@@ -58,6 +129,22 @@ def test_settings_in_a_browser(tmp_path):
     assert everything["old"] == "/old" and everything["genius_token"] == "secret" and (everything["server"], everything["server_url"]) == ("plex", "http://x")
     assert "slskd_key" not in everything  # Empty: the saved one stays.
     assert all(found.values()), found
+
+
+PROGRAMS = """
+const found = {}, $ = id => document.getElementById(id), again = () => [...document.querySelectorAll('button')].find(b => b.textContent.trim() === 'Check again');
+const until = async done => { for (let i = 0; i < 300 && !done(); i++) await new Promise(go => setTimeout(go, 10)); };
+const press = async (words, focused) => { const done = () => $('notice').textContent.includes(words) && focused(document.activeElement); again().focus(); again().click(); await until(done); return done(); };
+await until(again); found.missing = await press('Still missing: ffmpeg, flac', el => el === again());
+await fetch('/install', {method: 'POST', body: '{}'}); /* Its part is gone: the focus is not lost with it. */ found.installed = await press('All programs are installed', el => el === again() || el.tagName === 'H1') && !document.querySelector('.lacking');
+document.title = JSON.stringify(found);
+"""
+
+
+def test_a_missing_program_is_checked_again(tmp_path):
+    now = STATE | {"programs": [{"name": "ffmpeg", "without": "no import"}, {"name": "flac", "without": "less"}], "job": STATE["job"] | {"running": False, "waiting": [], "request": None}}
+    found = checked(tmp_path, "#settings", PROGRAMS, {"/api/state": lambda *_: now, "/install": lambda *_: now.update(programs=[]) or {}})
+    assert found == {"missing": True, "installed": True}
 
 
 GRID = """

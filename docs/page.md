@@ -6,7 +6,8 @@ computer can open the page, and the page never shows the saved keys.
 The page is light or dark, as your computer is set. The button with the sun or the moon switches to the other theme, and
 your browser remembers it. Press the button again to follow the computer.
 
-While you have no library, the page shows only a setup screen. It saves everything at once and then opens the Inbox.
+While you have no library, the page shows only a setup screen. Only the library folder is needed: downloads and lyrics are optional.
+It saves everything at once and then opens the Inbox, or the Library if you gave no source folder.
 
 ## Library
 
@@ -141,9 +142,11 @@ Your playlists come first: all that are in the library folder, to play them. Bel
 ## Settings
 
 "Save" and "Discard" show once you change something, and count for the other three tabs together.
+A mark shows which tabs have changes, and the browser asks before you close the page with unsaved ones. While a task runs, you can
+change settings, but save them only when it is done. If a value is wrong, the page opens its field and says there what is wrong.
 "Accessibility" has the theme, the contrast, the movement and the size of the text. Each follows your computer until you choose. These choices stay in
-your browser. All other changes go to `config.toml`. [Configuration](configuration.md) lists the settings. This section also checks slskd, and
-names the helper programs that are not installed. "Ask it now" asks your [music server](services.md#music-server) to look for new
+your browser. All other changes go to `config.toml`. [Configuration](configuration.md) lists the settings. This section also checks slskd. If
+helper programs are not installed, "General" and the setup name them at the top. "Ask it now" asks your [music server](services.md#music-server) to look for new
 files.
 
 ## Player

@@ -38,6 +38,7 @@ export const same = (a, b) => JSON.stringify(a) === JSON.stringify(b);
 const key = (artist, album) => `${artist}\n${album}`.toLowerCase();
 export const form = {};           // What the person typed, by input id: a redraw puts it back.
 export const edited = new Set();  // The settings that the person changed and has not saved.
+export const mistakes = {};       // What is wrong with a setting, by input id, until its value is changed.
 export const lost = new Set();    // Pictures that do not exist.
 export const unfolded = new Set(); // What the person opened: "More options" of a tool, the songs of an album.
 export const ticks = new Map();   // Duplicate albums ticked or unticked by hand, by folder.
@@ -192,6 +193,14 @@ export function country(code) {
   if (code === 'XW') return 'Worldwide';
   if (code === 'XE') return 'Europe';
   try { return new Intl.DisplayNames('en', {type: 'region'}).of(code); } catch { return code; }
+}
+// The languages of Microsoft Translator that many people read. `config.toml` takes any code.
+export const LANGUAGES = 'af ar bg bn bs ca cs cy da de el en es et fa fi fil fr ga gl he hi hr hu hy id is it ja ka ko lt lv mk ms mt nb nl pl pt pt-PT ro ru sk sl sq sr-Cyrl sr-Latn sv sw ta te th tr uk ur vi zh-Hans zh-Hant'.split(' ');
+export function languageName(code) { try { return new Intl.DisplayNames('en', {type: 'language'}).of(code); } catch { return code; } }
+// That of the browser, for a person who has not chosen one: zh-TW is zh-Hant.
+export function ownLanguage() {
+  const own = globalThis.navigator?.language || 'en', {language, script} = new Intl.Locale(own).maximize();
+  return [own, `${language}-${script}`, language].find(code => LANGUAGES.includes(code)) || 'en';
 }
 export const isKey = name => typeof state.settings.values[name] === 'boolean'; // Of a secret, the page only knows whether it is set.
 export const RESULTS = {dedupe: '#library/duplicates', check: '#library/checked', diff: '#library/compared', listenbrainz: '#playlists/listenbrainz', lacking: '#discover/lacking', concert: '#playlists/concert'};

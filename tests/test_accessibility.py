@@ -7,6 +7,7 @@ import subprocess
 from collections import Counter
 from html import unescape
 from html.parser import HTMLParser
+from pathlib import Path
 
 import pytest
 from page_script import script, source
@@ -626,7 +627,7 @@ def test_the_setup_is_all_there_is(address):
     html, nav, library, source = page(SERVER + f"location.hash = '{address}'; draw(); return [view(), document.getElementById('nav').innerHTML, field('set-library'), field('set-source')];", NEW)
     assert nav == "" and (library, source) == ("", "/in") and "first import makes it" in html
     names = Names(html).found
-    assert "Save" in names and all(names) and len(set(names)) == len(names)
+    assert "Save and open the Inbox" in names and all(names) and len(set(names)) == len(names)
     fields = re.findall(r'<(?:input|textarea|select)[^>]* id="([^"]+)"', html)
     assert {"set-library", "set-source"} <= set(fields) and not {"set-old", "set-keep", "set-prefer"} & set(fields)
     for name in fields:  # In its label, or named by it.
@@ -671,6 +672,86 @@ def test_the_programs_and_the_timer_of_the_setup():
     code = SERVER + "form['set-library'] = '/typed'; edited.add('set-library'); draw(); answers['/api/state'].programs = []; answers['/api/state'].setup = {timer: false}; await load(); return [view(), field('set-library')];"
     html, typed = page(code, NEW)
     assert "is not installed" not in html and typed == "/typed" and re.search(r'id="set-auto"[^>]*disabled', html) and "systemd" in html
+
+
+def test_the_setup_is_short():
+    html, opened = page(SERVER + "draw(); const before = view(); form['set-source'] = ' '; draw(); return [before, view()];", NEW | {"programs": []})
+    looks = page(SERVER + "location.hash = '#settings/accessibility'; draw(); return view();", NEW)
+    assert re.findall(r"<h2>(.*?)</h2>", html) == ["Folders", "Downloads", "Lyrics"] and "installed" not in html and "Check again" not in html
+    assert html.count('<details class="part"') == 2 and " open" not in "".join(re.findall("<details[^>]*>", html)) and 'href="#settings/accessibility"' in html and "look-theme" not in html
+    assert "/home/you/Music" in html and 'aria-describedby="hint-library"' in html and "/home/you/Downloads" in html
+    assert "Save and open the Inbox" in Names(html).found and "Save and open the Library" in Names(opened).found
+    assert "look-theme" in looks and 'id="set-library"' not in looks and 'href="#setup"' in looks
+
+
+def test_an_error_names_the_field_as_the_page_does():
+    said = {
+        "slskd_url must be an address such as http://127.0.0.1:5030": ["slskd_url", "Address must look like http://127.0.0.1:5030"], "the library folder is needed": ["library", "Enter the library folder"],
+        "phone: the folder must be separate from `library`: /lib": ["phone", "Phone folder: the folder must be separate from “Library folder”: /lib"], "source: no such directory: /x": ["source", "Source folders: no such directory: /x"],
+        "The source and the library must be separate, non-overlapping directories: /x": ["source", "The source and the library must be separate, non-overlapping directories: /x"],
+        "One source folder is inside the other: /a/b, /a": ["source", "One source folder is inside the other: /a/b, /a"], "automatic import needs a source folder": ["source", "Automatic import needs a source folder"],
+        "keep must be one of clean, radio": ["keep", "Choose one from the list"], "phone_rule: there is no field 'yera'": ["phone_rule", "Only songs that fit: there is no field 'yera'"],
+        "the library cannot change while a task runs": None, "`library` in /config.toml must be a string": None, "the settings are saved, but not the automatic import: x": None, "constructor: x": None}
+    assert page(f"return {json.dumps(list(said))}.map(mistakeIn);") == list(said.values())
+
+
+def test_a_mistake_is_at_its_field():
+    fields = {"": ("library", "source", "old", "prefer_country", "keep"), "services": ("slskd_url", "listenbrainz_user", "translate_to"), "devices": ("phone", "phone_rule", "server", "server_url")}
+    settings = STATE["settings"] | {"values": STATE["settings"]["values"] | {"server": "plex"}}
+    for tab, names in fields.items():
+        plain, marked = page(f"const plain = pages.settings('{tab}'); for (const name of {json.dumps(names)}) mistakes[`set-${{name}}`] = '<b>no'; return [plain, pages.settings('{tab}')];", settings=settings)
+        assert "aria-invalid" not in plain
+        for name in names:
+            tag = re.search(rf'<\w+[^>]* id="set-{name}"[^>]*>', marked)[0]
+            assert 'aria-invalid="true"' in tag and f'aria-describedby="wrong-{name}' in tag and re.search(rf'<p class="bad wrong" id="wrong-{name}">.*?&#60;b&#62;no</p>', marked), name
+
+
+def test_each_setting_is_on_the_tab_that_is_marked_for_it():
+    values = STATE["settings"]["values"] | {name: name in config.SECRETS for name in config.SETTINGS if name not in ("source", "player")} | {"server": "subsonic"}
+    code = "const seen = {}; for (const tab of ['', 'services', 'devices']) seen[tab] = pages.settings(tab); return [seen, Object.fromEntries([...Object.keys(state.settings.values), 'auto'].map(name => [name, tabOf(name)])), mistakeNames()];"
+    seen, tabs, names = page(code.replace("mistakeNames()", "Object.keys(NAMES)"), settings=STATE["settings"] | {"values": values})
+    for name, tab in tabs.items():
+        assert [at for at, html in seen.items() if f'id="set-{name}"' in html] == [tab], name
+    assert {*names, *config.SECRETS} == {*config.SETTINGS} - {"player"}
+
+
+def test_a_tab_with_changes_is_marked():
+    before, after = page("const before = pages.settings(); edited.add('set-slskd_url'); return [before, pages.settings()];")
+    tabs = lambda html: [re.sub("<[^>]*>", "", one) for one in re.findall(r"<a [^>]*>(.*?)</a>", re.search(r"<nav.*?</nav>", html)[0])]  # noqa: E731
+    assert tabs(before) == ["General", "Services", "Phone and server", "Accessibility"] and tabs(after) == ["General", "Services, unsaved changes", "Phone and server", "Accessibility"]
+
+
+def test_the_bar_says_when_one_can_save():
+    idle, runs = page("edited.add('set-old'); job.running = false; const idle = pages.settings(); job.running = true; return [idle, pages.settings()];")
+    assert "<b>Unsaved changes</b>" in idle and "<b>Unsaved changes. You can save when the task is done</b>" in runs
+
+
+def test_the_languages_have_names():
+    values = STATE["settings"]["values"]
+    options = lambda html: dict(re.findall(r'<option value="([^"]*)"[^>]*>(.*?)</option>', re.search(r'id="set-translate_to".*?</select>', html)[0]))  # noqa: E731
+    chosen = lambda html: re.search(r'<option value="([^"]*)" selected', re.search(r'id="set-translate_to".*?</select>', html)[0])[1]  # noqa: E731
+    draw = "document.querySelector = () => null; location.hash = '#settings/services'; draw(); return [document.getElementById('view').innerHTML, form['set-translate_to'], edited.size];"
+    for own, code in (("it-IT", "it"), ("zh-TW", "zh-Hant"), ("zh-CN", "zh-Hans"), ("pt-PT", "pt-PT"), ("pt-BR", "pt"), ("sr", "sr-Cyrl"), ("eo", "en")):
+        html, form, changed = page(f"globalThis.navigator = {{language: '{own}'}}; {draw}", settings=STATE["settings"] | {"values": values | {"translate_to": ""}})
+        assert (chosen(html), form, changed) == (code, code, 0) and "Unsaved changes" not in html, own
+    assert options(html)["it"] == "Italian" and options(html)["zh-Hant"] == "Traditional Chinese" and list(options(html).values()) == sorted(options(html).values())
+    html, form, _ = page(draw, settings=STATE["settings"] | {"values": values | {"translate_to": "gsw"}})
+    assert (chosen(html), form, options(html)["gsw"]) == ("gsw", "gsw", "Swiss German")
+
+
+def test_the_keys_have_links_to_their_pages():
+    html = page("return pages.settings('services') + pages.settings('devices');")
+    links = [tag for tag in re.findall(r"<a [^>]*>", html) if 'href="https' in tag]
+    assert [re.search('href="([^"]*)"', tag)[1] for tag in links] == [
+        "https://github.com/sravioli/groovedex/blob/main/docs/soulseek.md#connect-slskd", "https://www.setlist.fm/settings/api", "https://www.discogs.com/settings/developers", "https://acoustid.org/api-key", "https://musicbrainz.org/account/applications"]
+    assert all('target="_blank" rel="noreferrer"' in tag for tag in links) and "## Connect slskd" in (Path(__file__).parents[1] / "docs/soulseek.md").read_text()
+    cards = re.findall(r'data-tool="([\w-]+)"', page("return pages.library('maintenance');"))
+    assert (led := re.findall(r'href="#library/maintenance" data-card="([\w-]+)"', html)) == ["clear", "share-acoustid", "phone"] and set(led) <= set(cards)
+
+
+def test_a_key_that_is_not_set_says_so():
+    html = page("return pages.settings('services');", settings=STATE["settings"] | {"values": STATE["settings"]["values"] | {"genius_token": False}})
+    assert 'id="set-genius_token" placeholder="Not set"' in html and 'id="set-slskd_key" placeholder="••••' in html
 
 
 def test_a_setup_that_is_saved_but_not_the_timer():
@@ -1041,6 +1122,8 @@ def test_a_translation_is_under_its_line():
     without, plain, both, back, failed, asked = page(code)
     assert "data-translate" not in without and "Translate" in Names(plain).found and "<small>" not in plain
     assert '<small lang="de">Erste &#60;i&#62;</small>' in both and both.count('<small lang="de">') == 2 and "Hide the translation" in Names(both).found
+    own = page(code.replace("translate_to: 'de'", "translate_to: ''").replace("const paths", "globalThis.navigator = {language: 'fr-FR'}; const paths"))  # A key alone is enough.
+    assert own[5][0] == ["/api/translate", {"id": "11", "to": "fr"}] and '<small lang="fr">' in own[2]
     assert back == plain == failed and asked[0] == ["/api/translate", {"id": "11"}] and len(asked) == 2
 
 
@@ -1205,8 +1288,9 @@ def test_the_newest_albums_first():
 
 def test_settings_say_what_is_missing():
     before, after = page("""const before = pages.settings('') + pages.settings('services'); state.programs = [{name: 'flac', without: '`groovedex check` finds less'}]; return [before, pages.settings('')];""")
-    assert "All of them are installed" in before and "groovedex 1.2.3" in before and "data-check-slskd" in before
+    assert "All of them are installed" in before and "Missing programs" not in before and "groovedex 1.2.3" in before and "data-check-slskd" in before
     assert "flac is not installed" in after and "<code>groovedex check</code>" in after
+    assert after.index("Missing programs") < after.index("Folders") and "package manager" in after and Names(after).found.count("Check again") == 1
 
 
 def test_the_inbox_shows_the_folders():

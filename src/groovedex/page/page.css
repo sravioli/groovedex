@@ -69,6 +69,7 @@ nav.tabs{height:calc(6px + 1.75rem);gap:2px;max-width:100%;overflow-x:auto;scrol
 nav.tabs>a{flex:none;height:1.75rem;padding:3px 9px;border-radius:8px;font-weight:500;color:color-mix(in oklab,var(--foreground) 78%,transparent)}
 nav.tabs{isolation:isolate}nav.tabs>a{position:relative}nav.tabs>a[aria-current]{color:var(--foreground)}nav.tabs>a[aria-current]::before{background:var(--background)}
 .dark nav.tabs>a[aria-current]::before{background:var(--input)}
+.dot{position:absolute;top:4px;right:3px;border:3px solid var(--warning);border-radius:50%}
 nav.tabs small{font-size:.75rem;line-height:1rem;font-weight:400}
 .back{display:inline-flex;gap:6px;align-items:center;align-self:flex-start;color:var(--muted-foreground)}.back:hover{color:var(--foreground)}
 
@@ -76,7 +77,7 @@ nav.tabs small{font-size:.75rem;line-height:1rem;font-weight:400}
 /* Many albums in one group: each card is skipped by itself while it is off the screen. */
 .group.long{content-visibility:visible}.group.long .covers{gap:16px 17px;margin:-4px}.group.long .tile{content-visibility:auto;contain-intrinsic-size:auto 260px;padding:4px}
 .title{display:flex;flex-wrap:wrap;gap:4px 8px;align-items:center}
-.title .art{width:40px;border-radius:50%}.title .art svg{width:1.125rem;height:1.125rem}.title .muted{flex:1}.group .title .muted{flex:none}
+.title .art{width:40px;border-radius:50%}.title .art svg{width:1.125rem;height:1.125rem}.title .muted{flex:1}.title .muted a{text-decoration:underline;text-underline-offset:3px}.group .title .muted{flex:none}
 .covers{display:grid;grid-template-columns:repeat(auto-fill,minmax(180px,1fr));gap:24px 25px}
 .album{display:grid;gap:10px;align-content:start;text-align:start;border-radius:8px;width:100%}
 button.album{cursor:pointer}button.album:disabled{cursor:default}
@@ -148,7 +149,7 @@ a.album:hover b,button.album:enabled:hover b{text-decoration:underline;text-unde
 #grid{min-width:0;display:flex;flex-direction:column}#grid[data-empty]{margin-top:-24px}.fold{display:flow-root;overflow:clip;margin:-4px;padding:4px}.fold[data-away]{clip-path:inset(100%)}.fold[data-away]>.albums{margin-bottom:-10000000px}
 .albums{display:flex;flex-direction:column;gap:24px}#settings{display:flex;flex-direction:column;gap:24px}
 #settings .tool{transition:border-color .16s}#settings .tool.changed{border-color:var(--muted-foreground)}#settings .tool h3{display:flex;flex-wrap:wrap;gap:4px 8px;align-items:center}
-.tool>.select{width:17.5rem;max-width:100%}#settings [data-tone=danger]{color:var(--destructive)}.save p .icon{display:inline-block;vertical-align:-3px;margin-inline-end:8px;color:var(--warning)}
+.flow>.select{width:17.5rem;max-width:100%}#settings [data-tone=danger]{color:var(--destructive)}.save p{display:flex;gap:8px}.save p .icon{margin-top:2px;color:var(--warning)}
 /* The switch: a ring with a small knob while off, filled with a large one while on, 2px from the edge. */
 .input[type=checkbox][role=switch]:not([data-size=sm]){width:36px;height:20px;padding:2px;border:0;box-shadow:inset 0 0 0 1.5px var(--muted-foreground);background:transparent;cursor:pointer;transition:background-color .16s,box-shadow .16s}
 .input[type=checkbox][role=switch]:not([data-size=sm])::before{width:16px;height:16px;flex:none;background:var(--muted-foreground);scale:.7;transition:translate .16s var(--ease),scale .16s var(--ease),background-color .16s}
@@ -159,7 +160,11 @@ a.album:hover b,button.album:enabled:hover b{text-decoration:underline;text-unde
 .tool{display:flex;flex-wrap:wrap;gap:16px;align-items:center;padding:16px;border:1px solid var(--border);border-radius:10px}
 .tool{overflow-wrap:anywhere}.tool>svg{width:1.25rem;height:1.25rem;align-self:flex-start;color:var(--muted-foreground)}.tool>div:nth-of-type(1){flex:1 1 320px;min-width:0;display:grid;grid-template-columns:minmax(0,1fr);gap:4px}.tool h3{font-size:.875rem;line-height:1.25rem}
 .options{display:flex;flex-wrap:wrap;gap:8px 20px;padding-top:8px}.options label{display:flex;gap:8px;align-items:center;cursor:pointer}
-.tool>.btn{min-width:88px}.tool .field{max-width:480px}.tool p a{text-decoration:underline;text-underline-offset:3px}.tool p .last{display:flex;align-items:center;width:fit-content;margin-top:4px}.tool p+.field{padding-top:8px}
+.tool>.btn{min-width:88px}.tool .field{max-width:480px}
+/* In Settings: what falls below the text begins where the text begins. */
+.tool>div.flow:nth-of-type(1){display:flex;flex-wrap:wrap;gap:12px 16px;align-items:center}.flow>div:first-child{flex:1 1 320px;min-width:0;display:grid;grid-template-columns:minmax(0,1fr);gap:4px}.flow>.wrong{flex-basis:100%}.flow .actions{padding-top:8px}
+.tool.lacking{border-color:var(--warning)}.tool.lacking :is(svg,h3){color:var(--warning)}.lacking p+h3{margin-top:8px}
+.tool p a{text-decoration:underline;text-underline-offset:3px}.tool p .last{display:flex;align-items:center;width:fit-content;margin-top:4px}.tool p+.field{padding-top:8px}
 .empty{flex:1;min-height:60vh;gap:16px}.empty>header{gap:6px;max-width:400px}.empty h2{font-size:1rem;line-height:1.5rem}
 .empty>header>p{text-wrap:pretty;line-height:1.25rem}.empty>.actions{flex-direction:row;justify-content:center;width:auto}.empty figure{margin:0 0 10px}.empty figure svg.icon{width:1.25rem;height:1.25rem}
 
@@ -198,7 +203,8 @@ dialog::backdrop{background:rgb(0 0 0/.65)}
 .menu>div :is(button,a):hover{background:var(--muted)}.menu>div button:disabled{opacity:.5;cursor:default}
 .menu>div hr{border:0;border-top:1px solid var(--border);margin:4px 0}.menu [data-tone=danger]{color:var(--destructive)}
 input[type=checkbox]{border-color:var(--muted-foreground)}
-:is(input:not([type=checkbox]),select,textarea):not(:focus-visible){border-color:color-mix(in oklab,var(--muted-foreground) 85%,var(--background))}
+:is(input:not([type=checkbox]),select,textarea):not(:focus-visible){border-color:color-mix(in oklab,var(--muted-foreground) 85%,var(--background))}:is(input:not([type=checkbox]),select,textarea)[aria-invalid=true]{border-color:var(--destructive)}
+.wrong{display:flex;gap:6px}.field>.wrong{margin-top:0}.wrong>.icon{margin-top:2px}
 #skip{position:fixed;z-index:10;top:8px;left:8px}#skip:not(:focus){clip-path:inset(50%);pointer-events:none}
 .sr-only{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
 .box.small{width:480px}.box.middle{width:560px;max-height:calc(100dvh - 32px);overflow:auto}
@@ -207,9 +213,9 @@ input[type=checkbox]{border-color:var(--muted-foreground)}
 .face{width:56px;border-radius:50%;flex:none}.face svg{width:24px;height:24px}.head.artist>.who{flex:1 1 320px;display:flex;flex-wrap:wrap;gap:16px;align-items:center}.who>div{flex:1 1 9rem;min-width:0;display:grid;gap:4px;overflow-wrap:anywhere}
 .release-card{display:grid;gap:6px;align-content:start;justify-items:start}
 .songs-link,.inline{color:var(--muted-foreground);text-decoration:underline;text-underline-offset:3px;cursor:pointer}.songs-link{font-size:.8125rem}
-/* Save stays in view while something is not saved, and what gets the focus or is said stays above it. */
+/* Save stays in view while something is not saved, and during the setup, and what gets the focus or is said stays above it. */
 .save.unsaved{position:sticky;z-index:2;bottom:var(--bar);margin:-12px 0;padding:12px 0;background:var(--background);border-top:1px solid var(--border);gap:8px}html:has(>body>#view>.lit>.lit>#settings>.save.unsaved){scroll-padding-bottom:calc(var(--bar) + 5rem)}html:has(>body>#view>.lit>.lit>#settings>.save.unsaved) #notice{margin-bottom:4rem}
-.save b{font-weight:500;color:var(--foreground)}
+.save b{font-weight:500;color:var(--foreground)}.save.unsaved>div:first-child{flex-basis:9rem}
 .pick:has(>.hit>:checked)>.item{border-color:var(--foreground)}
 .pick{display:flex;gap:14px;align-items:center}.pick>.item{flex:1;min-width:0}
 .inner{display:grid;border-top:1px solid var(--border);margin:0 -16px -14px;padding:4px 16px;flex:0 0 calc(100% + 32px)}
@@ -217,6 +223,8 @@ input[type=checkbox]{border-color:var(--muted-foreground)}
 .inner .actions{margin-inline-start:auto}.inner .text{flex:1 1 200px;min-width:0;display:grid;gap:2px;overflow-wrap:anywhere}.item .inner b{font-weight:400}
 .more>summary{display:list-item;list-style:disclosure-closed inside;cursor:pointer;color:var(--muted-foreground);padding-top:8px}
 .more[open]>summary{list-style-type:disclosure-open}.more>.tool{margin-top:8px}.head+.more{margin-top:-12px} /* What it changes is in the heading. */
+.part{border:1px solid var(--border);border-radius:10px;padding:0 16px}.part>summary{display:flex;gap:16px;align-items:center;min-height:2.75rem;padding:8px 0;cursor:pointer;list-style:none}.part>summary::-webkit-details-marker{display:none}
+.part>summary>.icon{width:1.25rem;color:var(--muted-foreground)}.part:not([open])>summary>.icon{rotate:-90deg}.part .title{flex:1;min-width:0}.part .title h2{flex:none}.part .title .muted{flex:1 1 auto}.part>.tool{border:0;border-top:1px solid var(--border);border-radius:0;margin-inline:-16px}
 .pair{display:flex;flex-wrap:wrap;gap:14px;padding-top:12px}.pair>.field{flex:1 1 200px}
 .sub{display:flex;flex-wrap:wrap;gap:8px;align-items:center;padding-top:4px}.sub h3{font-weight:500;flex:1;min-width:0;overflow-wrap:anywhere}
 .marks>summary{gap:4px;padding:0 8px;height:1.75rem;color:var(--muted-foreground)}.songs .marks{display:inline-block;margin:-4px 0}.songs .marks>div{white-space:normal}.songs .marks+.marks{margin-inline-start:4px}
@@ -254,7 +262,8 @@ input[type=checkbox]{border-color:var(--muted-foreground)}
   /* Without a box of its own, so that only the line with the buttons stays on top. */
   .head.artist{display:contents}.head.artist>.who{flex:none}.head.artist>.actions:not(.chosen)>[data-variant=primary]{display:none}.bar>form{width:100%}.bar>form>.search{width:100%}.head.artist>.chosen{position:sticky;z-index:2;top:0;margin:-8px 0;padding:8px 0;background:var(--background)}
   .save.unsaved{bottom:var(--below,0px)}.save.unsaved>div:first-child{flex:1 1 6.5rem}html:has(>body>#view>.lit>.lit>#settings>.save.unsaved){scroll-padding-bottom:calc(var(--below,0px) + 5rem)}
-  .tool>.select{width:100%}.tool{gap:12px 14px}.tool>svg+div:nth-of-type(1){flex-basis:calc(100% - 40px)}.item>.text{flex-basis:calc(100% - 80px)}.item>.actions{flex-basis:100%}.note>div:nth-of-type(1){flex-basis:calc(100% - 40px)}
+  .part~.save>div:first-child{flex-grow:99!important}.part~.save>.btn:not([data-variant]){flex-grow:1} /* On a line of its own the button fills it. */
+  .flow>.select{width:100%}.part>summary{gap:14px}.tool{gap:12px 14px}.tool>svg+div:nth-of-type(1){flex-basis:calc(100% - 40px)}.item>.text{flex-basis:calc(100% - 80px)}.item>.actions{flex-basis:100%}.note>div:nth-of-type(1){flex-basis:calc(100% - 40px)}
   .columns>:first-child,.columns>.panel{flex:1 1 100%}.top>.art{width:169px}.top>div{flex-basis:100%}.top h1{font-size:1.75rem;line-height:2.125rem}.top h1.long{font-size:1.25rem;line-height:1.625rem}
   .brand{position:static;width:auto;border-bottom:1px solid var(--border);padding:8px 8px 8px 16px}
   #side{position:fixed;z-index:4;inset:auto 0 0;height:auto;padding:0;gap:0;flex-direction:column-reverse;overflow:visible}
@@ -321,7 +330,7 @@ html[data-contrast=more]{--foreground:#000;--card-foreground:#000;--muted-foregr
 html.dark[data-contrast=more]{--foreground:#fff;--card-foreground:#fff;--muted-foreground:#fff;--warning:#ffd666;--destructive:#ffb8b8;--border:#a6a6a6;--input:#a6a6a6;--ring:#fff}
 html[data-contrast=more]{
   :focus-visible,.btn:focus-visible,nav.tabs>a:focus-visible{outline-width:3px}
-  @media not (forced-colors:active){nav.tabs>a:not([aria-current]){color:var(--foreground)}nav.tabs>a[aria-current],nav.tabs>a[aria-current] small{color:var(--background)!important}nav.tabs>a[aria-current]::before{background:var(--foreground)}} /* Firefox reports both at once. */
+  @media not (forced-colors:active){nav.tabs>a:not([aria-current]){color:var(--foreground)}nav.tabs>a[aria-current],nav.tabs>a[aria-current] small{color:var(--background)!important}nav.tabs>a[aria-current] .dot{border-color:var(--background)}nav.tabs>a[aria-current]::before{background:var(--foreground)}} /* Firefox reports both at once. */
   .btn:not(:disabled,[data-variant=outline]),#nav a[aria-current]{box-shadow:inset 0 0 0 1px currentColor}.btn[data-variant=outline]:not(:disabled),.badge{border-color:currentColor;box-shadow:none}
   .menu>summary>.icon:last-child:not(:first-child){opacity:1}#lyrics .timed [aria-current] span:not(.later){text-decoration:underline 2px;text-underline-offset:6px}
 }

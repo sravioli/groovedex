@@ -77,6 +77,9 @@ groovedex share acoustid
 With a key of Microsoft Translator, the lyrics in the player have the button "Translate". It shows a translation under each
 line. groovedex never writes it to a file.
 
+Choose the language in Settings, under Services. Until you do, it is the language of your browser. The page saves that one the next
+time you save the settings with a key.
+
 Make a Translator resource in Azure with the region "Global", because keys of other regions do not work here. Then:
 
 ```sh

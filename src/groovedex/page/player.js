@@ -2,7 +2,7 @@
 // One player, for songs of the library, replaced files and previews. It stays while the page is redrawn. The last press counts.
 // `key`: what was started, for its button. `compare`: the two songs are an old file and the present one.
 import {html, nothing, render} from './lit.js';
-import {by, clock, cover, player, set, songAt, songsIn, spoken, state} from './state.js';
+import {by, clock, cover, ownLanguage, player, set, songAt, songsIn, spoken, state} from './state.js';
 import {$, art, button, kept, keyed} from './parts.js';
 import {call, draw, fail, getJob, hold, say} from './page.js';
 export function play(key, songs, at = 0, compare = false) { set.player({key, songs, at, compare}); playSong(); }
@@ -113,13 +113,13 @@ function showVolume() {
 export let lyrics = null;
 let frame = 0, reading = 0;
 const lyricsOf = (lines, translated = []) => !lines.length ? html`<p class="muted">This file has no lyrics. “Get lyrics” in <a href="#library/maintenance">Maintenance</a> looks for them.</p>` : lines.map(({at, parts}, i) => {
-  const words = [...parts.map(([from, text]) => html`<span data-from="${from ?? nothing}">${text}</span>`), ...(translated[i] ? [html`<small lang="${state.settings.values.translate_to || ''}">${translated[i]}</small>`] : [])];
+  const words = [...parts.map(([from, text]) => html`<span data-from="${from ?? nothing}">${text}</span>`), ...(translated[i] ? [html`<small lang="${state.settings.values.translate_to || ownLanguage()}">${translated[i]}</small>`] : [])];
   return at === null ? html`<p>${words.length ? words : '\u00a0'}</p>` : html`<button type="button" data-line="${at}" aria-label="${words.length ? nothing : 'No words'}">${words.length ? words : html`<span>♪</span>`}</button>`;
 });
 const lineAt = (lines, now) => lines.findLastIndex(({at}) => at !== null && at <= now);
 export async function showLyrics() {
   const song = player.songs[player.at], mine = lyrics = {lines: null, at: -1}, panel = $('lyrics');
-  const {translator_key: key, translate_to: to} = state.settings.values, words = () => key && to && mine.lines?.some(line => line.parts.length) ? button(mine.translated ? 'Hide the translation' : 'Translate', 'outline', {'data-translate': true}) : nothing;
+  const words = () => state.settings.values.translator_key && mine.lines?.some(line => line.parts.length) ? button(mine.translated ? 'Hide the translation' : 'Translate', 'outline', {'data-translate': true}) : nothing;
   const show = content => render(html`<h1 class="sr-only">${`Lyrics of ${by(song.title, song.artist)}`}</h1>${words()}<div lang="${mine.language ?? nothing}" class="${mine.lines?.some(line => line.at !== null) ? 'timed' : ''}">${content}</div>`, panel);
   panel.hidden = false; $('view').inert = true; reading = 0;
   $('player-lyrics').setAttribute('aria-pressed', true);
@@ -141,7 +141,7 @@ export async function translateLyrics() {
   if (mine.translated) delete mine.translated;
   else {
     let wrong = '';
-    await hold(b, async () => { try { mine.translated = (await call('/api/translate', Object.fromEntries(new URL(mine.url, 'http://127.0.0.1').searchParams))).lines; } catch (error) { wrong = error.message; } });
+    await hold(b, async () => { try { mine.translated = (await call('/api/translate', {...Object.fromEntries(new URL(mine.url, 'http://127.0.0.1').searchParams), ...(state.settings.values.translate_to ? {} : {to: ownLanguage()})})).lines; } catch (error) { wrong = error.message; } });
     if (wrong) return fail(wrong);
     if (lyrics !== mine) return;
   }

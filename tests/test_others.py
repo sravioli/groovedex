@@ -344,6 +344,8 @@ def test_a_translation(place, service, monkeypatch):
         with pytest.raises(ValueError, match="Settings"):
             others.translate(["Hello"])
     assert not service.got
+    config.save_user_settings({"translator_key": KEY, "translate_to": ""})
+    assert others.translate(["Own"], "fr") == ["OWN"] and service.got.pop().path.endswith("&to=fr")  # The language of the browser.
     config.save_user_settings({"translator_key": KEY, "translate_to": "it"})
     before = {path: path.read_bytes() for path in place.tmp.rglob("*") if path.is_file()}
     lines = ["Hello | you", "", "La", " La ", "Bye"]

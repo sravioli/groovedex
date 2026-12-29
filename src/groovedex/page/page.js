@@ -1,8 +1,8 @@
 import {html, nothing, render} from './lit.js';
 import {animate, spring} from './motion.js';
-import {PATHS, RESULTS, answers, arrived, artistOf, asking, broken, busy, by, checked, chosenGroups, disco, done, downloads, edited, fieldSearch, form, front, hurt, importing, isKey, job, lackingGroups, like, list, lost, match, music, names, options, pictures, player, plays, plural, queued, retryOf, rowName, same, sending, set, size, songsIn, starting, state, stuck, ticks, unfolded} from './state.js';
+import {PATHS, RESULTS, answers, arrived, artistOf, asking, broken, busy, by, checked, chosenGroups, disco, done, downloads, edited, fieldSearch, form, front, hurt, importing, isKey, job, lackingGroups, like, list, lost, match, mistakes, music, names, options, ownLanguage, pictures, player, plays, plural, queued, retryOf, rowName, same, sending, set, size, songsIn, starting, state, stuck, ticks, unfolded} from './state.js';
 import {$, LOADING, beBrief, button, empty, head, icon, labelled, waiting, wasCut} from './parts.js';
-import {KEYS, settings} from './settings.js';
+import {KEYS, mistakeIn, settings, tabOf} from './settings.js';
 import {foundOf, playlistsPage} from './playlists.js';
 import {discoverPage} from './discover.js';
 import {AFTER, ENDS, importRows, inboxPage, onTheWay} from './inbox.js';
@@ -246,7 +246,7 @@ export function draw() {
     if (location.hash === '' || location.hash.startsWith('#library')) from = location.hash || '#library';
     if (['#discover', '#discover/lacking'].includes(location.hash)) listed = location.hash;
   }
-  if (state.setup || page === 'settings') { for (const [k, v] of Object.entries({auto: state.settings.auto, ...state.settings.values})) if (!isKey(k) && !(state.setup && ['old', 'keep', 'prefer'].includes(k)) && (form[`set-${k}`] === undefined || moved && !edited.has(`set-${k}`))) form[`set-${k}`] = v; }
+  if (state.setup || page === 'settings') { for (const [k, v] of Object.entries({auto: state.settings.auto, ...state.settings.values})) if (!isKey(k) && !(state.setup && ['old', 'keep', 'prefer'].includes(k)) && (form[`set-${k}`] === undefined || moved && !edited.has(`set-${k}`))) form[`set-${k}`] = k === 'translate_to' ? v || ownLanguage() : v; }
   form.group ??= keptGroup() || 'artist'; form.which ??= 'all';
   if (!state.setup) askFacts(page, rest);
   const deeper = /^#(album|rematch|match)\b/.test(place) || ofArtist(place) && !ofArtist(location.hash), top = moved && deeper && seen[location.hash || '#library'] || 0;
@@ -254,7 +254,7 @@ export function draw() {
   if (moved || words !== sought) rows = top ? Infinity : 30; // A search too shows its first rows at once.
   sought = words;
   beBrief(rows);
-  const content = state.setup ? settingsNow().setup() : pages[page](rest), grid = takeAlbums();
+  const content = state.setup ? settingsNow().setup(page === 'settings' && rest) : pages[page](rest), grid = takeAlbums();
   const chosen = () => $('view').querySelector('nav.tabs [aria-current]'), tab = moved ? chosen() : null, bar = tab?.parentElement.ariaLabel, was = spot(tab);
   const before = places();
   before.order = moved && deeper ? [] : orderShown();
@@ -417,7 +417,7 @@ async function load() {
     if (mine !== loads) return true;
     now.looking ??= []; // An older groovedex does not send them.
     if (state?.setup && !now.setup) { // It has a library now, from here or from a terminal.
-      Object.keys(form).filter(name => name.startsWith('set-')).forEach(name => { delete form[name]; edited.delete(name); });
+      Object.keys(form).filter(name => name.startsWith('set-')).forEach(name => { delete form[name]; edited.delete(name); delete mistakes[name]; });
       place = '#setup';
       location.hash = now.sources.length ? '#inbox' : '#library';
     }
@@ -603,7 +603,22 @@ async function getAlbums() {
   for (const request of refused) mine.chosen.add(request.albums[0]);
   if (refused.length) draw();
 }
+// Beside its field, which may be on another tab or in a closed part of the setup.
+function tellMistake(name, words) {
+  const id = `set-${name}`, there = document.activeElement?.id === id;
+  mistakes[id] = words;
+  if (!state.setup) location.hash = ['#settings', tabOf(name)].filter(Boolean).join('/');
+  draw();
+  const field = $(id);
+  if (!field) { delete mistakes[id]; return fail(words); } // The setup has only some of the fields.
+  const fold = field.closest('details');
+  if (fold) fold.open = true;
+  field.focus({preventScroll: true}); field.scrollIntoView({block: 'center'});
+  if (there) { $('alarm').textContent = ''; $('alarm').textContent = words; } // Else a screen reader says it with the field.
+}
+const forgetMistakes = () => { for (const id in mistakes) delete mistakes[id]; };
 async function saveSettings(values) {
+  forgetMistakes();
   const save = document.querySelector('#settings button:not([type])');
   if (save) { save.disabled = true; save.ariaBusy = 'true'; }
   try {
@@ -611,7 +626,7 @@ async function saveSettings(values) {
     Object.keys(values).forEach(k => { delete form[`set-${k}`]; edited.delete(`set-${k}`); }); // Not what was typed in other fields.
     shown = ''; // The fields go back to what is saved.
     await load(); say('Settings saved');
-  } catch (error) { await load(); fail(error.message); } // All but the automatic import may be saved.
+  } catch (error) { await load(); const mistake = mistakeIn(error.message); if (mistake) tellMistake(...mistake); else fail(error.message); } // All but the automatic import may be saved.
   finally { if (save) { save.disabled = false; save.ariaBusy = null; } }
 }
 // A button that is off loses the focus: give it back, unless the person went on.
@@ -683,7 +698,7 @@ document.addEventListener('click', async event => {
   else if ('done' in d) { closed = true; drawJob(job); }
   else if ('undo' in d) { closeNotice(); undoing?.(); }
   else if ('hush' in d) closeNotice();
-  else if ('refresh' in d) hold(b, async () => { if (await load()) say('The list is up to date'); });
+  else if ('refresh' in d) hold(b, async () => { if (await load()) say(d.refresh !== 'programs' ? 'The list is up to date' : state.programs.length ? `Still missing: ${state.programs.map(({name}) => name).join(', ')}` : 'All programs are installed'); });
   else if ('options' in d) { await openOptions(); draw(); }
   else if (d.copy) { try { await navigator.clipboard.writeText(d.copy); say(d.said); } catch { fail('The browser did not allow copying'); } }
   else if (d.clear) { form[d.clear] = ''; draw(); $(d.clear)?.focus(); }
@@ -807,7 +822,7 @@ document.addEventListener('click', async event => {
   else if ('discard' in d) {
     const typed = [...edited].map(id => [id, form[id]]);
     for (const [id] of typed) delete form[id];
-    edited.clear(); draw();
+    edited.clear(); forgetMistakes(); draw();
     say('Changes discarded', () => { for (const [id, value] of typed) { form[id] = value; edited.add(id); } draw(); });
   }
   else if (d.forget) { const [name, about] = KEYS[d.forget]; if (await sure(`Delete the ${name}?`, about, 'Delete', 'danger')) saveSettings({[d.forget]: ''}); }
@@ -827,8 +842,10 @@ document.addEventListener('submit', async event => {
   else if (f.id === 'research') loadMatches(match.folders, match.library);
   else if (f.id === 'settings') {
     const values = options('set');
-    if (!values.library?.trim()) { location.hash = '#settings'; return fail('Enter the library folder.'); } // Its field may be on another tab.
+    if (!values.library?.trim()) return tellMistake('library', 'Enter the library folder');
     for (const name of Object.keys(values)) if (isKey(name) && !values[name]) delete values[name]; // Empty: keep the saved one.
+    // The language that the page chose is saved once there is a key for it.
+    if (!edited.has('set-translate_to') && ![values.translator_key, state.settings.values.translator_key, state.settings.values.translate_to].some(Boolean)) delete values.translate_to;
     saveSettings(values);
   }
   else if (f.dataset.tool === 'playlist') $('csv').click();
@@ -898,7 +915,9 @@ document.addEventListener('input', event => {
   if (input.id.startsWith('look-')) return looks.set(input.id.slice(5), input.value);
   form[input.id] = input.type === 'checkbox' ? input.checked : input.value;
   if (input.id === 'group') keptGroup(input.value);
-  if (input.id.startsWith('set-') && !edited.has(input.id)) { edited.add(input.id); draw(); }
+  // The button of the setup names the page that opens: it depends on the source folders.
+  if (input.id.startsWith('set-') && (!edited.has(input.id) || mistakes[input.id] || state.setup && input.id === 'set-source')) { edited.add(input.id); delete mistakes[input.id]; draw(); }
+  if (input.id === 'set-server') delete mistakes['set-server_url']; // Each kind has its own form of address.
   if (['group', 'which', 'kind', 'set-server'].includes(input.id)) { input.blur(); draw(); $(input.id).focus(); }
   else if (['find', 'inbox', 'lack'].includes(input.id)) { clearTimeout(typing); tellFound(); if (event.isComposing) return; if (input.id === 'find' && fieldSearch()) typing = setTimeout(draw, 120); else draw(); toResults(input); } // Only a search with a field asks groovedex.
   // These two exclude each other.
@@ -911,6 +930,7 @@ document.addEventListener('error', event => {
 }, true);
 document.addEventListener('error', event => { if (event.target.tagName === 'IMG' && event.target.closest('.art')) { lost.add(event.target.getAttribute('src')); event.target.hidden = true; } }, true);
 addEventListener('hashchange', () => { hideLyrics(); document.querySelectorAll('dialog[open]').forEach(box => box.close()); go(place, location.hash || '#library'); loadDownloads(); });
+addEventListener('beforeunload', event => { if (edited.size) event.preventDefault(); });
 addEventListener('focus', () => { if (state && !busy()) load(); });
 document.addEventListener('keydown', event => {
   if (event.key === 'Escape' && lyrics && !document.querySelector('dialog[open]')) hideLyrics();

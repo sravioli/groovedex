@@ -330,9 +330,9 @@ def concert(link: str) -> tuple[str, list[Wanted]]:
 TRANSLATOR = "https://api.cognitive.microsofttranslator.com/translate"
 
 
-def translate(lines: list[str]) -> list[str]:
-    """The lines in the language of the settings, as many as before. It gets the lyrics and the key. The answer is in no file."""
-    key, language = user_setting("translator_key"), user_setting("translate_to")
+def translate(lines: list[str], other: str = "") -> list[str]:
+    """The lines in the language of the settings, or in `other` if they have none, as many as before. It gets the lyrics and the key. The answer is in no file."""
+    key, language = user_setting("translator_key"), user_setting("translate_to") or other
     if not key or not language:
         raise ValueError("add the key and the language for translations in Settings first")
     texts = tuple(dict.fromkeys(line.strip() for line in lines if line.strip()))
