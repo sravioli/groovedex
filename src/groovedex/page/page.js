@@ -11,7 +11,7 @@ import {found, libraryPage, takeAlbums, ticked} from './library.js';
 import {afterFrame, discard, groupsShown, orderShown, showGrid} from './grid.js';
 import {albumPage} from './album.js';
 import {choosingCover, drawEdit, drawSongs, drawTags, editing, openCovers, openEdit, openOptions, openProblems, openScans, openSongs, openSpectrum, openTags, openWords, setImport, sure, troubled} from './boxes.js';
-import {closePlayer, hearFolder, hearPlaylist, hideLyrics, listen, lyrics, nextSong, play, showLyrics, singFrom, songBefore, switchFile, togglePlay, translateLyrics} from './player.js';
+import {backToLine, closePlayer, hearFolder, hearPlaylist, hideLyrics, keptVolume, listen, lyrics, nextSong, play, showLyrics, singFrom, songBefore, switchFile, togglePlay, translateLyrics} from './player.js';
 // The rules: DESIGN.md for look, icons, buttons and motion, UI.md for code, speed and accessibility.
 
 let asked = false;
@@ -702,7 +702,11 @@ document.addEventListener('click', async event => {
   else if ('options' in d) { await openOptions(); draw(); }
   else if (d.copy) { try { await navigator.clipboard.writeText(d.copy); say(d.said); } catch { fail('The browser did not allow copying'); } }
   else if (d.clear) { form[d.clear] = ''; draw(); $(d.clear)?.focus(); }
-  else if (d.search) { form.find = d.search; form.kind = ''; location.hash = '#library'; }
+  else if (d.search) {
+    form.find = d.search; form.kind = '';
+    if (location.hash === '#library') { hideLyrics(); draw(); toResults($('find')); } // From the player: the page may be there already.
+    else location.hash = '#library';
+  }
   else if ('shuffle' in d) { if (player?.key === 'shuffle') closePlayer(); else { const songs = shuffled(); if (songs.length) play('shuffle', songs); else say('There is nothing to play'); } }
   else if ('savelist' in d) run({tool: 'search', query: fieldSearch()});
   else if (d.alltags) openTags(d.alltags, d.song);
@@ -784,6 +788,8 @@ document.addEventListener('click', async event => {
   else if ('toggleplay' in d) togglePlay();
   else if ('mute' in d) $('audio').muted = !$('audio').muted;
   else if ('translate' in d) translateLyrics();
+  else if ('backtoline' in d) backToLine();
+  else if ('lyricsagain' in d) showLyrics(true);
   else if ('lyrics' in d) { if (lyrics) hideLyrics(); else { showLyrics(); if (typed) $('lyrics').focus(); } }
   else if (d.line) singFrom(Number(d.line));
   else if ('closeplayer' in d) closePlayer();
@@ -908,7 +914,7 @@ document.addEventListener('input', event => {
   const input = event.target;
   if (!input.id || input.type === 'file') return;
   if (input.id === 'player-at') { $('audio').currentTime = Number(input.value); return; }
-  if (input.id === 'player-volume') { $('audio').muted = false; $('audio').volume = input.value / 100; return; }
+  if (input.id === 'player-volume') { $('audio').muted = false; $('audio').volume = input.value / 100; keptVolume(input.value / 100); return; }
   if (input.id === 'edition') { drawSongs(Number(input.value)); return $('edition').focus(); }
   if (input.id === 'edit-song') { editing.song = input.value; drawEdit(); return $('edit-song').focus(); }
   if (input.id === 'tag-song') { drawTags(Number(input.value)); return $('tag-song').focus(); }
@@ -933,7 +939,7 @@ addEventListener('hashchange', () => { hideLyrics(); document.querySelectorAll('
 addEventListener('beforeunload', event => { if (edited.size) event.preventDefault(); });
 addEventListener('focus', () => { if (state && !busy()) load(); });
 document.addEventListener('keydown', event => {
-  if (event.key === 'Escape' && lyrics && !document.querySelector('dialog[open]')) hideLyrics();
+  if (event.key === 'Escape' && lyrics && !document.querySelector('dialog[open],#volume:popover-open')) hideLyrics();
   const step = event.target.id === 'player-at' && {ArrowLeft: -5, ArrowRight: 5}[event.key]; // By seconds a song is long.
   if (step) { event.preventDefault(); $('audio').currentTime = Math.max(0, $('audio').currentTime + step); }
 });

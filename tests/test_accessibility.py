@@ -913,7 +913,7 @@ PLAYER = """
     const audio = document.getElementById('audio'), box = document.getElementById('player'), at = id => document.getElementById(id), did = [], seen = [];
     Object.assign(audio, {paused: true, currentTime: 0, play: async () => { audio.paused = false; did.push('play'); }, pause: () => { audio.paused = true; did.push('pause'); }, load: () => did.push('load'),
                           removeAttribute: name => { delete audio[name]; }});
-    const look = () => seen.push([box.hidden, audio.src, `${at('player-song').textContent} by ${at('player-artist').textContent}`, at('player-about').textContent, at('player-next').disabled, at('player-switch').hidden]);
+    const look = () => seen.push([box.hidden, audio.src, `${at('player-song').textContent} by ${at('player-artist').innerHTML.replace(/<span class=.*?<.span>|<.*?>/g, '')}`, at('player-about').textContent, at('player-next').disabled, at('player-switch').hidden]);
     const first = state.albums[0], old = state.replaced[0], both = () => play('compare x', [oldSong(old.files[0], old), songAt('Song 1', 'Muse', '24/96', 'id=31')], 0, true);
 """
 
@@ -923,11 +923,11 @@ HEARD = "const said = []; Object.defineProperty(document.getElementById('live'),
 
 def test_the_player_of_an_album():
     seen, said, did, alive = page(HEARD + PLAYER + """
-        play('album 1', songsIn(first)); look(); nextSong(); look(); const alive = !!player; nextSong(); look();
-        return [seen, said, did, [alive, !!player]];""")
+        play('album 1', songsIn(first)); look(); nextSong(); look(); nextSong(); songEnded(); look();
+        return [seen, said, did, [player.at, audio.currentTime]];""")
     assert seen[0] == [False, "/audio?id=11", "Uno by Muse", "16/44.1", False, True] and seen[1][:5] == [False, "/audio?id=12", "Two by Muse", "16/44.1", True]
-    assert seen[2][:2] == [True, None] and alive == [True, False]
-    assert said == ["Playing: Uno by Muse, 16/44.1", "Playing: Two by Muse, 16/44.1"] and did == ["play", "play", "pause", "load"]  # load: its connection ends.
+    assert seen[2] == seen[1] and alive == [1, 0]  # After the last song it stays, at the start of that song.
+    assert said == ["Playing: Uno by Muse, 16/44.1", "Playing: Two by Muse, 16/44.1"] and did == ["play", "play", "pause"]
 
 
 def test_stop_is_on_the_song_that_plays():
@@ -959,13 +959,18 @@ def test_previews_share_the_player():
 
 def test_a_song_that_cannot_be_played():
     code = PLAYER + """
-        fetch = async () => ({ok: true, json: async () => state.job});
-        play('album 1', songsIn(first)); await cannotPlay(); look(); const told = at('notice').innerHTML || said.at(-1);
-        fetch = async () => { throw new Error(); }; const before = said.length;
-        play('album 1', songsIn(first)); await cannotPlay(); return [seen, told, said.slice(before)];"""
-    seen, told, later = page(HEARD + code)
-    assert seen[0][0] and "“Uno” cannot be played" in told  # And the next song does not begin.
-    assert not any("cannot be played" in text for text in later)  # groovedex is gone, not the song.
+        fetch = async () => ({ok: true, json: async () => state.job}); audio.currentTime = 0; const told = () => at('notice').innerHTML, at_ = () => player && player.at;
+        const album = [...songsIn(first), ...songsIn(state.albums[1])]; play('x', album, 1); await cannotPlay(); const next = [at_(), told()]; canPlay(); next.push(told());
+        songBefore(); const skipped = at_(); play('x', album, 2); songBefore(); await cannotPlay(); const before = at_(); await cannotPlay(); const start = at_(); canPlay();
+        play('', [album[0]]); await cannotPlay(); const single = [at_(), told()]; both(); await cannotPlay(); const compared = [at_(), told()];
+        const spoken = []; Object.defineProperty(at('alarm'), 'textContent', {set: text => { if (text) spoken.push(text); }}); let tries = 0; play('x', Array.from({length: 1000}, () => album[0])); while (player) { tries++; await cannotPlay(); } const all = [tries, spoken.splice(0)];
+        fetch = async () => { throw new Error(); }; play('x', album); await cannotPlay(); return [next, skipped, before, start, single, compared, all, at_(), spoken];"""
+    (at, silent, told), skipped, before, start, single, compared, (tries, spoken), gone, later = page(code)
+    assert at == 2 and not silent and "“Two” cannot be played" in told  # Told once the next one plays.
+    assert skipped == 0 and (before, start) == (0, 2)  # "Previous" goes on backwards past a broken song. With none left there, forwards.
+    assert single[0] is None and "“Uno” cannot be played" in single[1] and compared[0] is None and "“Song 1” cannot be played" in compared[1]
+    assert tries == 5 and len(spoken) == 1 and "files are gone" in spoken[0]
+    assert gone is None and later == []  # groovedex is gone, not the song: the page says so.
 
 
 def test_the_focus_stays_with_the_player():
@@ -1005,6 +1010,28 @@ def test_the_player_shows_the_album():
     assert first[:3] == ["Showbiz", "#album/1", "#album/1"] and 'src="/cover?id=1"' in first[3]
     assert low[:3] == ["", None, None] and "<img" not in low[3]  # A preview is of no album here.
     assert compared[:2] == ["Showbiz", "#album/1"]  # The album of the file that took its place.
+
+
+def test_the_player_leads_to_the_album_and_the_artist():
+    code = PLAYER + """const where = () => [at('player-artist').innerHTML, at('player-art').innerHTML];
+        play('album 1', songsIn(first)); const own = where(); first.songs[1].artist = 'Guest'; play('album 1', songsIn(first), 1); const guest = where();
+        play('', [{title: 'Days', artist: 'Low', quality: 'Preview', url: 'https://x.dzcdn.net/1'}]); return [own, guest, where()];"""
+    own, guest, low = page(code)
+    assert 'data-search="albumartist:&#34;Muse&#34;"' in own[0] and Names(own[0]).found == ["Muse: all albums"] and 'href="#album/1"' in own[1]
+    assert 'data-search="artist:&#34;Guest&#34;"' in guest[0] and Names(guest[0]).found == ["Guest: all songs"]  # No album is theirs.
+    assert "<button" not in low[0] and "<a" not in low[1]
+
+
+def test_the_computer_knows_what_plays():
+    code = PLAYER + """
+        const session = {setActionHandler: (name, does) => { keys[name] = does; }, setPositionState: now => { times.push(now ?? null); }}, keys = {}, times = [], have = () => [session.metadata, Object.keys(keys).filter(name => keys[name])];
+        globalThis.MediaMetadata = function (all) { Object.assign(this, all); }; globalThis.navigator = {mediaSession: session};
+        play('album 1', songsIn(first)); const one = have(); audio.duration = 100; audio.currentTime = 200; tellPosition(); keys.nexttrack(); const two = have();
+        keys.pause(); const paused = audio.paused; keys.play(); const on = !audio.paused; audio.currentTime = 1; keys.previoustrack(); const back = player.at; closePlayer(); return [one, two, [paused, on, back], have(), times];"""
+    one, two, pressed, closed, times = page(code)
+    assert one == [{"title": "Uno", "artist": "Muse", "album": "Showbiz", "artwork": [{"src": "/cover?id=1"}]}, ["play", "pause", "previoustrack", "nexttrack"]]
+    assert two[0]["title"] == "Two" and "nexttrack" not in two[1] and pressed == [True, True, 0]
+    assert closed == [None, []] and times == [{"duration": 100, "position": 100}, None]
 
 
 def test_a_checked_playlist():
@@ -1093,7 +1120,7 @@ def test_the_lyrics_follow_the_song():
         const text = all => written(lyricsOf(all)); return [text(lines), [0, 2, 5.9, 6, 99].map(now => lineAt(lines, now)), text([{{at: null, parts: [[null, 'One']]}}, {{at: null, parts: []}}]), text([])];""")
     assert at == [-1, 1, 1, 2, 3]
     assert Names(html).found == ["First line", "No words", "Last"] and html.count("data-line=") == 3 and "<b>" not in html
-    assert 'data-from="2.5"' in html and "<button" not in plain and "Get lyrics" in none
+    assert 'data-from="2.5"' in html and "<button" not in plain and "Get lyrics" in none and 'data-card="lyrics"' in none
 
 
 def test_the_lyrics_belong_to_the_song_that_plays():
@@ -1131,6 +1158,8 @@ def test_the_buttons_of_the_player_have_names():
     html = (ui.PAGE / "index.html").read_text()
     player = re.search(r'<section id="player".*?</section>', html, re.DOTALL)[0]
     assert all(Names(player).found) and {"Previous song", "Next song", "Lyrics", "Close the player"} <= set(Names(player).found)
+    icons = re.findall(r'<button [^>]*data-size="icon"[^>]*>', player)
+    assert len(icons) == 6 and all(re.search(r'aria-label="([^"]*)" title="\1"', one) for one in icons if "toggleplay" not in one)  # The pointer shows the name.
     assert re.findall(r'type="range"[^>]*aria-label="(\w+)"', player) == ["Position", "Volume"] and 'id="lyrics"' in html
 
 

@@ -68,12 +68,17 @@ MANY["/api/downloads"] |= {"m0": made.download("x", "failed"), "m1": made.downlo
 MANY["/api/state"] = FULL["/api/state"] | {"playlists": [*made.STATE["playlists"], *({"name": f"{WORDS[at % 4]} {at}", "kind": "smart", "rule": "", "songs": at * 7 + 1, "when": 1e9} for at in range(30))],
     "files": [{"name": name, "when": 1.7e9} for name in ("Trip - missing.csv", "Trip - missing.m3u8", "Trip - missing.txt", "Trip.csv", "a.m3u8")], "results": STATE["results"] | {"lacking": {"when": 1.7e9, "albums": [
     {"id": made.ID.format(at + 600), "title": f"{WORDS[at % 4]} {at}", "kind": "Albums", "date": "1999-01", "artist": f"Artist {at // 6:03}", "artist_id": made.ID.format(at // 6 + 300)} for at in range(90)]}}}
+# Forty lines with times and a translation, a song without lyrics, and one whose lyrics cannot be read.
+SUNG = SEVERAL | {"/api/lyrics": {"language": "eng", "lines": [{"at": at * 4, "parts": [[at * 4, "In the middle of the night "], [at * 4 + 2, "I go walking in my sleep" if at % 5 else "through the valley of fear to a river so deep"]]} for at in range(40)]},
+                  "/api/translate": {"lines": ["Nel mezzo della notte cammino nel sonno"] * 40}}
+NO_LYRICS = SEVERAL | {"/api/lyrics": {"lines": [], "language": ""}}
+NOT_READ = SEVERAL | {"/api/lyrics": "The file is gone"}
 SILENT = ANSWERS | {"/api/discography": "MusicBrainz does not answer.", "/api/artists": "MusicBrainz does not answer."}
 ARTIST = f"#discover/{SOMEBODY['id']}/Albums"
 EMPTY = ANSWERS | {"/api/state": STATE | {"albums": [], "suspects": [], "wanted": [], "waiting": [], "looking": [], "hidden": [], "hiddenDownloads": [], "replaced": [], "imports": [], "duplicates": [], "left": [], "results": {}, "playlists": [], "files": [], "found": False,
                                               "sources": [{"path": "/<i>gone", "found": False}], "settings": STATE["settings"] | {"values": VALUES | {"slskd_key": False, "listenbrainz_user": "", "setlist_key": False}}},
                    "/api/downloads": {}, "/api/discover": made.MUSIC | {"looked": 0, "asked": False, "releases": [], "artists": [], "saved": [], "hidden": []}, "/api/playlist": "It is <gone>", "/api/imported": []}
-SERVERS = {"idle": ANSWERS, "busy": BUSY, "failed": FAILED, "new": NEW, "ready": READY, "refused": REFUSED, "empty": EMPTY, "long": SEVERAL, "full": FULL, "choices": CHOICES, "no answer": NO_ANSWER, "many": MANY, "silent": SILENT, "broken": ANSWERS | {"/api/state": "It is <broken>"}}
+SERVERS = {"idle": ANSWERS, "busy": BUSY, "failed": FAILED, "new": NEW, "ready": READY, "refused": REFUSED, "empty": EMPTY, "long": SEVERAL, "full": FULL, "choices": CHOICES, "no answer": NO_ANSWER, "many": MANY, "sung": SUNG, "no lyrics": NO_LYRICS, "not read": NOT_READ, "silent": SILENT, "broken": ANSWERS | {"/api/state": "It is <broken>"}}
 
 
 def press(selector: str) -> str:
@@ -86,6 +91,9 @@ def write(field: str, text: str) -> str:
 
 FORGET = "Storage.prototype.setItem = () => {};"  # The scenes share a browser: the others keep their order.
 PLAY = press("[data-playalbum][data-at]")
+LYRICS = press('[data-playalbum][data-at="1"]') + press("[data-lyrics]")
+SEEK = "const audio = document.getElementById('audio'); audio.currentTime = 62; audio.dispatchEvent(new Event('timeupdate')); audio.dispatchEvent(new Event('seeked')); await wait(200);"
+SCROLL = "{ const panel = document.getElementById('lyrics'); panel.dispatchEvent(new WheelEvent('wheel', {deltaY: 900})); panel.scrollTo(0, 1500); await wait(200); }"
 # Name: [server, address, what is done there].
 SCENES = {
     **{f"{server} {address or 'library'}".replace("/", " "): [server, f"#{address or 'library'}", ""] for server in ("idle", "busy", "empty") for address in (
@@ -110,5 +118,7 @@ SCENES = {
     "covers": ["idle", "#album/1", press("[data-covers]")], "tags": ["idle", "#album/1", "await wait(200);" + press("[data-alltags]")], "scans": ["idle", "#album/1", press("[data-scans]")], "long album": ["long", "#album/1", ""], "suspect songs": ["long", "#album/1", press("[data-unfold^=suspects]") + press("[data-unfold^=credits]")], "album gone": ["idle", "#album/99", ""],
     "song menu": ["idle", "#album/1", press(".songs .marks:last-child summary")], "song lyrics": ["idle", "#album/1", press("[data-words]") + "await wait(200);"], "song spectrum": ["idle", "#album/1", press("[data-seesong]")], "spectrum": ["idle", "#library/attention", press("[data-spectrum]")],
     "songs": ["idle", f"#discover/{made.ID.format(9)}/Albums", press("[data-group]")], "player": ["idle", "#album/1", PLAY], "lyrics": ["idle", "#album/1", PLAY + press("[data-lyrics]")],
+    "long player": ["long", "#album/1", press('[data-playalbum][data-at="1"]')], "comparing": ["idle", "#inbox/replaced", press("[data-unfold]") + press("[data-both]")], "long lyrics": ["sung", "#album/1", LYRICS + SEEK], "lyrics translated": ["sung", "#album/1", LYRICS + SEEK + press("[data-translate]")],
+    "lyrics away": ["sung", "#album/1", LYRICS + SEEK + SCROLL], "no lyrics": ["no lyrics", "#album/1", LYRICS], "lyrics not read": ["not read", "#album/1", LYRICS],
     "unsaved during a task": ["busy", "#settings/services", write("set-slskd_url", "http://nas:5030")], "wrong setting": ["refused", "#settings", write("set-slskd_url", "nas").replace("await until", "location.hash = '#settings/services'; await until", 1) + "location.hash = '#settings'; await wait(200);" + press(".save .btn:last-child") + "await wait(300);"],
     "missing programs": ["refused", "#settings", ""], "setup": ["new", "#library", ""], "setup ready": ["ready", "#library", ""], "setup typed": ["ready", "#library", write("set-library", "/home/you/Music")], "setup open": ["ready", "#library", "document.querySelectorAll('.part').forEach(part => { part.open = true; }); await wait(300);"], "setup accessibility": ["ready", "#settings/accessibility", ""], "cannot be read": ["broken", "#library", ""], "not running": ["idle", "#library", "fetch = async () => { throw Error(); }; dispatchEvent(new Event('focus')); await wait(200);"]}

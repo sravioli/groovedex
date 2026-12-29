@@ -41,16 +41,16 @@ window.measure = (() => {
       // The label of a tick box can be pressed too. A link in the middle of a sentence may be as high as its line.
       const sentence = getComputedStyle(el).display === 'inline' && says(el.parentElement), wide = getComputedStyle(el, '::after'), row = wide.content !== 'none' && wide.position === 'absolute' && wide.inset === '0px' && el.offsetParent; // Such as a row that can be pressed anywhere.
       const box = (el.matches('[type=checkbox],[type=radio],[type=file]') && el.closest('label') || row || el).getBoundingClientRect();
-      if (el.id === 'player-album' && least > 24) return []; // The song above it leads to the same place.
+      if (el.closest('.whose') && least > 24) return []; // The song above lies over them: one target, for the album. The way to the artist is on its page.
       return !sentence && Math.min(box.width, box.height) < least - .5 ? [`${text(el)} ${Math.round(box.width)}x${Math.round(box.height)}`] : []; }),
-    wide: () => { const clipped = el => [...up(el.parentElement)].some(one => getComputedStyle(one).overflowX !== 'visible');
+    wide: () => { const cuts = el => getComputedStyle(el).overflowX !== 'visible', clipped = el => [...up(el.parentElement)].some(cuts);
       // The text too: a long address runs out of its box. What is fixed does not make the page wider.
-      const range = document.createRange(), right = el => Math.max(el.getBoundingClientRect().right, ...[...el.childNodes].filter(node => node.nodeType === 3 && node.data.trim()).map(node => { range.selectNodeContents(node); return range.getBoundingClientRect().right; }));
+      const range = document.createRange(), right = el => Math.max(el.getBoundingClientRect().right, ...(cuts(el) ? [] : [...el.childNodes].filter(node => node.nodeType === 3 && node.data.trim()).map(node => { range.selectNodeContents(node); return range.getBoundingClientRect().right; })));
       return [...document.documentElement.scrollWidth > innerWidth ? [`page ${document.documentElement.scrollWidth}`] : [], ...all().filter(el => right(el) > innerWidth + 1 && !clipped(el)).map(text)]; },
     // How much of the window the bars cover that stay in place.
     bars: () => { const high = all().filter(el => getComputedStyle(el).position === 'fixed' && !el.matches('dialog,#notice,#lyrics,#skip,.menu *')).reduce((sum, el) => sum + el.offsetHeight, 0); return high > innerHeight * .42 ? [`${high} of ${innerHeight}`] : []; },
     // Text that its own box or one around it cuts off, without a way to scroll there.
-    cut: () => all().filter(el => says(el) && !el.matches('select,.art *')).flatMap(el => { const range = document.createRange(); range.selectNodeContents(el); const mine = range.getBoundingClientRect();
+    cut: () => all().filter(el => says(el) && !el.matches('select,.art *,#player-song,.whose *')) /* Its names are cut on purpose: the page of the album has them whole. */.flatMap(el => { const range = document.createRange(); range.selectNodeContents(el); const mine = range.getBoundingClientRect();
       for (const one of up(el)) { const style = getComputedStyle(one), box = one.getBoundingClientRect(); if (style.position === 'fixed' && one !== el) break;
         const x = ['hidden', 'clip'].includes(style.overflowX), y = ['hidden', 'clip'].includes(style.overflowY); if (one.matches('html,body')) break;
         if (/auto|scroll/.test(style.overflowX + style.overflowY)) break;
@@ -59,7 +59,7 @@ window.measure = (() => {
       return lines > 2 && Math.max(...words.map(one => one.width)) < 2.5 * parseFloat(getComputedStyle(el).fontSize) ? [`${text(el)} squeezed`] : []; }),
     // Texts that lie on each other. What floats above the page (a menu, the bar of a phone) may cover it.
     over: () => { const layer = el => [...up(el)].find(one => /fixed|sticky/.test(getComputedStyle(one).position) || one.matches('.menu>div')), found = [];
-      const boxes = all().filter(el => says(el) && !el.matches('select,.number *')).flatMap(el => [...el.childNodes].filter(node => node.nodeType === 3 && node.data.trim()).flatMap(node => { const range = document.createRange(); range.selectNodeContents(node); return [...range.getClientRects()].map(box => ({el, box, on: layer(el)})); })).sort((a, b) => a.box.top - b.box.top);
+      const boxes = all().filter(el => says(el) && !el.matches('select,.number *')).flatMap(el => [...el.childNodes].filter(node => node.nodeType === 3 && node.data.trim()).flatMap(node => { const range = document.createRange(); range.selectNodeContents(node); const edge = getComputedStyle(el).overflowX === 'hidden' ? el.getBoundingClientRect() : {right: Infinity, bottom: Infinity}; /* What is cut off covers nothing. */ return [...range.getClientRects()].filter(box => box.top < edge.bottom).map(box => ({el, box: {top: box.top, left: box.left, bottom: Math.min(box.bottom, edge.bottom), right: Math.min(box.right, edge.right)}, on: layer(el)})); })).sort((a, b) => a.box.top - b.box.top);
       for (const [at, a] of boxes.entries()) for (let next = at + 1; next < boxes.length && boxes[next].box.top < a.box.bottom - 4; next++) { const b = boxes[next]; if (a.el !== b.el && a.on === b.on && Math.min(a.box.right, b.box.right) - Math.max(a.box.left, b.box.left) > 2 && Math.min(a.box.bottom, b.box.bottom) - b.box.top > 4) found.push(`${text(a.el)} on ${text(b.el)}`); }
       return [...new Set(found)]; },
     outline: () => { const seen = [...document.querySelectorAll('h1,h2,h3,h4')].filter(el => el.checkVisibility() && !el.closest('dialog,[inert],[data-away]')), levels = seen.map(el => +el.tagName[1]), main = [...document.querySelectorAll('main,[role=main]')].filter(el => el.checkVisibility() && !el.inert);

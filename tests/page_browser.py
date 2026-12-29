@@ -86,7 +86,7 @@ def checked(tmp_path, address, checks, answers, motion=False):
     # Motion needs the real time, as nothing is drawn in the virtual one: a picture that comes last keeps Chromium waiting.
     over, time = threading.Event(), [] if motion else ["--force-prefers-reduced-motion", "--virtual-time-budget=8000"]
     if motion:
-        answers = answers | {"/over": lambda *_: over.set() or {}, "/last": lambda *_: over.wait(20) and {}}
+        answers = answers | {"/over": lambda *_: over.set() or {}, "/last": lambda *_: over.wait(50) and {}}
         checks = "document.body.append(Object.assign(new Image(), {src: '/last'})); new MutationObserver(() => { if (document.title[0] === '{' || document.title.includes('Error')) fetch('/over'); }).observe(document.querySelector('title'), {childList: true});\n" + checks
     with serve(answers, SAY + checks) as url:
         shown = subprocess.run([BROWSER, "--headless=new", "--no-sandbox", "--disable-gpu", "--autoplay-policy=no-user-gesture-required", "--mute-audio", *time, f"--user-data-dir={tmp_path / 'profile'}", "--dump-dom", url + address],

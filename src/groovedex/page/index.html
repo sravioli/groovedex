@@ -109,12 +109,12 @@
 <div id="side">
   <nav id="nav" aria-label="Sections"></nav>
   <section id="player" aria-label="Player" hidden>
-    <div class="song"><div id="player-art"></div><div><a id="player-song"></a><span class="muted"><span id="player-artist"></span><a id="player-album"></a></span></div></div>
+    <div class="song"><div id="player-art"></div><div><a id="player-song"></a><span class="muted whose"><span id="player-artist"></span><a id="player-album"></a></span><span class="muted" id="player-which"></span></div></div>
     <div class="steer">
       <div class="keys">
-        <button type="button" class="btn" data-variant="ghost" data-size="icon" id="player-before" data-songbefore aria-label="Previous song"><svg class="icon" aria-hidden="true"><use href="#i-before"/></svg></button>
+        <button type="button" class="btn" data-variant="ghost" data-size="icon" id="player-before" data-songbefore aria-label="Previous song" title="Previous song"><svg class="icon" aria-hidden="true"><use href="#i-before"/></svg></button>
         <button type="button" class="btn" data-size="icon" id="player-toggle" data-toggleplay aria-label="Pause"><svg class="icon" aria-hidden="true"><use href="#i-play"/></svg><svg class="icon" aria-hidden="true"><use href="#i-pause"/></svg></button>
-        <button type="button" class="btn" data-variant="ghost" data-size="icon" id="player-next" data-nextsong aria-label="Next song"><svg class="icon" aria-hidden="true"><use href="#i-next"/></svg></button>
+        <button type="button" class="btn" data-variant="ghost" data-size="icon" id="player-next" data-nextsong aria-label="Next song" title="Next song"><svg class="icon" aria-hidden="true"><use href="#i-next"/></svg></button>
       </div>
       <div class="time"><span id="player-now">0:00</span><input type="range" class="input" id="player-at" min="0" max="0" value="0" style="--slider-value:0%" autocomplete="off" aria-label="Position"><span id="player-long">0:00</span></div>
     </div>
@@ -122,9 +122,12 @@
       <span class="muted" id="player-about"></span>
       <button type="button" class="btn" data-variant="outline" id="player-switch" data-switch><svg class="icon" aria-hidden="true"><use href="#i-compare"/></svg>Switch</button>
       <button type="button" class="btn" data-variant="ghost" id="player-lyrics" data-lyrics aria-pressed="false"><svg class="icon" aria-hidden="true"><use href="#i-lyrics"/></svg>Lyrics</button>
-      <button type="button" class="btn volume" data-variant="ghost" data-size="icon" id="player-mute" data-mute aria-label="Mute" aria-pressed="false"><svg class="icon" aria-hidden="true"><use id="player-sound" href="#i-sound"/></svg></button>
-      <input type="range" class="input volume" id="player-volume" min="0" max="100" value="100" style="--slider-value:100%" autocomplete="off" aria-label="Volume">
-      <button type="button" class="btn" data-variant="ghost" data-size="icon" data-closeplayer aria-label="Close the player"><svg class="icon" aria-hidden="true"><use href="#i-close"/></svg></button>
+      <button type="button" class="btn" data-variant="ghost" data-size="icon" id="player-loud" popovertarget="volume" aria-label="Volume" title="Volume"><svg class="icon" aria-hidden="true"><use class="sound" href="#i-sound"/></svg></button>
+      <div id="volume" popover> <!-- With little room it opens over its button. Else it stands here. -->
+        <button type="button" class="btn" data-variant="ghost" data-size="icon" id="player-mute" data-mute aria-label="Mute" title="Mute" aria-pressed="false"><svg class="icon" aria-hidden="true"><use class="sound" href="#i-sound"/></svg></button>
+        <input type="range" class="input" id="player-volume" min="0" max="100" value="100" style="--slider-value:100%" autocomplete="off" aria-label="Volume">
+      </div>
+      <button type="button" class="btn" data-variant="ghost" data-size="icon" data-closeplayer aria-label="Close the player" title="Close the player"><svg class="icon" aria-hidden="true"><use href="#i-close"/></svg></button>
     </div>
     <audio id="audio"></audio>
   </section>

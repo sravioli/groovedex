@@ -156,9 +156,12 @@ files.
   <img src="../.github/assets/lyrics/dark.png" alt="The lyrics of a song in large type, with the current line highlighted, above the player" width="1920">
 </picture>
 
-With the player you can check songs by ear. The space bar plays and pauses.
+With the player you can check songs by ear. The space bar plays and pauses, and the media keys of your keyboard work too.
+A song that cannot be played is skipped, and a message names it. After the last song the player stays until you close it.
+The browser remembers the volume. In a narrow window it is behind its button. The cover and the title lead to the album, the artist to all their albums.
 
 "Lyrics" shows the words as they are sung, so you hear at once if they are wrong or late. Press a line to go there.
+If you scroll away, the lyrics stay there. "Back to the line" brings back the line that is sung.
 "Translate" shows [a translation](services.md#translated-lyrics) under each line, if you have set a key for it.
 
 ## How the page is made

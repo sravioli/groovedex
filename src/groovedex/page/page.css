@@ -31,19 +31,29 @@ html{--bar:0px}html:has(>body>#side>#player:not([hidden])){--bar:5.5625rem;scrol
 #nav a[aria-current]::before,nav.tabs>a[aria-current]::before{content:"";position:absolute;z-index:-1;inset:0;border-radius:inherit;background:var(--sidebar-accent)}
 #nav a[aria-current]{font-weight:500}
 #nav span{flex:1}#nav small{font-size:.75rem;line-height:1rem;font-weight:500}
-#player{position:fixed;inset:auto 0 0;height:var(--bar);padding:0 16px;border-top:1px solid var(--border);background:var(--card);display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.3fr) minmax(0,1fr);gap:16px;align-items:center}
-#player .song{display:flex;gap:12px;align-items:center;min-width:0}#player .song>div:last-child{display:grid;min-width:0}#player .song .art{width:3.5rem;border-radius:6px}#player .song .art svg{width:1.375rem;height:1.375rem}
-#player-song,#player .song .muted{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}#player-song{font-weight:500}#player .song a[href]:hover{text-decoration:underline;text-underline-offset:3px}
+#player{position:fixed;inset:auto 0 0;height:var(--bar);padding:0 16px;border-top:1px solid var(--border);background:var(--card);display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.3fr) minmax(max-content,1fr);gap:16px;align-items:center;container:player/inline-size}
+#player .song{display:flex;gap:12px;align-items:center;min-width:0}#player .song>div:last-child{display:grid;grid-template-columns:minmax(0,1fr);min-width:0}#player .song .art{width:3.5rem;border-radius:6px}#player .song .art svg{width:1.375rem;height:1.375rem}
+#player-song,#player-artist>*,#player-album,#player-which{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}#player-song{font-weight:500}#player .song :is(a[href],button):hover{text-decoration:underline;text-underline-offset:3px}
+#player .whose{display:flex}#player-artist,#player-album{min-width:0}#player-artist>*{display:block;position:relative;max-width:100%;min-width:1.5rem;text-align:start}#player-artist>button{cursor:pointer}#player-which,#player-loud{display:none}
 #player-album:not(:empty)::before{content:"·";display:inline-block;padding:0 5px}
 #player .steer{display:grid;gap:4px}#player .keys{display:flex;gap:8px;justify-content:center;align-items:center}#player-toggle{border-radius:50%}#player .keys .icon{fill:currentColor}
 #player .time{display:flex;gap:10px;align-items:center;font-size:.75rem;line-height:1rem;font-variant-numeric:tabular-nums;color:var(--muted-foreground)}#player .time span{min-width:2.125rem}#player .time span:first-child{text-align:end}#player-at{flex:1;min-width:0;cursor:pointer}
 #player .more-keys{display:flex;gap:4px;align-items:center;justify-content:flex-end}#player-about{padding-inline-end:6px;white-space:nowrap}#player-volume{width:90px;flex:none;margin:0 6px;cursor:pointer}
+#volume{position:static;display:flex;gap:4px;align-items:center;width:auto;height:auto;margin:0;padding:0;border:0;background:none;color:inherit;overflow:visible}
+/* By the size of the text, so not by the window: the volume goes behind its button, and the quality below the artist. */
+@container player (max-width:66.75rem){
+  #player-about{display:none}#player-which{display:block}#player-loud{display:inline-flex}
+  #volume{position:fixed;inset:auto 16px calc(var(--bar) + 8px) auto;padding:8px;border:1px solid var(--border);border-radius:10px;background:var(--card);box-shadow:0 8px 24px rgb(0 0 0/.25)}#volume:not(:popover-open){display:none}
+}
 #player-lyrics[aria-pressed=true]{background:var(--accent)}
-#lyrics{position:fixed;z-index:3;inset:0 0 var(--bar) var(--side);overflow:auto;overscroll-behavior:contain;scroll-behavior:smooth;padding:48px 48px 50vh;background:var(--background);outline:none!important}
-#lyrics>div{display:grid;gap:14px;max-width:900px;justify-items:start;position:static;font-size:1.25rem;line-height:1.875rem}
-#lyrics .timed{font-size:1.75rem;line-height:2.25rem;font-weight:600}
+#lyrics{position:fixed;z-index:3;inset:0 0 var(--bar) var(--side);overflow:auto;overscroll-behavior:contain;scroll-behavior:smooth;padding:0 48px 50vh;background:var(--background);outline:none!important}
+#lyrics .verses{max-width:900px;min-width:min(100%,22rem)}@media(min-width:1250px){#lyrics .verses{width:fit-content;margin-inline:auto}} /* In the middle where it is wide. */
+#lyrics .above{position:sticky;z-index:1;top:0;display:flex;flex-wrap:wrap;gap:8px;align-items:center;min-height:3rem;margin-inline:-8px;padding:6px 8px;background:var(--background)}
+#lyrics .above+div{display:grid;gap:14px;justify-items:start;padding-top:8px;font-size:1.25rem;line-height:1.875rem}
+#lyrics .above+.timed{font-size:1.75rem;line-height:2.25rem;font-weight:600}
+#lyrics [data-line]{scroll-margin-top:3.5rem} /* Below the bar. On the panel itself it would scroll the lyrics when the bar gets the focus. */
 #lyrics button,#lyrics .timed p{text-align:start;color:var(--muted-foreground);cursor:pointer;overflow-wrap:anywhere;border-radius:6px}#lyrics button:hover{color:var(--foreground)}#lyrics .timed p{cursor:auto}
-#lyrics button[aria-current]{color:var(--foreground)}#lyrics button[aria-current] .later{color:var(--muted-foreground)}#lyrics small{display:block;font-size:.65em;line-height:1.4;font-weight:400}#lyrics>.btn{position:sticky;top:0;margin-bottom:14px;color:var(--foreground)}#lyrics a{text-decoration:underline;text-underline-offset:3px}
+#lyrics button[aria-current]{color:var(--foreground)}#lyrics button[aria-current] .later{color:var(--muted-foreground)}#lyrics small{display:block;font-size:.65em;line-height:1.4;font-weight:400}#lyrics .btn{color:var(--foreground)}#lyrics a{text-decoration:underline;text-underline-offset:3px}
 #activity{padding:14px;border:1px solid var(--border);border-radius:10px;background:var(--background);display:grid;gap:4px}
 #activity .what{font-size:.75rem;line-height:1rem;font-weight:500;color:var(--muted-foreground)}
 #activity .who{font-weight:500;overflow-wrap:anywhere}
@@ -271,9 +281,9 @@ input[type=checkbox]{border-color:var(--muted-foreground)}
   #nav a{flex-direction:column;gap:4px;padding:8px 4px;font-size:.75rem;line-height:1rem;font-weight:500;color:var(--muted-foreground)}
   #nav a[aria-current]{color:var(--foreground)}#nav small,#nav:empty{display:none}
   #player{position:static;height:auto;width:100%;display:flex;flex-wrap:wrap;gap:4px 8px;padding:8px 16px}
-  #player .song .art{width:2.75rem}#player-song,#player .song .muted{white-space:normal;overflow-wrap:anywhere}#player .song{flex:1 1 9rem}#player .steer{order:1;flex:1 1 100%;min-width:0;display:flex;flex-wrap:wrap;gap:8px}#player .time{flex:1 1 9rem;min-width:0;gap:6px}#player-at{width:0}#player .keys{gap:0}#player .volume,#player-about{display:none}
-  #lyrics{inset:0;padding:24px 16px 60vh}.brand:has(~#lyrics:not([hidden])){visibility:hidden}#lyrics .timed{font-size:1.375rem;line-height:1.875rem}
-  html:has(>body>#side>#player:not([hidden])){scroll-padding-bottom:16.875rem}html:has(>body>#side>#player:not([hidden])) main{padding-bottom:16.875rem}html:has(>body>#side>#player:not([hidden])) #notice{inset:auto 16px 16.25rem}
+  #player .song .art{width:2.75rem}#player-song{display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;white-space:normal;overflow-wrap:anywhere}#player .song{flex:1 1 9rem}#player .steer{order:1;flex:1 1 100%;min-width:0;display:flex;flex-wrap:wrap;gap:8px}#player .time{flex:1 1 9rem;min-width:0;gap:6px}#player-at{width:0}#player .keys{gap:0}#player .more-keys{flex-wrap:wrap;margin-inline-start:auto}#player-loud,#volume,#player:not([data-compare]) #player-which{display:none}
+  #lyrics{inset:0 0 var(--below,0px);padding:0 16px 60vh}.brand:has(~#lyrics:not([hidden])){visibility:hidden}#lyrics .above+.timed{font-size:1.375rem;line-height:1.875rem}
+  html:has(>body>#side>#player:not([hidden])){scroll-padding-bottom:calc(var(--below,15rem) + 1.875rem)}html:has(>body>#side>#player:not([hidden])) main{padding-bottom:calc(var(--below,15rem) + 1.875rem)}html:has(>body>#side>#player:not([hidden])) #notice{inset:auto 16px calc(var(--below,15rem) + 1rem)}
   #activity{width:100%;display:flex;gap:12px;align-items:center;padding:8px 16px;border:0;border-radius:0;background:var(--card)}
   #activity>div:first-child{flex:1;min-width:0}#activity .what,#activity .who{display:inline;font-size:.875rem;line-height:1.25rem;font-weight:500;color:var(--foreground)}
   #activity .who{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
@@ -283,8 +293,8 @@ input[type=checkbox]{border-color:var(--muted-foreground)}
   #activity .queue{font-size:.75rem;line-height:1rem}#activity div:last-child{padding:0}
   #notice{inset:auto 16px 9.375rem;width:auto;max-width:none;flex-wrap:wrap}#notice span{flex:1 1 min(10rem,60%)}
   /* `measureBars()`: the bars are too tall to stay in view. */
-  html:has(>body>#notice:popover-open){scroll-padding-bottom:16rem}html:has(>body>#side>#player:not([hidden])):has(>body>#notice:popover-open){scroll-padding-bottom:23rem}
-  html:has(>body>#notice:popover-open) main{padding-bottom:16rem}html:has(>body>#side>#player:not([hidden])):has(>body>#notice:popover-open) main{padding-bottom:23rem}
+  html:has(>body>#notice:popover-open){scroll-padding-bottom:16rem}html:has(>body>#side>#player:not([hidden])):has(>body>#notice:popover-open){scroll-padding-bottom:calc(var(--below,15rem) + 8rem)}
+  html:has(>body>#notice:popover-open) main{padding-bottom:16rem}html:has(>body>#side>#player:not([hidden])):has(>body>#notice:popover-open) main{padding-bottom:calc(var(--below,15rem) + 8rem)}
   html[data-tall] #side{position:static}html[data-tall] #notice{inset:auto 16px 16px!important}html[data-tall]{scroll-padding-bottom:16px!important}html[data-tall] main{padding-bottom:2rem!important}
   .title{flex-wrap:wrap}.title h2{flex:1}.title .muted{order:3;flex-basis:100%}
   .menu>div,.menu.end-side>div{position:fixed;z-index:6;inset:auto 8px 8px;width:auto;padding:8px}.menu>div button,.menu>div a{padding:12px}.menu>div button:has(>b){flex-wrap:wrap}
@@ -295,14 +305,14 @@ input[type=checkbox]{border-color:var(--muted-foreground)}
 @media(min-width:768px){.back,.songs-link,button.inline,.options label{padding-block:2px;margin-block:-2px}}a.inline{padding-block:3px}
 .checks label{padding-block:2px;margin-block:-2px;align-content:center}
 .hit{display:flex;padding:4px;margin:-4px;cursor:pointer} /* Around a tick box or a switch. */
-#player-song{padding-block:2px;margin-block:-2px}#player .song .muted{padding-block:3px;margin-block:-3px}#player-album{padding-block:3px}
+#player-song{padding-block:2px;margin-block:-2px}#player-artist>*,#player-album{padding-block:3px;margin-block:-3px}
 #player input[type=range]{min-height:1.5rem;margin-block:-2px}
 @media(pointer:coarse){
   .btn,#activity .btn,#player .btn[data-size=icon],.marks>summary,.number,.inline,button.inline,.songs-link,nav.tabs>a{min-width:2.75rem;min-height:2.75rem}
   .input:not([type=checkbox],[type=radio],[type=range]),.select,.field>:is(input,select,textarea),.options label,.checks label,.back,#nav a,.menu>div :is(button,a),#lyrics button,.more>summary,#player input[type=range]{min-height:2.75rem}
   .head.library{min-height:2.75rem}nav.tabs{min-height:calc(6px + 2.75rem)}.picker{width:2.75rem;height:2.75rem}.inline,.back{display:inline-flex;align-items:center}.more>summary{padding-block:.75rem}
   .hit{padding:14px;margin:-14px}.hit:has([role=switch]){padding:12px 4px;margin:-12px -4px}
-  #player .song{position:relative;min-height:2.75rem}#player-song[href]::after{content:"";position:absolute;inset:0}#player-song,#player .song .muted{overflow:visible} /* Cover, song and album lead to the same place: one target. */
+  #player .song{position:relative;min-height:2.75rem}#player-song[href]::after{content:"";position:absolute;z-index:1;inset:0}/* One target, for the album. The way to the artist is on its page. */
 }
 @media(min-width:768px) and (max-width:1000px){.top>.art{width:176px}.top>div{flex-basis:260px}}
 /* ---- Forced colors: the person chose a few colors, and backgrounds and shadows are gone. What only they said gets an edge or a system color.
