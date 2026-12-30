@@ -88,12 +88,12 @@ def song(title, number=1, notes=()):
 def album(number, title, **more):
     return {"id": number, "folder": f"/lib/Muse/{title}", "release": ID.format(number), "artistId": ID.format(9), "artist": "Muse", "album": title, "year": 1999,
             "tracks": 2, "quality": "16/44.1", "vinyl": False, "holes": ["3"], "fakes": 1, "bits": 16, "songs": [song("Uno", 1, ["stops at 16.0 kHz"]), song("Two", 2)],
-            "genres": ["rock"], "broad": "Rock", "rating": 0, "favorite": False, "plays": None, "added": 1e9, "edition": {"media": "CD", "country": "GB"}, "types": ["album"], "country": "GB", "search": "https://www.qobuz.com/search?q=muse"} | more
+            "genres": ["rock"], "broad": "Rock", "rating": 0, "favorite": False, "plays": None, "added": 1e9, "edition": {"media": "CD", "country": "GB"}, "types": ["album"], "country": "GB", "search": "https://www.qobuz.com/it-it/search?q=muse"} | more
 
 
 def suspect(number, on, ok=False):
     return {"path": f"/lib/{number}.flac", "item": 20 + number, "album_id": number, "id": f"Muse / {on} / Uno", "title": "Uno", "artist": "Muse", "album": on, "quality": "24/96",
-            "notes": ["stops at 16.0 kHz"], "ok": ok, "search": "https://www.qobuz.com/search?q=x"}
+            "notes": ["stops at 16.0 kHz"], "ok": ok, "search": "https://www.qobuz.com/it-it/search?q=x"}
 
 
 def folder(name, **more):
@@ -131,9 +131,9 @@ STATE = {
     "files": [{"name": name, "when": 1e9 + at * 1e5} for at, name in enumerate(("groovedex-backup-1.zip", "groovedex-backup-2.zip", "a.m3u8", "missing.csv"))],
     "waiting": [folder("One"), folder("Two"), folder("Three", artist="Tool"), folder("Four", skipped=True), folder("Five", skipped=True),
                 folder("Six", damaged=["2.flac"]), folder("Seven", damaged=["1 <i>.mp3", "2.mp3"], skipped=True)],
-    "looking": [{"id": ID.format(at), "title": f"Rare {at}", "artist": "Muse", "album": "", "last": 1e9, "search": "https://www.qobuz.com/search?q=r"} for at in (5, 6)],
+    "looking": [{"id": ID.format(at), "title": f"Rare {at}", "artist": "Muse", "album": "", "last": 1e9, "search": "https://www.qobuz.com/it-it/search?q=r"} for at in (5, 6)],
     "hiddenDownloads": [{"id": "Low / Far / Out", "title": "Out", "artist": "Low"}, {"id": ID.format(3), "title": "Whole", "artist": "Low"}],
-    "hidden": [{"folder": f"/in/{name}", "name": name} for name in ("H1", "H2")], "left": [{"artist": "Tool", "album": name, "tracks": 9, "done": False, "search": "https://www.qobuz.com/search?q=t"} for name in ("L1", "L2")],
+    "hidden": [{"folder": f"/in/{name}", "name": name} for name in ("H1", "H2")], "left": [{"artist": "Tool", "album": name, "tracks": 9, "done": False, "search": "https://www.qobuz.com/it-it/search?q=t"} for name in ("L1", "L2")],
     "job": {"title": "Download", "running": True, "stopping": False, "failed": False, "number": 1, "first": 0, "lines": [], "done": 0, "total": 0, "unit": "song", "albums": [], "after": "",
             "problems": {}, "reason": "", "request": wait("download", "Song A", songs=["a"]), "stuck": [wait("better", f"Stuck {at}", folder=f"s{at}", error="no slskd") for at in (1, 2)],
             "waiting": [wait("download", "Song B", songs=["b"]), wait("download", "Song C", songs=["c"]), wait("import", "New D", folders=["/in/D"]), wait("import", "New E", folders=["/in/E"])], "asked": {}},
@@ -202,8 +202,8 @@ class Names(HTMLParser):
 
 OPEN = "unfolded.add('r1'); unfolded.add('r2'); unfolded.add('dup /lib/Showbiz');"
 MATCH = "match = {folder: '%s', folders: ['x'], loading: false, error: '', list: data.releases, open: new Set([data.releases[1].release])};"
-CHECKED = """checked = {name: 'Trip', loading: false, error: '', change: 'created', missing: [{id: 'Low / Far / Lost', title: 'Lost', artist: 'Low', album: 'Far', search: 'https://www.qobuz.com/search?q=Low+Lost'},
-    {id: 'Low / Far / Lost', title: 'Lost', artist: 'Low', album: 'Far', search: 'https://www.qobuz.com/search?q=Low+Lost'}, {id: 'Air / Moon / Sexy', title: 'Sexy', artist: 'Air', album: 'Moon', search: 'https://www.qobuz.com/search?q=Air'}],
+CHECKED = """checked = {name: 'Trip', loading: false, error: '', change: 'created', missing: [{id: 'Low / Far / Lost', title: 'Lost', artist: 'Low', album: 'Far', search: 'https://www.qobuz.com/it-it/search?q=Low+Lost'},
+    {id: 'Low / Far / Lost', title: 'Lost', artist: 'Low', album: 'Far', search: 'https://www.qobuz.com/it-it/search?q=Low+Lost'}, {id: 'Air / Moon / Sexy', title: 'Sexy', artist: 'Air', album: 'Moon', search: 'https://www.qobuz.com/it-it/search?q=Air'}],
   found: [{id: 'Muse / Showbiz / Uno', title: 'Uno', artist: 'Muse', album: 'Showbiz', item: 11, how: 'isrc'}, {id: 'Muse / Showbiz / To', title: 'To <i>', artist: 'Muse', album: 'Showbiz', item: 12, how: 'close title'}]};
   state.albums[0].songs[1].notes = [];"""
 RESULTS = {
@@ -216,7 +216,7 @@ RESULTS = {
         {"kind": "<i>a new kind", "path": None, "text": "Nobody - <i>knows: x"}]},
     "diff": {"when": 1.7e9, "other": "/<i>old", "only_first": [{"name": "Muse - Mine", "tracks": 1, "quality": "16-bit/44.1 kHz"}], "only_second": [{"name": "Muse - <i>Theirs", "tracks": 2, "quality": "MP3"}],
              "missing": [{"name": "Muse - Both", "first": [], "second": ["<i>Two"]}], "better": [{"name": "Muse - Both", "first": "16-bit", "second": "24-bit", "best": "second"}]},
-    "listenbrainz": {"when": 1.7e9, "playlists": [{"name": f"Weekly <i>{name}", "file": file, "missing": [{"id": f"Low / Far / {name}", "title": name, "artist": "Low", "album": "Far", "search": "https://www.qobuz.com/search?q=Low"}],
+    "listenbrainz": {"when": 1.7e9, "playlists": [{"name": f"Weekly <i>{name}", "file": file, "missing": [{"id": f"Low / Far / {name}", "title": name, "artist": "Low", "album": "Far", "search": "https://www.qobuz.com/it-it/search?q=Low"}],
                                                     "found": [{"id": "Muse / Showbiz / Uno", "title": "Uno", "artist": "Muse", "album": "Showbiz", "item": 11, "how": "title"},
                                                               {"id": "Muse / Showbiz / To", "title": "Too", "artist": "Muse", "album": "Showbiz", "item": 12, "how": "close title"}]} for name, file in (("Jams", "/lib/j.m3u8"), ("New", None))]}}
 PAGES = {

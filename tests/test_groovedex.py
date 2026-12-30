@@ -129,6 +129,20 @@ def test_hires_candidates():
     assert hires.qobuz_search_url("Muse", "Sunburn").endswith("search?q=Muse+Sunburn")
 
 
+@pytest.mark.parametrize(("said", "shop"), [
+    ({"LANG": "en_US.UTF-8", "LC_MONETARY": "it_IT.UTF-8"}, "it-it"), ({"LANG": "en_GB.UTF-8"}, "gb-en"),
+    ({"LANG": "fr_CH.UTF-8"}, "ch-fr"), ({"LANG": "it_CH.UTF-8"}, "ch-de"), ({"LANG": "sv_SE.UTF-8"}, "se-en"),
+    ({"LC_ALL": "de_AT.UTF-8", "LC_MONETARY": "it_IT.UTF-8"}, "at-de"),
+    ({"LANG": "pt_BR.UTF-8"}, "us-en"), ({"LANG": "C.UTF-8"}, "us-en"), ({}, "us-en"),
+])
+def test_qobuz_opens_the_shop_of_ones_country(monkeypatch, said, shop):
+    for name in ("LC_ALL", "LC_MONETARY", "LANG"):
+        monkeypatch.delenv(name, raising=False)
+    for name, value in said.items():
+        monkeypatch.setenv(name, value)
+    assert hires.qobuz_search_url("Muse", "Sunburn") == f"https://www.qobuz.com/{shop}/search?q=Muse+Sunburn"
+
+
 def test_import_log_summary():
     log = "\n".join([
         "import started Tue Dec 15 12:10:57 2026",

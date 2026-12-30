@@ -86,6 +86,9 @@ To set `--keep` and `--prefer` for every run, use `keep` and `prefer` in the [se
 `groovedex hi-res` lists the albums under 24-bit, with a Qobuz search link for each. Type the numbers of the albums that
 Qobuz has only in 16-bit, and groovedex records them in `~/.config/groovedex/no-hires.txt` and does not list them again.
 
+The links open the Qobuz shop of your country. groovedex takes it from the region of your system (`LC_MONETARY`, else
+`LANG`). If Qobuz sells no albums there, they open the American shop.
+
 With `--open`, you check the albums one by one. groovedex opens one Qobuz search, waits for your answer, and then opens
 the next one:
 

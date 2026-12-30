@@ -12,7 +12,7 @@ STATE = made.STATE | {"job": IDLE, "results": made.RESULTS | {
     "lacking": {"when": 1.7e9, "albums": [{"id": made.ID.format(at), "title": title, "kind": "Albums", "date": "1999-01", "artist": "Low <i>", "artist_id": made.ID.format("7e")} for at, title in (("1", "Hey"), ("2", "Ho"))]},
     "concert": {"when": 1.7e9, "file": "/lib/Muse live.m3u8", **{name: made.RESULTS["listenbrainz"]["playlists"][0][name] for name in ("missing", "found")}}}, "settings": made.STATE["settings"] | {"values": VALUES}}
 SONGS = STATE["albums"][0]["songs"]
-CHECKED = {"name": "Trip", "change": "created", "missing": [{"id": f"Low / Far / {name}", "title": name, "artist": "Low", "album": "Far", "search": "https://www.qobuz.com/search?q=Low"} for name in ("Lost", "Sexy")],
+CHECKED = {"name": "Trip", "change": "created", "missing": [{"id": f"Low / Far / {name}", "title": name, "artist": "Low", "album": "Far", "search": "https://www.qobuz.com/it-it/search?q=Low"} for name in ("Lost", "Sexy")],
            "found": [{"id": "Muse / Showbiz / Uno", "title": "Uno", "artist": "Muse", "album": "Showbiz", "item": 11, "how": "isrc"}, {"id": "Muse / Showbiz / To", "title": "To <i>", "artist": "Muse", "album": "Showbiz", "item": 12, "how": "close title"}]}
 EDITION = {"release": made.ID.format(1), "media": "CD", "year": 1999, "releases": 2, "tracks": [[1, 1, "Uno", 200], [1, 2, "Two <i>", 100]]}
 ANSWERS = {

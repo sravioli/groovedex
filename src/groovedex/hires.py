@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import fcntl
+import os
 import subprocess
 import urllib.parse
 import webbrowser
@@ -33,10 +34,21 @@ def parse_album_numbers(text: str, count: int) -> list[int] | None:
     return sorted({int(number) for number in numbers})
 
 
+# The countries where Qobuz sells albums. In others its search finds nothing, or there is no such page.
+QOBUZ_SHOPS = ("us-en", "at-de", "au-en", "be-fr", "be-nl", "ca-en", "ca-fr", "ch-de", "ch-fr", "de-de", "dk-en", "es-es", "fi-en", "fr-fr",
+               "gb-en", "ie-en", "it-it", "jp-ja", "lu-fr", "nl-nl", "no-en", "nz-en", "se-en")
+
+
+def qobuz_shop() -> str:
+    """The shop of the country whose money this computer uses, or the American one."""
+    language, _, country = (os.environ.get("LC_ALL") or os.environ.get("LC_MONETARY") or os.environ.get("LANG") or "")[:5].lower().partition("_")
+    own = [shop for shop in QOBUZ_SHOPS if shop.startswith(f"{country}-")] or QOBUZ_SHOPS
+    return f"{country}-{language}" if f"{country}-{language}" in own else own[0]
+
+
 def qobuz_search_url(artist: str, album: str) -> str:
     # shortcut: Qobuz refuses scripted requests (HTTP 403), so this only builds links to open by hand.
-    return "https://www.qobuz.com/it-it/search?q=" + urllib.parse.quote_plus(f"{artist} {album}")
-
+    return f"https://www.qobuz.com/{qobuz_shop()}/search?q=" + urllib.parse.quote_plus(f"{artist} {album}")
 
 
 def mark(names: list[str], hidden: bool) -> list[str]:
