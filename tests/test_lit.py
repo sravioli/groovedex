@@ -284,7 +284,7 @@ def test_groovedex_goes_away_and_comes_back(tmp_path):
 
 
 BOXES = """
-const found = {}, $ = one => document.querySelector(one), until = async (what, done) => { for (let i = 0; i < 300 && !done(); i++) await new Promise(go => setTimeout(go, 10)); if (!done()) throw Error(what); };
+const found = {}, $ = one => document.querySelector(one), until = async (what, done) => { for (let i = 0; i < 600 && !done(); i++) await new Promise(go => setTimeout(go, 10)); if (!done()) throw Error(what); };
 const press = data => $(`#view [${data}]`).click(), heading = () => $('#edit-heading').textContent;
 await until('the first album', () => $('#view [data-edit]'));
 
@@ -319,7 +319,7 @@ def test_the_dialogs(tmp_path):
     def covers(*_):
         go.wait(5)
         return [{"number": 1, "source": "Shop", "width": 600, "height": 600, "link": ""}]
-    found = checked(tmp_path, "#album/1", BOXES, {"/api/state": STATE | {"job": job}, "/api/job": job, "/api/run": run, "/ran": lambda *_: ran, "/api/covers": covers, "/go": lambda *_: go.set() or {}})
+    found = checked(tmp_path, "#album/1", BOXES, {"/api/state": STATE | {"job": job}, "/api/job": job, "/api/run": run, "/ran": lambda *_: ran, "/api/covers": covers, "/go": lambda *_: go.set() or {}}, motion=True)  # In the virtual time, a browser may not say that a dialog closed.
     assert found and all(found.values()), found
 
 

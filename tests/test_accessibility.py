@@ -154,9 +154,9 @@ MUSIC = {"looked": 1.7e9, "asked": True, "saved": [{"id": ID.format("7a"), "kind
          "artists": [{"id": ID.format(at), "name": name, "about": "", "because": because} for at, name, because in (
              ("5", "Placebo", ["Muse", "Low"]), ("6", "<i>Karnivool", ["Tool"]))]}
 
-# page.js in Node, with a browser that does nothing.
+# page.js in Node, with a browser that does nothing. It ends at once with its answer: what a test leaves running would fail here.
 HARNESS = """
-const vm = require('node:vm'), {readFileSync} = require('node:fs');
+const vm = require('node:vm'), {readFileSync, writeSync} = require('node:fs');
 const {script, data, code} = JSON.parse(readFileSync(0, 'utf8')), made = {};
 const element = () => { const el = {addEventListener() {}, toggleAttribute() {}, querySelector: () => element(), querySelectorAll: () => [], setAttribute() {}, focus() {}, play: async () => {}, pause() {}, load() {}, contains: () => false, removeAttribute(name) { delete el[name]; }, parentElement: {}, getBoundingClientRect: () => ({}), scrollTo() {}, replaceChildren() {}, hidePopover() {}, showPopover() {}, dataset: {}, style: {}}; return el; };
 const document = {...element(), documentElement: {...element(), hasAttribute: () => true}, getElementById: id => made[id] ??= element(), body: element(), createElement: element, hidden: false};
@@ -164,7 +164,7 @@ const world = vm.createContext({document, ResizeObserver: class { observe() {} }
 vm.runInContext(script, world);
 vm.runInContext('pages.library = tab => { const main = libraryPage(tab), laid = takeAlbums(); return html`${main}${laid?.shown?.length ? cards({...laid, groups: sorted(laid)}) : nothing}${laid?.songs ?? nothing}`; }', world); // As `draw` does.
 Promise.resolve(vm.runInContext(`(async () => { state = data.state; job = data.state.job; job.end = 0; downloads = data.downloads; asked = true; recent = data.recent; music = JSON.parse(JSON.stringify(data.music)); disco = {...data.disco, chosen: new Set()}; ${code} })()`, world))
-  .then(found => { process.stdout.write(JSON.stringify(found), () => process.exit(0)); }, error => { console.error(error); process.exit(1); });
+  .then(found => { const answer = Buffer.from(JSON.stringify(found) ?? ''); for (let at = 0; at < answer.length;) at += writeSync(1, answer, at); process.exit(0); }, error => { console.error(error); process.exit(1); });
 """
 pytestmark = pytest.mark.skipif(not shutil.which("node"), reason="needs node")
 

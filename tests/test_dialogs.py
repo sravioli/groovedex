@@ -16,8 +16,9 @@ const seen = one => { const {top, bottom} = $(one).getBoundingClientRect(); retu
 END = "\ndocument.title = JSON.stringify(found);\n"
 
 
-def passes(tmp_path, address, checks, answers, **more):
-    found = checked(tmp_path, address, START + checks + END, answers, **more)
+def passes(tmp_path, address, checks, answers):
+    # In the virtual time, a browser may not say that something scrolled, or that a dialog closed.
+    found = checked(tmp_path, address, START + checks + END, answers, motion=True)
     assert found and all(found.values()), found
 
 
@@ -33,7 +34,7 @@ for (const [data, box, more] of [['data-problems', '#problems', true], ['data-ed
   found[`end ${box}`] = seen(`${box} header`) && seen(`${box} footer`);
   $(`${box} [data-close]`).click(); await until('that it closes', () => !$(box).open); if (box === '#problems') await until('the focus', () => document.activeElement.matches('[data-problems]'));
 }
-""", scenes.BOXES, motion=True)  # In the virtual time, a browser may not say that something scrolled.
+""", scenes.BOXES)
 
 
 def test_what_was_typed_stays_until_it_is_saved(tmp_path):
