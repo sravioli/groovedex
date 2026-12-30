@@ -87,7 +87,8 @@ export const betterOf = (a, variant, name) => ask({tool: 'better', folder: a.fol
 export const songsOf = (row, variant, name) => ask({tool: 'download', songs: row.songs.map(s => s.id), title: `${plural(row.songs.length, 'song')} of ${by(row.album, row.artist)}`, art: row.of ? cover(row.of) : ''}, `Download ${plural(row.songs.length, 'song')}`, variant, name);
 export const findMissing = name => button('Find missing songs', 'outline', {'data-findmissing': true}, {off: busy(), name});
 export const hear = (song, name) => button(plays(song) ? 'Stop' : 'Play', 'outline', {'data-hear': JSON.stringify(song)}, {name});
-export const hearFolderOf = (w, variant, name) => w.zip ? '' : button(player?.key === `folder ${w.folders[0]}` ? 'Stop' : 'Play', variant, {'data-hearfolder': w.folders[0], 'aria-busy': awaited(`folder ${w.folders[0]}`) && 'true'}, {name});
+export const spectrum = (s, name) => button('See spectrum', 'outline', {'data-spectrum': s.path}, {name});
+export const hearFolderOf = (w, name) => w.zip ? '' : button(player?.key === `folder ${w.folders[0]}` ? 'Stop' : 'Play', 'outline', {'data-hearfolder': w.folders[0], 'aria-busy': awaited(`folder ${w.folders[0]}`) && 'true'}, {name});
 export const noKey = () => hasKey() ? nothing : note('Downloads are off', 'Add an slskd API key to get songs from Soulseek. Everything else works without it.', name => link('Open Settings', '#settings/services', 'outline', name));
 // The page has the address of a Qobuz search: the other shop gets the same words.
 export const searchFor = (url, name, label = 'Buy') => url ? menu(label, [['Qobuz', url], ['Bandcamp', `https://bandcamp.com/search?q=${encodeURIComponent(new URL(url).searchParams.get('q'))}`]].map(([shop, href]) => html`<a href="${href}" target="_blank" rel="noreferrer">${labelled(`Search on ${shop}`)}${ofRow('', name)}</a>`), {side: 'end-side', name}) : '';

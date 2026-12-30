@@ -153,19 +153,22 @@ GRID = """
 const found = {}, $ = one => document.querySelector(one), until = async (what, done) => { for (let i = 0; i < 300 && !done(); i++) await new Promise(go => setTimeout(go, 10)); if (!done()) throw Error(what); };
 const seen = '.fold:not([data-away]) .tile', titles = () => [...document.querySelectorAll(`${seen} b`)].map(el => el.textContent).join(), glides = el => el.getAnimations().length > 0 || !!el.style.transform;
 const search = text => { $('#find').focus(); $('#find').value = text; $('#find').dispatchEvent(new Event('input', {bubbles: true})); };
+// While `held`, what moves goes a hundred times slower: a busy computer can take longer to look than a glide lasts.
+let held = false; const animate = Element.prototype.animate, runs = []; Element.prototype.animate = function (...all) { const run = animate.apply(this, all); if (held) { run.playbackRate = .01; runs.push(run); } return run; };
+const letGo = () => { held = false; for (const run of runs.splice(0)) run.playbackRate = 1; };
 await until('the albums', () => $('.tile'));
 const all = titles(), kept = [...document.querySelectorAll('.tile')].find(el => el.textContent.includes('Drones')); found.all = all.split(',').length === 3;
-search('drones'); await until('the search', () => titles() === 'Drones');
+held = true; search('drones'); await until('the search', () => titles() === 'Drones');
 const one = $(seen); found.focus = document.activeElement === $('#find'); await until('the glide', () => glides(one)); // It begins with the next frame.
 $('#group').dispatchEvent(new Event('input', {bubbles: true})); found.goesOn = $(seen) === one && glides(one); // A redraw without news does not stop it.
-await until('the end of the glide', () => !glides(one) && !one.getAttribute('style')); found.clean = true;
+letGo(); await until('the end of the glide', () => !glides(one) && !one.getAttribute('style')); found.clean = true;
 search(''); await until('all albums', () => titles() === all); found.back = [...document.querySelectorAll(seen)].includes(kept); // The same elements.
 
 // The cover moves to its album. News of groovedex is drawn meanwhile, and does not stop it.
 const cover = () => $('.top>.art'), flight = el => el?.getAnimations().find(one => one.effect.getKeyframes()[0].transform), shown = () => $('.top .artist')?.textContent.split(':')[0];
 await until('the glide back', () => ![...document.querySelectorAll('.tile')].some(glides));
-kept.querySelector('a').click(); await until('the album', shown); found.moves = !!flight(cover());
-const slow = flight(cover()); slow.playbackRate = .01; await fetch('/news', {method: 'POST', body: '{}'}); dispatchEvent(new Event('focus'));
+held = true; kept.querySelector('a').click(); await until('the album', shown); found.moves = !!flight(cover());
+held = false; const slow = flight(cover()); await fetch('/news', {method: 'POST', body: '{}'}); dispatchEvent(new Event('focus'));
 await until('the news', () => shown() === 'Other'); found.on = flight(cover()) === slow && slow.playState === 'running';
 slow.finish(); await until('the end', () => !cover().getAttribute('style')); found.there = !flight(cover());
 document.title = JSON.stringify(found);
@@ -368,7 +371,8 @@ search('album 0'); await wait(0); found.few = asked > 0 && asked < 400 || asked;
 // The new content and the focus are there before anything has moved.
 found.there = tiles().length > 9 && tiles().every(el => el.textContent.includes('Album 0')) && document.activeElement === $('#find');
 // A second change goes on from where things are.
-search(''); await wait(500); search('album 1'); await until('that it glides', () => !nothingMoves()); await wait(80);
+search(''); await wait(500); search('album 1'); await until('that it glides', () => !nothingMoves());
+for (const one of document.getAnimations().filter(one => one.effect.target?.dataset.moves)) { one.pause(); one.currentTime = 80; } // On a busy computer a wait of 80 ms can outlast the glide.
 const flights = () => document.getAnimations().filter(one => one.effect.target?.dataset.moves && one.effect.getTiming().duration > 200), fresh = flights()[0].effect.getTiming().easing;
 const before = spots(); search('album 10'); await new Promise(go => requestAnimationFrame(go));
 const away = (el, at) => { const now = el.getBoundingClientRect(), {m41, m42} = new DOMMatrix(getComputedStyle(el).transform); return Math.hypot(at.left - now.left + m41, at.top - now.top + m42); }; // How far a place is from where the album ends.

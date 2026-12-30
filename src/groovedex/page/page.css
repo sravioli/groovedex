@@ -135,7 +135,7 @@ a.album:hover b,button.album:enabled:hover b{text-decoration:underline;text-unde
 .columns>:first-child{flex:1 1 480px;min-width:0}.columns>.panel{flex:0 0 300px}
 .columns.match{gap:32px}.columns.match>.panel{flex-basis:320px}
 .panel{display:grid;grid-template-columns:minmax(0,1fr);gap:14px;padding:20px;background:var(--card);border:1px solid var(--border);border-radius:10px}
-.panel dl{display:grid;grid-template-columns:minmax(0,1fr);gap:14px}.panel dt{font-size:.75rem;line-height:1rem;font-weight:500;color:var(--muted-foreground)}.panel dd{margin-top:2px;overflow-wrap:anywhere}.panel dl+h2{margin-top:28px}.person{display:grid;justify-items:start}.person+.person{margin-top:8px}.person+dd>.btn{margin-top:10px}
+.panel dl{display:grid;grid-template-columns:minmax(0,1fr);gap:14px}.panel dl.facts{display:flex;flex-wrap:wrap;gap:14px 48px}.panel dt{font-size:.75rem;line-height:1rem;font-weight:500;color:var(--muted-foreground)}.panel dd{margin-top:2px;overflow-wrap:anywhere}.panel dl+h2{margin-top:28px}.person{display:grid;justify-items:start}.person+.person{margin-top:8px}.person+dd>.btn{margin-top:10px}
 .panel b{font-weight:500}.panel hr{border:0;border-top:1px solid var(--border)}.panel .btn{justify-self:start}
 .songs{width:100%;border-collapse:collapse}
 .songs th{padding:0}
@@ -217,7 +217,7 @@ dialog::backdrop{background:rgb(0 0 0/.65)}
 :root{color-scheme:light}.dark{color-scheme:dark}
 #notice{position:fixed;inset:auto 24px calc(24px + var(--low) + var(--save)) auto;margin:0;color:var(--foreground);width:min(26.25rem,100vw - var(--side) - 48px);max-height:max(6rem,min(50dvh,100dvh - var(--low) - var(--save) - 12rem));overflow:visible;padding:0;border:0;background:none;overflow-wrap:anywhere}#notice:popover-open{display:grid;gap:8px}
 #notice>*{background:var(--card);border:1px solid var(--border);border-radius:10px;box-shadow:0 8px 24px rgb(0 0 0/.25)}#notice>div:first-of-type{z-index:1}#notice[data-long]{overflow:auto}#notice[data-long]>*{box-shadow:none} /* A scrolling box would cut the shadows. */
-.telling{display:flex;flex-wrap:wrap;gap:0 8px;align-items:center;padding:8px 8px 8px 16px}.telling>div:first-child{padding:6px 8px 6px 0;flex:1 1 min(10rem,60%);min-width:0;display:flex;gap:12px}.telling>div>.icon{margin-top:2px}.telling>.actions{flex-wrap:nowrap;margin-inline-start:auto}
+.telling{display:flex;flex-wrap:wrap;gap:0 8px;align-items:center;padding:8px 8px 8px 16px}.telling>div:first-child{padding:6px 8px 6px 0;flex:1 1 min(10rem,60%);min-width:0;display:flex;gap:12px}.telling>div>.icon{margin-top:2px}.telling>.bad>.icon{margin-inline-end:0}.telling>.actions{flex-wrap:nowrap;margin-inline-start:auto}
 #notice>p{padding:10px 16px}
 
 /* Menus: a sheet at the bottom on phones. */

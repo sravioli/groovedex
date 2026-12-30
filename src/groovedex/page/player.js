@@ -3,7 +3,7 @@
 // `key`: what was started, for its button. `compare`: the two songs are an old file and the present one.
 import {html, nothing, render} from './lit.js';
 import {by, clock, cover, few, fieldQuery, ownLanguage, player, set, songAt, songsIn, spoken, state} from './state.js';
-import {$, art, button, kept, keyed} from './parts.js';
+import {$, art, button, icon, kept, keyed} from './parts.js';
 import {call, draw, fail, getJob, hold, say} from './page.js';
 export function play(key, songs, at = 0, compare = false) { set.player({key, songs, at, compare}); playSong(); }
 // `find` asks groovedex for the songs. Until it answers, the button says "Stop".
@@ -169,7 +169,7 @@ export async function showLyrics(again = false) {
   if (lyrics !== mine) return;
   mine.lines = lines; if (lines.length) mine.language = spoken(language); mine.url = song.url;
   mine.redraw = () => { show(lyricsOf(lines, mine.translated)); mine.shown = -1; followLyrics(); };
-  show(problem ? html`<p class="muted">${`The lyrics cannot be read: ${problem}`}</p>${button('Try again', 'outline', {'data-lyricsagain': true})}` : lyricsOf(lines));
+  show(problem ? html`<p class="bad">${icon('alert')}${`The lyrics cannot be read: ${problem}`}</p>${button('Try again', 'outline', {'data-lyricsagain': true})}` : lyricsOf(lines));
   if (problem || !lines.length) $('live').textContent = panel.querySelector('p').textContent;
   if (again && document.activeElement === panel) panel.querySelector('[data-lyricsagain]')?.focus({preventScroll: true});
   panel.scrollTo({top: 0, behavior: 'instant'}); // Not past the lines of the song before.

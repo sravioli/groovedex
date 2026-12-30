@@ -15,7 +15,7 @@ export function matchPage(folder) {
   const w = state.waiting.find(w => w.folders?.[0] === folder), left = othersToChoose(folder).length, set = chosenImport();
   if (!w) return goneFrom('#inbox', 'Inbox', 'This folder is not in the Inbox any more', 'It was imported or removed, or it has another name now.');
   return releases({of: folder, from: ['#inbox', 'Inbox'], title: 'Which release is this?', about: `${by(w.album || w.name, w.artist)} · ${plural(w.tracks, 'song')} in the folder${hurt(w) ? `, ${w.damaged.length} damaged` : ''}${left ? ` · ${left} more ${left === 1 ? 'needs' : 'need'} your choice` : ''}`,
-    intro: html`<p class="muted path">${w.folders.join(', ')}</p>${set.length ? html`<p>${`Import options: ${list(set)}`} ${button('Change', 'ghost', {'data-options': true}, {name: 'Import options'})}</p>` : nothing}`, hear: hearFolderOf(w, 'outline', by(w.album || w.name, w.artist)),
+    intro: html`<p class="muted path">${w.folders.join(', ')}</p>${set.length ? html`<p>${`Import options: ${list(set)}`} ${button('Change', 'ghost', {'data-options': true}, {name: 'Import options'})}</p>` : nothing}`, hear: hearFolderOf(w, by(w.album || w.name, w.artist)),
     take: (x, variant, name) => button('Import as this', variant, {'data-release': x.release}, {name}), extra: 'not on it, so not imported',
     aside: html`<b>Import it as it is</b><p class="muted">Keeps the tags of the files, without MusicBrainz.</p>${button('Import as it is', 'outline', {'data-asis': true})}`});
 }

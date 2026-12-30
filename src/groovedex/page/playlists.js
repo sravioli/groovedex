@@ -20,7 +20,7 @@ function yours() {
   const row = ({name, kind, rule, songs}) => item({key: name, src: kind === 'rule' || kind === 'smart' ? '#smart' : '#playlists', title: name, status: [rule || MADE_BY[kind], plural(songs, 'song')].filter(Boolean).join(' · '), actions: of => [
     rule ? button('Show songs', 'outline', {'data-search': rule}, {name: of}) : '',
     songs ? button(player?.key === `playlist ${name}` ? 'Stop' : 'Play', 'outline', {'data-hearplaylist': name, 'aria-busy': awaited(`playlist ${name}`) && 'true'}, {name: of}) : '']});
-  return section('Your playlists', 'Files in your library folder: delete one there to end it. A search in Library can become a playlist too', [...firstOf(id, all, 10).map(row), ...(all.length > 10 ? [rest(id, all, 10)] : [])]);
+  return section('Your playlists', `${plural(all.length, 'playlist')}. Files in your library folder: delete one there to end it. A search in Library can become a playlist too`, [...firstOf(id, all, 10).map(row), ...(all.length > 10 ? [rest(id, all, 10)] : [])]);
 }
 
 function playlistTools() {

@@ -1,7 +1,7 @@
 // The page of an album.
 import {html, nothing} from './lit.js';
 import {answered, by, clock, country, cover, dated, day, downloads, fieldQuery, hasKey, inWords, kindsOf, lacks, list, missing, player, plays, plural, progress, runsFor, songsIn, state, stops, suspectSong, suspects, titles, under, unfolded, upper, why} from './state.js';
-import {art, ask, back, betterOf, button, columns, copyOf, dots, empty, entry, findMissing, head, hear, icon, item, kept, keyed, labelled, link, menu, note, searchFor, songsOf, waitNote} from './parts.js';
+import {art, ask, back, betterOf, button, columns, copyOf, dots, empty, entry, findMissing, head, hear, icon, item, kept, keyed, labelled, link, menu, note, searchFor, songsOf, spectrum, waitNote} from './parts.js';
 import {LESS} from './matches.js';
 
 // beets writes the short name of a source.
@@ -40,7 +40,7 @@ const moreOf = (a, known) => { const what = by(a.album, a.artist); return menu('
   html`<hr>`, entry(html`${icon('trash')}Remove album`, {'data-remove': a.folder, 'data-what': what, 'data-tone': 'danger'}, {alone: true})], {side: 'end-side'}); };
 
 // What is wrong with it. Several suspect songs are one box, so that the songs of the album stay near.
-const actionsOf = (s, name) => [button('It’s fine', 'ghost', {'data-ok': s.path}, {name}), hear(suspectSong(s), name), button('See spectrum', 'outline', {'data-spectrum': s.path}, {name}), searchFor(s.search, name), hasKey() ? copyOf(s, 'outline', name) : ''];
+const actionsOf = (s, name) => [button('It’s fine', 'ghost', {'data-ok': s.path}, {name}), hear(suspectSong(s), name), spectrum(s, name), searchFor(s.search, name), hasKey() ? copyOf(s, 'outline', name) : ''];
 function suspectBox(a, fakes) {
   const id = `suspects ${a.id}`, open = unfolded.has(id), n = fakes.length;
   return html`${note(`${n} suspect songs`, 'The sound does not match the quality of the file', () => [button(open ? 'Hide the songs' : 'Show the songs', 'ghost', {'data-unfold': id, 'aria-expanded': String(open)}),

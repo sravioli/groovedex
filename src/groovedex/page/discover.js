@@ -49,7 +49,7 @@ function discography(d, tab) {
     }
     const can = get && !onItsWay(g.id), on = picked.has(g.id), now = requested(g.id) || underWay(g.id), bad = !requested(g.id) && failed(downloads[g.id]);
     const words = [year, on ? 'Selected' : now || MARKS[g.mark]].filter(Boolean).join(' · ');
-    return keyed(g.id, html`<div class="release-card"><button type="button" class="album" data-choose="${g.id}" aria-pressed="${can ? String(on) : nothing}" ?disabled=${live(!can)}>${art(front(g.id))}<i class="tick">${icon('check')}</i><span><b>${g.title}</b>${!on && bad ? warning(words, 'failed') : html`<span class="${!on && !now && g.mark === 'incomplete' ? 'warn' : 'muted'}">${words}</span>`}</span></button>${songs(g)}</div>`);
+    return keyed(g.id, html`<div class="release-card"><button type="button" class="album" data-choose="${g.id}" aria-pressed="${can ? String(on) : nothing}" ?disabled=${live(!can)}>${art(front(g.id))}<i class="tick">${icon('check')}</i><span><b>${g.title}</b>${!on && bad ? warning(words, 'failed') : html`<span class="muted">${words}</span>`}</span></button>${songs(g)}</div>`);
   };
   const shown = form.which === 'lacking' ? some.filter(g => g.mark !== 'have') : some;
   const actions = get && kind ? html`${lacking.length ? button(every ? 'Select none' : lacking.length === 1 ? 'Select the one you lack' : `Select all ${lacking.length} you lack`, 'outline', {'data-selectall': kind}) : nothing}${button(chosen.length ? `Download ${plural(chosen.length, word)}` : `Choose ${word}s to download`, 'primary', {'data-getmany': true}, {off: !chosen.length})}` : nothing;
@@ -64,25 +64,25 @@ export const hiding = (kind, id, name) => JSON.stringify({kind, id, name});
 // Before a search: what is new from the artists of the library, and who fits them.
 function forYou() {
   if (!music) return LOADING;
-  const count = (rows, words) => [rows.length || '', words].filter(Boolean).join(' · '), opened = unfolded.has('hidden music');
+  const count = (rows, noun, words) => [rows.length ? plural(rows.length, noun) : '', words].filter(Boolean).join('. '), opened = unfolded.has('hidden music');
   const part = (title, about, action, rows) => html`<section class="section"><div class="title"><h2>${title}</h2><span class="muted">${about}</span>${action}</div>${rows}</section>`;
   const news = music.releases.map(r => {
     const bad = !requested(r.id) && failed(downloads[r.id]), now = requested(r.id) || underWay(r.id), facts = [r.artist, upper(NOUNS[r.kind]), dated(r.date), r.announced ? 'Not out yet' : bad ? '' : now || (r.mark ? 'Incomplete in library' : '')];
-    return item({key: r.id, src: front(r.id), title: r.title, status: html`${facts.filter(Boolean).join(' · ')}${bad ? html`<br>${warning(now, 'failed')}` : nothing}`, name: by(r.title, r.artist), actions: name => [hasKey() && !r.announced && (bad || !now) ? button(bad ? 'Try again' : 'Download', music.releases.length > 1 ? 'outline' : 'primary', {'data-getnew': r.id}, {name}) : '',
-      showAlbums(r.artist_id, name), button('Hide', 'ghost', {'data-hidemusic': hiding('release', r.id, by(r.title, r.artist))}, {name})]});
+    return item({key: r.id, src: front(r.id), title: r.title, status: html`${facts.filter(Boolean).join(' · ')}${bad ? html`<br>${warning(now, 'failed')}` : nothing}`, name: by(r.title, r.artist), actions: name => [button('Hide', 'ghost', {'data-hidemusic': hiding('release', r.id, by(r.title, r.artist))}, {name}), showAlbums(r.artist_id, name),
+      hasKey() && !r.announced && (bad || !now) ? button(bad ? 'Try again' : 'Download', music.releases.length > 1 ? 'outline' : 'primary', {'data-getnew': r.id}, {name}) : '']});
   });
-  const alike = music.artists.map(a => item({key: a.id, src: '#person', title: a.name, status: [`You have ${list(a.because)}`, a.about].filter(Boolean).join(' · '), actions: name => [listenTo(a, name), showAlbums(a.id, name),
-    button('Save for later', 'outline', {'data-hidemusic': hiding('saved', a.id, a.name)}, {name}), button('Not for me', 'ghost', {'data-hidemusic': hiding('artist', a.id, a.name)}, {name})]}));
+  const alike = music.artists.map(a => item({key: a.id, src: '#person', title: a.name, status: [`You have ${list(a.because)}`, a.about].filter(Boolean).join(' · '), actions: name => [button('Not for me', 'ghost', {'data-hidemusic': hiding('artist', a.id, a.name)}, {name}), button('Save for later', 'outline', {'data-hidemusic': hiding('saved', a.id, a.name)}, {name}),
+    showAlbums(a.id, name), listenTo(a, name)]}));
   const look = (path, label, now, variant) => button(asking === path ? now : label, variant, {'data-askmusic': path});
   return html`${toLists([['New from your artists', news.length], ['Artists you may like', alike.length], ['Saved for later', music.saved.length], ['Hidden by you', music.hidden.length]])}
-    ${part('New from your artists', count(news, music.looked ? `Checked: ${moment(music.looked)}` : 'Not checked yet'), look('new', 'Look now', 'Looking…', 'outline'),
+    ${part('New from your artists', count(news, 'release', music.looked ? `Checked: ${moment(music.looked)}` : 'Not checked yet'), look('new', 'Look now', 'Looking…', 'outline'),
       news.length ? kept(news) : html`<p class="muted">${music.looked ? 'They brought out nothing in the last 90 days that you lack. groovedex looks once a day.' : 'What they brought out in the last 90 days and you lack comes here.'}</p>`)}
-    ${part('Artists you may like', count(alike, music.asked ? 'What people hear together with your artists, from ListenBrainz' : ''), music.asked ? look('suggest', 'Ask again', 'Asking…', 'outline') : '',
+    ${part('Artists you may like', count(alike, 'artist', music.asked ? 'What people hear together with your artists, from ListenBrainz' : ''), music.asked ? look('suggest', 'Ask again', 'Asking…', 'outline') : '',
       !music.asked ? html`<p class="muted">groovedex can ask ListenBrainz, a free service, what people hear together with your artists. It sends the MusicBrainz IDs of up to 50 of your artists, and nothing else about you or your music.</p><div class="actions">${look('suggest', 'Find artists', 'Asking…', 'primary')}</div>`
         : alike.length ? kept(alike) : html`<p class="muted">ListenBrainz knows no other artist that fits.</p>`)}
-    ${section('Saved for later', count(music.saved, 'Artists to come back to'), music.saved.map(a => item({key: a.id, src: '#person', title: a.name, actions: name => [listenTo(a, name), showAlbums(a.id, name), button('Remove', 'ghost', {'data-showmusic': hiding('saved', a.id, a.name)}, {name})]})))}
-    ${music.hidden.length ? part('Hidden by you', count(music.hidden, 'These stay off the lists'), button(opened ? 'Close the list' : `Show ${music.hidden.length === 1 ? 'it' : `all ${music.hidden.length}`}`, 'outline', {'data-unfold': 'hidden music', 'aria-expanded': String(opened)}, {name: 'Hidden by you'}),
-      opened ? kept(music.hidden.map(h => item({key: h.id, src: null, title: h.name, status: h.kind === 'artist' ? 'Artist' : 'Release', actions: name => [button('Show again', 'ghost', {'data-showmusic': hiding(h.kind, h.id, h.name)}, {name})]}))) : nothing) : nothing}`;
+    ${section('Saved for later', count(music.saved, 'artist', 'Here until you remove them'), music.saved.map(a => item({key: a.id, src: '#person', title: a.name, actions: name => [button('Remove', 'ghost', {'data-showmusic': hiding('saved', a.id, a.name)}, {name}), showAlbums(a.id, name), listenTo(a, name)]})))}
+    ${music.hidden.length ? part('Hidden by you', `${['release', 'artist'].map(kind => [music.hidden.filter(h => h.kind === kind).length, kind]).filter(([n]) => n).map(([n, kind]) => plural(n, kind)).join(', ')}. These stay off the lists`, button(opened ? 'Close the list' : `Show ${music.hidden.length === 1 ? 'it' : `all ${music.hidden.length}`}`, 'outline', {'data-unfold': 'hidden music', 'aria-expanded': String(opened)}, {name: 'Hidden by you'}),
+      opened ? kept(music.hidden.map(h => item({key: h.id, src: null, title: h.name, status: h.kind === 'artist' ? 'Artist' : 'Release', actions: name => [button('Show again', 'outline', {'data-showmusic': hiding(h.kind, h.id, h.name)}, {name})]}))) : nothing) : nothing}`;
 }
 
 // The albums that the library lacks, of all its artists. MusicBrainz takes one request a second, so only on request.

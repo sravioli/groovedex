@@ -117,18 +117,18 @@ No function goes or moves to another section unless it was chosen in step 3 (FR-
 - [X] T034 [US5] Create `page/moves.js` as in [contracts/moves.md](contracts/moves.md) from `still`, `move`, `spot`, `glide`, `onScreen`, `places`, `settle` and `go` of `page/page.js`. It imports nothing from there. Add it to "Where things are" of `UI.md`, `PAGE_FILES` of `ui.py`, `MODULES` of `tests/page_script.py` and `tests/test_groovedex.py`. Albums and their titles get `data-moves` in `page/library.js`. Tests of each rule of the contract in `tests/test_lit.py`. Seen: nothing new
 - [X] T035 [US5] Take `close()` out of `page/page.js`: a row that is taken off a list goes at once and the others glide up, by `page/moves.js`. The press waits for nothing. Tests in `tests/test_lit.py`
 - [X] T036 [US5] Polish the album glide in `page/moves.js` with `/impeccable animate`: frames of the start, middle and end, with and without less movement; typing fast, pressing twice, scrolling, keyboard, 390 px, both themes, both browsers, 3000 albums. The motion reviewer of Impeccable judges the frames, two rounds at most; where it and `DESIGN.md` differ, `DESIGN.md` wins. Write to `specs/009-polish/motion.md` what it explains. **The maintainer approves it.** Its springs and times become the rule in `DESIGN.md`
-- [ ] T037 [US5] Polish the rows that go, of T035, in the same way in `page/moves.js`. **The maintainer approves it**
-- [ ] T038 [US5] Polish the cover that opens an album and the way back in `page/moves.js`, with its time of 260 ms, in the same way. **The maintainer approves it**
-- [ ] T039 [US5] Polish the marks of tabs and sections, and notices, in `page/moves.js`, in the same way. **The maintainer approves it**
-- [ ] T040 [US5] **The maintainer chooses** which candidates of research 7 are built: Inbox rows between their groups, the queue, Needs attention and duplicates, Discover. Each one becomes a task here, with what it explains, and is polished and approved like T036 before the next begins
+- [X] T037 [US5] Polish the rows that go, of T035, in the same way in `page/moves.js`. **The maintainer approves it**
+- [X] T038 [US5] Polish the cover that opens an album and the way back in `page/moves.js`, with its time of 260 ms, in the same way. **The maintainer approves it**
+- [X] T039 [US5] Polish the marks of tabs and sections, and notices, in `page/moves.js`, in the same way. **The maintainer approves it**
+- [X] T040 [US5] **The maintainer chooses** which candidates of research 7 are built: Inbox rows between their groups, the queue, Needs attention and duplicates, Discover. Each one becomes a task here, with what it explains, and is polished and approved like T036 before the next begins
 
 ---
 
 ## Phase 8: The end
 
-- [ ] T041 Look at the whole page once more with `/impeccable polish` and the rules of `DESIGN.md`. **The maintainer chooses** from what it finds, as in Phase 6
+- [X] T041 Look at the whole page once more with `/impeccable polish` and the rules of `DESIGN.md`. **The maintainer chooses** from what it finds, as in Phase 6
 - [ ] T042 Go through all of `specs/009-polish/quickstart.md` in Chromium and Firefox, with axe from outside, and write the last times to it. Compare `POLICY` in `ui.py` and the files in `page/vendor/` with `main`: no wider policy, no new library, no request to another server (FR-011)
-- [ ] T043 Bring `docs/page.md`, `README.md`, `PRODUCT.md`, `CHANGELOG.md` and the pictures in `.github/assets/` up to date
+- [X] T043 Bring `docs/page.md`, `README.md`, `PRODUCT.md`, `CHANGELOG.md` and the pictures in `.github/assets/` up to date
 - [ ] T044 **The maintainer tries the whole page.** Write the result to `specs/009-polish/spec.md` as its status
 - [ ] T045 **After the word of the maintainer**: merge `lit` into `main` once, with all tests before and after. Impeccable is not in git, so ask whether it is to be installed in the main folder too
 

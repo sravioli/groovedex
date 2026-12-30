@@ -440,7 +440,7 @@ def test_the_results_of_the_tasks():
     check, diff, jams, new, tools = page(code, results=RESULTS)
     assert not any("<i>" in html for html in (check, diff, jams, new))
     assert re.findall("<h2>(.*?)</h2>", check) == ["No lyrics that follow the song", "Small cover", "Songs that are on two albums", "The sound has changed", "Leftover files", "&#60;i&#62;a new kind"]
-    assert "a.txt and a.log" in check and "&#60;i&#62;.nfo" in check and Names(check).found == [f"{what}: {path}" for path in ("Muse/Showbiz/01-01 - Uno.flac", "Muse/Drones/01-01 - Uno.flac", "<i>x/y.mp3") for what in ("Play", "It’s fine")]
+    assert "a.txt and a.log" in check and "&#60;i&#62;.nfo" in check and Names(check).found == [f"{what}: {path}" for path in ("Muse/Showbiz/01-01 - Uno.flac", "Muse/Drones/01-01 - Uno.flac", "<i>x/y.mp3") for what in ("It’s fine", "Play")]
     assert "/audio?song=Muse%2FShowbiz%2F01-01%20-%20Uno.flac" in check and re.findall('data-card="(\\w+)"', check) == ["lyrics", "covers", "dedupe", "clean"]  # The tools that help are a press away.
     assert set(re.findall('data-card="(\\w+)"', check)) <= set(re.findall('data-tool="(\\w+)"', tools))
     assert "Showbiz by Muse" in check and "600 × 500" in check and "All its tracks are also in Muse - B: Sides<" in check and 'href="#library/attention"' in check and "groovedex dedupe" not in re.sub(r' data-moves="[^"]*"', "", check)
@@ -795,8 +795,8 @@ def test_discover_begins_with_what_is_new():
     html = page("return pages.discover('');")
     shown = rows(html)
     assert list(shown) == ["Hey What", "Songs", "Later", "Placebo", "&#60;i&#62;Karnivool", "Low &#60;Roar&#62;"]
-    assert "Old by Muse" not in html and "2 · These stay off the lists" in html and list(rows(page("unfolded.add('hidden music'); return pages.discover('');")))[-2:] == ["Old by Muse", "Creed"]
-    assert re.findall(r'data-goto="([^"]+)"', html) == ["New from your artists", "Artists you may like", "Saved for later", "Hidden by you"] and "3 · Checked: " in html
+    assert "Old by Muse" not in html and "1 release, 1 artist. These stay off the lists" in html and list(rows(page("unfolded.add('hidden music'); return pages.discover('');")))[-2:] == ["Old by Muse", "Creed"]
+    assert re.findall(r'data-goto="([^"]+)"', html) == ["New from your artists", "Artists you may like", "Saved for later", "Hidden by you"] and "3 releases. Checked: " in html
     assert "Low · Album · 5 November 2026" in shown["Hey What"] and "Low · EP · October 2026 · Incomplete in library" in shown["Songs"]
     assert "Album · 1 February 2027 · Not out yet" in shown["Later"]
     assert [name for name in shown if "Download" in shown[name]] == ["Hey What", "Songs"]
@@ -1543,12 +1543,41 @@ def test_groups_by_the_country_of_the_artist():
     assert "<h2>United Kingdom</h2>" in (html := page("state.albums[0].country = ''; form.group = 'country'; return pages.library('');")) and "<h2>Unknown country</h2>" in html
 
 
+QUIET = ("It’s fine", "Hide", "Not for me", "Stop looking", "Remove")  # What only takes a row off its list.
+
+
+def test_an_action_looks_the_same_in_every_list_and_the_main_one_is_on_the_right():
+    """DESIGN.md, "Buttons and lists"."""
+    changed = {"checked": 9, "lyrics": {}, "warnings": [{"kind": "sound changed without groovedex", "path": "Muse/Showbiz/1.flac", "text": ""}]}
+    codes = ["pages.inbox()", "pages.inbox('automatic')", "pages.library('attention')", "pages.library('better')", "(unfolded.add('hidden music'), pages.discover(''))", "pages.playlists('')", "(state.results = {check: CHECK}, pages.library('checked'))"]
+    seen = {}
+    for code in codes:
+        html = page(f"return {code.replace('CHECK', json.dumps(changed))};")
+        for row in re.split(r'<div class="item[" ]', html)[1:]:
+            actions = row.partition('<div class="actions">')[2]
+            shown = [(name, look) for look, name in re.findall(r'<button[^>]*data-variant="(\w+)"[^>]*>(?:<svg.*?</svg>)?([^<]+)', re.split('</section>|<div class="sub">', actions)[0])]
+            for at, (name, look) in enumerate(shown):
+                seen.setdefault(name.strip(), set()).add(look)
+                assert at == 0 or name.strip() not in QUIET, (code, shown)
+    assert {"It’s fine", "Hide", "Not for me", "Stop looking", "Remove", "Play", "See spectrum", "Show again", "Show log", "Listen"} <= seen.keys(), seen.keys()
+    assert not {name: looks for name, looks in seen.items() if (looks != {"ghost"} if name in QUIET else "ghost" in looks)}
+    shown = rows(page("return pages.discover('');"))
+    assert re.findall("Hide|Show albums|Download", shown["Hey What"].partition("Hide")[2])[-1] == "Download" and shown["Placebo"].rindex("Listen") > shown["Placebo"].rindex("Show albums")
+
+
+def test_the_text_beside_a_heading_begins_with_the_count():
+    for code, about in (("pages.inbox()", ("2 folders. Not offered", "2 downloads. groovedex does not")), ("pages.inbox('automatic')", ("2 imports. Newest",)), ("pages.library('attention')", ("2 songs. groovedex no longer",)),
+                        ("pages.playlists('')", (f"{len(STATE['playlists'])} playlists. Files",)), ("pages.discover('')", ("2 artists. What people", "1 artist. Here until"))):
+        html = page(f"return {code};")
+        assert all(f'<span class="muted">{text}' in html for text in about), (code, re.findall(r'<h2>.*?</h2><span class="muted">.{0,60}', html))
+
+
 def test_the_numbers():
     stats = {"songs": 9, "seconds": 7200, "bytes": 3e9, "by": {"decade": {"1990s": 2, "": 1}, "format": {"FLAC": 3}, "genre": {"<i>rock": 3}, "country": {"GB": 2, "": 1}}}
     code = ANSWERED + f"answers['/api/stats'] = {json.dumps(stats)}; location.hash = '#library/numbers'; await settle(); return view();"
     files = [{"name": "albums.csv", "when": 1e9}]
     html = page(code, files=files, job=NEW["job"])
-    assert all(text in html for text in ("2.0 hours", "3.0 GB", "1990s", "Unknown year", "&#60;i&#62;rock", "United Kingdom", "Unknown country", 'href="/file?name=albums.csv"'))
+    assert all(text in html for text in ("<dd>2 h</dd>", "3.0 GB", "1990s", "Unknown year", "&#60;i&#62;rock", "United Kingdom", "Unknown country", 'href="/file?name=albums.csv"'))
     assert Names(html).found == ["Save the list of albums"]
     assert "albums.csv" not in page("return pages.playlists('');", files=files)
 

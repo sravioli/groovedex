@@ -196,6 +196,9 @@ Dialogs have no shadow: the page behind them goes dark (65% black).
 
 - A list has one filled button at most, for the whole list. The buttons in its rows are `outline`. If there is one row
   only, its main action may be filled.
+- One action looks the same in every list. What only takes a row off its list is `ghost` (“It’s fine”, “Hide”,
+  “Not for me”, “Stop looking”, “Remove”) and comes first. The main action comes last, on the right.
+- The text beside a heading begins with the count: “2 albums. …”.
 - The label says what happens: "Remove 2 albums", not "OK".
 - Rare or dangerous actions go into the menu at the end of the row. What deletes has `data-tone="danger"`.
 - Give "Undo" where the action can be taken back. Ask first with `sure()` where it cannot.

@@ -443,7 +443,7 @@ function showNotes() {
   for (const one of news) one.told = true;
   const lasting = notes.filter(one => one.told && stays(one)), under = lasting.splice(0, lasting.length - 3), all = [...lasting, ...notes.filter(one => one.told && !stays(one))].reverse();
   if (!all.length) return box.hidePopover();
-  const draw = () => keepFocus(() => render(html`${under.length ? html`<p class="muted">${`${plural(under.length, 'earlier error')}. Close one of these to see ${under.length === 1 ? 'it' : 'them'}.`}</p>` : nothing}${kept(all.map(({id, message, undo, bad}) => keyed(id, html`<div class="telling ${undo ? 'undoable' : ''}"><div>${icon(bad ? 'alert' : 'done')}<span class="${bad ? 'bad' : ''}">${message}</span></div>
+  const draw = () => keepFocus(() => render(html`${under.length ? html`<p class="muted">${`${plural(under.length, 'earlier error')}. Close one of these to see ${under.length === 1 ? 'it' : 'them'}.`}</p>` : nothing}${kept(all.map(({id, message, undo, bad}) => keyed(id, html`<div class="telling ${undo ? 'undoable' : ''}"><div class="${bad ? 'bad' : ''}">${icon(bad ? 'alert' : 'done')}<span>${message}</span></div>
     ${bad || undo ? html`<div class="actions">${undo ? button('Undo', 'outline', {'data-undo': id}, {name: message}) : nothing}${button('Close', 'ghost', {'data-hush': id}, {name: message})}</div>` : nothing}</div>`)))}`, box));
   const fell = box.matches(':popover-open:not([data-long])') ? closeGap(box.children, draw) : draw(); // One that scrolls stands still.
   if (news.length) {
