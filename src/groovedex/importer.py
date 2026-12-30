@@ -15,7 +15,6 @@ from collections.abc import Iterable
 from dataclasses import dataclass
 from pathlib import Path
 
-from beets.importer.state import ImportState
 from beets.library import Item, Library
 from beets.library.exceptions import ReadError
 from reflink import ReflinkImpossibleError, reflink
@@ -105,6 +104,7 @@ def not_imported(albums: list[Path], statefile: Path) -> list[Path]:
     """The albums beets has not imported yet, by its incremental-import history."""
     if not statefile.exists():
         return albums
+    from beets.importer.state import ImportState  # Takes long to load.
     history = ImportState(readonly=True, path=os.fsencode(statefile)).taghistory
     imported = {Path(os.fsdecode(path)) for paths in history for path in paths}
     imported |= {path.resolve() for path in imported}

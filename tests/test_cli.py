@@ -381,10 +381,10 @@ def test_the_help(monkeypatch, capsys):
 
 
 def test_a_command_starts_without_what_only_few_need():
-    """The reader of web pages, and threads of numpy that spin without work. beets, which it starts, gets the same."""
-    seen = subprocess.run([sys.executable, "-c", "import groovedex.cli, os, sys; print('numpy' in sys.modules, 'bs4' in sys.modules, os.environ['OPENBLAS_NUM_THREADS'])"],
-                          env={name: value for name, value in os.environ.items() if name != "OPENBLAS_NUM_THREADS"}, capture_output=True, text=True, check=True)
-    assert seen.stdout.split() == ["True", "False", "1"]
+    """They take longer to load than all the rest. And numpy, in beets too, starts no threads that spin without work."""
+    code = "import groovedex.cli, os, sys; print(*{'numpy', 'bs4', 'beets.importer', 'beets.autotag', 'beetsplug.chroma'} & sys.modules.keys(), os.environ['OPENBLAS_NUM_THREADS'])"
+    env = {name: value for name, value in os.environ.items() if name != "OPENBLAS_NUM_THREADS"}
+    assert subprocess.run([sys.executable, "-c", code], env=env, capture_output=True, text=True, check=True).stdout.split() == ["1"]
 
 
 def test_no_text_names_a_command_that_is_not_there():

@@ -23,9 +23,6 @@ import acoustid
 import beets
 import beets.exceptions
 import requests
-from beetsplug._utils.musicbrainz import UnauthorizedMBError
-from beetsplug.chroma import API_KEY
-from beetsplug.mbcollection import MusicBrainzCollectionPlugin
 
 from . import ask, records
 from .config import Failed, check_server, configured_library, organizer_library_db, user_setting, write_whole
@@ -236,6 +233,7 @@ def share_acoustid(library: Path, library_db: Path, yes: bool) -> int:
     print(f"{len(items)} song(s) that AcoustID did not get from you yet. It gets the fingerprint, the length and the MusicBrainz ID of each, with your key.")
     if not yes:
         ask.confirm("Send them?", "use --yes to send them", "Nothing sent.")
+    from beetsplug.chroma import API_KEY  # Takes long to load.
     acoustid.set_base_url("https://api.acoustid.org/v2")  # Its library uses http, and the key goes along.
     songs, count, unread = list(items.items()), 0, 0
     for start in range(0, len(songs), AT_ONCE):
@@ -275,6 +273,8 @@ def share_musicbrainz(library: Path, library_db: Path, yes: bool) -> int:
     print(f"{len(releases)} album(s) for your collection at MusicBrainz. It gets their IDs, with your name and token. Those that are in it stay.")
     if not yes:
         ask.confirm("Send them?", "use --yes to send them", "Nothing sent.")
+    from beetsplug._utils.musicbrainz import UnauthorizedMBError  # Both take long to load.
+    from beetsplug.mbcollection import MusicBrainzCollectionPlugin
     # beets knows only this login, and MusicBrainz ends it in August 2027. The token stands for the password.
     beets.config["musicbrainz"].set({"user": user, "pass": token})
     count = 0

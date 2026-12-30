@@ -19,10 +19,9 @@ from functools import cached_property, lru_cache
 from importlib.metadata import version
 from pathlib import Path, PureWindowsPath
 from types import SimpleNamespace
-from typing import NamedTuple
+from typing import TYPE_CHECKING, NamedTuple
 
 from beets.library import Library
-from beetsplug._utils.musicbrainz import MusicBrainzAPI
 from requests.exceptions import ConnectionError as NoConnection
 from requests.exceptions import HTTPError, RequestException, Timeout
 
@@ -45,6 +44,9 @@ from .soulseek import Copy, SlskdError, is_vinyl, names, printable
 from .spectrum import Verdicts
 from .strays import LENGTH_GAP
 from .text import norm_match
+
+if TYPE_CHECKING:
+    from beetsplug._utils.musicbrainz import MusicBrainzAPI
 
 KINDS = ("Albums", "EPs", "Singles", "Live", "Compilations", "Other")
 FAILED = ("held", "partial", "failed")  # The states of a download that needs another copy.
@@ -78,6 +80,7 @@ class Edition(NamedTuple):
 
 @lru_cache(maxsize=1)
 def _api() -> MusicBrainzAPI:
+    from beetsplug._utils.musicbrainz import MusicBrainzAPI  # Takes long to load.
     api = MusicBrainzAPI()
     api.session.headers["User-Agent"] = f"groovedex/{version('groovedex')}"  # beets puts its own name there.
     return api

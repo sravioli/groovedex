@@ -13,7 +13,6 @@ from pathlib import Path
 
 import acoustid
 import chromaprint
-from beetsplug.chroma import API_KEY
 
 # Bits that agree between two fingerprints, at their best alignment. Measured on this
 # library: the same audio 0.99; an explicit track and its edited version 0.83-0.97;
@@ -63,6 +62,7 @@ def recordings(path: Path) -> set[str] | None:
     print_ = fingerprint(path)
     if print_ is None:
         return None
+    from beetsplug.chroma import API_KEY  # Takes long to load.
     duration, compressed = print_
     try:  # pyacoustid keeps to AcoustID's 3 requests per second.
         response = acoustid.lookup(API_KEY, compressed, duration, meta="recordingids", timeout=15)

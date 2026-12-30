@@ -38,7 +38,6 @@ from collections import Counter
 from pathlib import Path
 
 from beets import config
-from beets.importer import tasks
 from beets.plugins import BeetsPlugin
 
 from groovedex.fields import MARKS, edits, original
@@ -109,6 +108,7 @@ class QualityUpgradePlugin(BeetsPlugin):
         self.register_listener("import_task_created", self.mark_vinyl)
         self.limit_duplicates(self.config["target"].get(int))
         self.follow_moves()
+        from beets.importer import tasks  # Not above: groovedex takes quality() from here, and this takes long to load.
         # Internal beets API (2.15): fail loudly rather than upgrade by bitrate.
         if not (hasattr(tasks, "resolve_upgrade") and hasattr(tasks, "_item_dup_key")):
             raise RuntimeError("this beets version changed duplicate upgrades; update quality_upgrade")
@@ -117,6 +117,7 @@ class QualityUpgradePlugin(BeetsPlugin):
 
     def limit_duplicates(self, target: int) -> None:
         """Patch what beets takes for the same album: only `target` if set, else no other album of that name."""
+        from beets.importer import tasks
         beets_find_duplicates = tasks.ImportTask.find_duplicates  # Fails loudly if beets renames it.
 
         def find_duplicates(task, lib):
@@ -143,6 +144,7 @@ class QualityUpgradePlugin(BeetsPlugin):
     def follow_moves(self) -> None:
         """beets picks the superseded items of an album of the same run before their files are copied:
         their paths are those of the source by then, and the user's own files would be moved away."""
+        from beets.importer import tasks
         add, remove = tasks.ImportTask.add, tasks.ImportTask._remove_upgrade_duplicates
         remove_duplicates = tasks.ImportTask.remove_duplicates
         finalize, manipulate = tasks.ImportTask.finalize, tasks.ImportTask.manipulate_files
@@ -215,8 +217,10 @@ class QualityUpgradePlugin(BeetsPlugin):
             lossless, *numbers = quality(item)
             return (lossless, not fake, not item.get("vinyl"), *numbers)
 
+        from beets.importer.tasks import _item_dup_key
+
         def dup_key(item) -> tuple:  # A new copy has the tags from before a change by hand.
-            return tasks._item_dup_key({key: original(item, key) for key in keys}, keys)
+            return _item_dup_key({key: original(item, key) for key in keys}, keys)
 
         # An album may have two songs of the same title ("Intro"): then the track number tells them apart.
         counts = [Counter(map(dup_key, items)) for items in (new_items, old_items)]

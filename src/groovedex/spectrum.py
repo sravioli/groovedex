@@ -6,12 +6,15 @@ import fcntl
 import json
 import subprocess
 from pathlib import Path
+from typing import TYPE_CHECKING
 
-import numpy as np
 from mutagen import File as MutagenFile
 
 from .config import write_whole
 from .diff import track_quality
+
+if TYPE_CHECKING:  # numpy is loaded only where it computes: most commands never do, and it takes long.
+    import numpy as np
 
 # Of 70 songs, 66 made from MP3 320 drop by more, and no genuine one. Those made from MP3 V0 and AAC 256
 # look like the original: neither the drop nor the gaps of the encoder tell them apart.
@@ -22,6 +25,7 @@ SECONDS = 60  # shortcut: only this part of a track is analyzed; read it all if 
 def cutoff_hz(samples: np.ndarray, rate: int) -> float | None:
     """Frequency of a cliff left by a lossy encoder or a resampler: a drop of more than 25 or 35 dB
     within about 1 kHz, with nothing above it. Real recordings roll off gradually."""
+    import numpy as np
     n = 8192
     frames = len(samples) // n
     if frames < 4:
@@ -45,6 +49,7 @@ def cutoff_hz(samples: np.ndarray, rate: int) -> float | None:
 
 def judge(samples: np.ndarray, rate: int, bits: int) -> list[str]:
     """What is suspect about 32-bit `samples` (frames x channels) of a lossless file."""
+    import numpy as np
     notes = []
     cut = cutoff_hz(samples.mean(axis=1, dtype=np.float64) / 2**31, rate) if samples.size else None
     if cut and rate <= 48000 and cut < 21000:
@@ -76,6 +81,7 @@ def analyze(path: Path, info) -> list[str] | None:
         return None
     if result.returncode:
         return None  # `groovedex check` decodes the file and reports the error.
+    import numpy as np
     whole = len(result.stdout) // (4 * channels) * channels
     samples = np.frombuffer(result.stdout, dtype="<i4", count=whole).reshape(-1, channels)
     return judge(samples, info.sample_rate, getattr(info, "bits_per_sample", 0) or 0)

@@ -11,7 +11,6 @@ from pathlib import Path
 from types import SimpleNamespace
 from typing import NamedTuple
 
-from beets.importer.state import ImportState
 from beets.library import Library
 from mediafile import MediaFile, UnreadableFileError
 
@@ -268,6 +267,7 @@ def grown(contents: dict[str, list[str]], record: dict[str, list[str]]) -> list[
 def remember(statefile: Path, folders: list[Path]) -> None:
     """Add `folders` to beets' history: with --force it does not do so itself."""
     if directories := {folder if folder.is_file() else file.parent for folder in folders for file in audio_files(folder)}:
+        from beets.importer.state import ImportState  # Takes long to load.
         with ImportState(path=os.fsencode(statefile)) as state:
             state.taghistory |= {(os.fsencode(directory),) for directory in directories}
 
@@ -276,6 +276,7 @@ def forget(statefile: Path, folders: list[Path]) -> None:
     """Take `folders` out of beets' history, so that it imports them again."""
     if not folders or not statefile.exists():
         return
+    from beets.importer.state import ImportState
     with ImportState(path=os.fsencode(statefile)) as state:
         state.taghistory = {
             paths for paths in state.taghistory
