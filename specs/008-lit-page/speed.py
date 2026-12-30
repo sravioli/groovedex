@@ -68,7 +68,7 @@ const go = page => `location.hash = '#${page}'`, there = `document.querySelector
 const steps = {search: [set('find', 'river'), `${seen}.length && ${seen}.every(name => name.startsWith('River'))`, rivers], clear: [set('find', ''), whole, all], 'group by decade': [set('group', 'decade'), title('19') + ' || ' + title('20'), all],
   'group by artist': [set('group', 'artist'), whole, all], 'nothing new': [set('group', 'artist'), 'true', all], 'open an album': [`${there}.querySelector('a').click()`, `document.querySelector('#view table.songs')`, 0, `${there}.scrollIntoView({block: 'center'})`],
   'back to the list': [`document.querySelector('.back').click()`, `${tiles}`, all], 'tab 24-bit': tab('24-bit'), 'tab Vinyl': tab('vinyl'), 'tab Attention': tab('attention'), 'tab Maintenance': tab('maintenance'), 'tab All': [go('library'), whole, all],
-  'to Settings': [go('settings'), `document.getElementById('settings')`], 'to Inbox': [go('inbox'), `document.getElementById('inbox')`], 'to Discover': [go('discover'), `document.getElementById('artist')`],
+  'to Settings': [go('settings'), `document.getElementById('settings-form')`], 'to Inbox': [go('inbox'), `document.getElementById('find-inbox')`], 'to Discover': [go('discover'), `document.getElementById('artist')`],
   'to Playlists': [go('playlists'), `document.querySelector('[data-tool=playlist]')`], 'to Library': [go('library'), whole, all]};
 const took = {}, rest = {}, over = {};
 for (let round = 0; round < rounds; round++) for (const [name, [act, done, number, before]] of Object.entries(steps)) {

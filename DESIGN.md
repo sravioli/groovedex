@@ -231,7 +231,7 @@ Movement shows what changed: where something came from, or where it went.
 | Under the pointer, small fades              | 120 to 160 ms |
 | Tabs, rows that close, dialogs, the player  | 120 to 200 ms |
 | A switch, fields that come in, "Save"       | 160 to 180 ms |
-| Albums that glide to a new place            | About 300 ms  |
+| What glides to a new place                  | 250 ms spring |
 | A cover that opens its album                | 260 ms        |
 | Progress bars                               | 400 ms        |
 | Endless: the bars of the song, the spinners | While it runs |
@@ -243,7 +243,9 @@ glide to a new place and a cover that opens its album.
 each one, and it stays only once it is polished.
 
 - Things leave faster than they come, and use the curve `--ease`. Only what goes to a new place has a spring, from
-  [Motion](https://motion.dev), as in `settle()`. For all else, CSS and `move()` are enough.
+  [Motion](https://motion.dev), as in `settle()`: it looks done after 250 ms, does not go too far, and keeps its speed when the place
+  changes on the way. It goes above the rest as one solid card. What is new fades in from 40% within 140 ms, from 40 px away if it was
+  in the list before. What leaves goes at once. For all else, CSS and `move()` are enough.
 - Never make a click wait for an animation.
 - When nothing changes, nothing moves, except while a song plays or a task runs.
 - Effects under the pointer belong in `@media (hover: hover)`. A touch screen must reach the same action without them.

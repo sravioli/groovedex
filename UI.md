@@ -45,17 +45,20 @@ All in `src/groovedex/page/`. A new file also goes into `PAGE_FILES` of `ui.py` 
 | `boxes.js`                                                                                       | The dialogs                                               |
 | `player.js`                                                                                      | The player and the lyrics                                 |
 | `looks.js`                                                                                       | The choices in Accessibility, before the first drawing    |
+| `moves.js`                                                                                       | All motion that CSS cannot do alone                       |
 | `page.js`                                                                                        | `draw()`, the task box, messages, requests, presses       |
 
 ## Motion in code
 
 What moves, how long and why is in [DESIGN.md](DESIGN.md) under "Motion".
 
-- Move only `transform`, `translate`, `scale`, `rotate` and `opacity`. Colors may fade. The row that closes and the
-  progress bars are the exceptions.
+- Move only `transform`, `translate`, `scale`, `rotate` and `opacity`. Colors may fade. The progress bars are the
+  exception.
 - With reduced motion nothing moves. `looks.js` puts `data-still` on `<html>`, by the computer or by Settings, and one rule in `page.css` then stops all. Never ask for
   `prefers-reduced-motion` or `prefers-contrast` (`data-contrast="more"`) in CSS: the choice of the person would not count. In
   JavaScript, use `move()`, which checks it.
+- What may glide to a new place has `data-moves` with a key: the same before and after a redraw, and once on the page. `draw()` does the rest
+  with `measure()` and `settle()`. For a row that the person takes off a list: `takenOff()`, then change the state and draw. Never wait for it.
 - Something that moves in must also arrive: look at it once with motion on. The tests run without it.
 
 ## Speed

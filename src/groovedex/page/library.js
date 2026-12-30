@@ -86,9 +86,9 @@ export function cards({groups, group, news}, there = new Map(groups)) {
   let holes; // Worked out only if a group is drawn.
   const missingOf = a => (holes ??= new Map(missing().map(row => [row.of, lacks(row)]))).get(a);
   const faces = group === 'artist' && state.settings.values.artist_pictures === 'yes';
-  const card = a => keyed(a.id, html`<div class="tile"><a class="album" href="#album/${a.id}">${art(cover(a))}<span><b>${a.album}</b><span class="muted">${[group === 'artist' ? '' : a.artist, a.year || '', (a.quality.split(', ').length > 2 ? 'Mixed quality' : a.quality) + (a.vinyl ? ' vinyl rip' : ''), ...kindsOf(a)].filter(Boolean).join(' · ')}</span>
+  const card = a => keyed(a.id, html`<div class="tile" data-moves="#album/${a.id}"><a class="album" href="#album/${a.id}">${art(cover(a))}<span><b>${a.album}</b><span class="muted">${[group === 'artist' ? '' : a.artist, a.year || '', (a.quality.split(', ').length > 2 ? 'Mixed quality' : a.quality) + (a.vinyl ? ' vinyl rip' : ''), ...kindsOf(a)].filter(Boolean).join(' · ')}</span>
     ${a.fakes ? html`<span class="warn">${icon('alert')}${plural(a.fakes, 'suspect song')}</span>` : nothing}${missingOf(a) ? html`<span class="warn">${icon('missing')}${plural(missingOf(a), 'missing song')}</span>` : nothing}</span></a>${a.songs.length ? hearCover(a) : nothing}</div>`);
-  return kept(groups.filter(([name]) => there.has(name)).map(([name, all]) => keyed(name, guard([groups, there.get(name).length, ...news], () => { const face = faces && pictures[all[0].artistId]; return html`<section class="group ${all.length > 100 ? 'long' : ''}">${name ? html`<div class="title">${faces ? art(face, 'person') : nothing}<h2>${name}</h2><span class="muted">${plural(all.length, 'album')}</span></div>` : nothing}<div class="covers">${
+  return kept(groups.filter(([name]) => there.has(name)).map(([name, all]) => keyed(name, guard([groups, there.get(name).length, ...news], () => { const face = faces && pictures[all[0].artistId]; return html`<section class="group ${all.length > 100 ? 'long' : ''}">${name ? html`<div class="title" data-moves="${name}">${faces ? art(face, 'person') : nothing}<h2>${name}</h2><span class="muted">${plural(all.length, 'album')}</span></div>` : nothing}<div class="covers">${
     kept(there.get(name).map(card))}</div></section>`; }))));
 }
 

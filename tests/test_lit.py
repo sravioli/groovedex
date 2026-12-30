@@ -350,3 +350,71 @@ def test_the_tab_gets_the_name_of_a_playlist_that_comes_later(tmp_path):
     found = checked(tmp_path, "#playlists/checked", "\nconst found = {}; await new Promise(done => setTimeout(done, 1500)); found.tab = document.title; document.title = JSON.stringify(found);\n",
                     {"/api/state": STATE | {"job": NEW["job"]}, "/api/job": NEW["job"], "/api/playlist": {"name": "Trip", "change": "created", "missing": [], "found": []}})
     assert found["tab"] == "Trip · groovedex"
+
+
+MOVES = """
+const found = {}, $ = one => document.querySelector(one), wait = ms => new Promise(go => setTimeout(go, ms)), until = async (what, done) => { for (let i = 0; i < 500 && !done(); i++) await wait(10); if (!done()) throw Error(what); };
+const seen = '.fold:not([data-away]) [data-moves]', all = () => [...document.querySelectorAll(seen)], tiles = () => all().filter(el => el.matches('.tile'));
+const search = text => { $('#find').focus(); $('#find').value = text; $('#find').dispatchEvent(new Event('input', {bubbles: true})); };
+const spots = () => new Map(all().slice(0, 40).map(el => [el.dataset.moves, el.getBoundingClientRect()])), nothingMoves = () => document.getAnimations().filter(one => one.effect.target?.dataset.moves).length === 0 && all().every(el => !el.getAttribute('style'));
+await until('the albums', () => tiles().length === 900); await wait(300);
+
+// Only what is on the screen is measured.
+let asked = 0; const measured = Element.prototype.getBoundingClientRect;
+Element.prototype.getBoundingClientRect = function () { asked++; return measured.call(this); };
+search('album 0'); await wait(0); found.few = asked > 0 && asked < 400 || asked; Element.prototype.getBoundingClientRect = measured;
+// The new content and the focus are there before anything has moved.
+found.there = tiles().length > 9 && tiles().every(el => el.textContent.includes('Album 0')) && document.activeElement === $('#find');
+// A second change goes on from where things are.
+search(''); await wait(500); search('album 1'); await until('that it glides', () => !nothingMoves()); await wait(80);
+const flights = () => document.getAnimations().filter(one => one.effect.target?.dataset.moves && one.effect.getTiming().duration > 200), fresh = flights()[0].effect.getTiming().easing;
+const before = spots(); search('album 10'); await new Promise(go => requestAnimationFrame(go));
+const away = (el, at) => { const now = el.getBoundingClientRect(), {m41, m42} = new DOMMatrix(getComputedStyle(el).transform); return Math.hypot(at.left - now.left + m41, at.top - now.top + m42); }; // How far a place is from where the album ends.
+const goOn = all().slice(0, 40).map(el => [before.get(el.dataset.moves), el]).filter(([at]) => at && at.bottom > 0 && at.top < innerHeight);
+found.goesOn = !nothingMoves() && goOn.length > 0 && goOn.every(([at, el]) => away(el, el.getBoundingClientRect()) <= away(el, at) + 2);
+found.above = !!$('[data-gliding]') && getComputedStyle($('[data-gliding]')).zIndex === '1';
+found.speed = flights().some(one => one.effect.getTiming().easing !== fresh); // It is not a start from nothing.
+await until('that all is still', nothingMoves); found.clean = document.activeElement === $('#find') && !$('[data-gliding]') && [...document.querySelectorAll('.group')].every(el => !el.getAttribute('style'));
+// Without news nothing moves. With less movement nothing does.
+$('#group').dispatchEvent(new Event('input', {bubbles: true})); await wait(50); found.still = nothingMoves();
+document.documentElement.setAttribute('data-still', ''); search(''); await wait(50); found.less = nothingMoves() && tiles().length === 900;
+document.title = JSON.stringify(found);
+"""
+
+
+def test_the_rules_of_what_moves(tmp_path):
+    one = STATE["albums"][0]
+    state = STATE | {"job": STATE["job"] | {"running": False, "waiting": [], "request": None}, "suspects": [], "albums": [one | {"id": at, "album": f"Album {at:03}", "songs": [], "folder": f"/lib/{at}"} for at in range(1, 901)]}
+    found = checked(tmp_path, "#library", MOVES, {"/api/state": state, "/api/album": {}}, motion=True)
+    assert found == dict.fromkeys(found, True) and len(found) == 8
+
+
+ROWS = """
+const found = {}, $ = one => document.querySelector(one), wait = ms => new Promise(go => setTimeout(go, ms)), until = async (what, done) => { for (let i = 0; i < 500 && !done(); i++) await wait(10); if (!done()) throw Error(what); };
+const rows = () => [...document.querySelectorAll('#view .item')], titles = () => rows().map(el => el.querySelector('b').textContent).join(), glides = el => el.getAnimations().length > 0 || !!el.style.transform;
+await until('the rows', () => rows().length === 4); await wait(200);
+const [first, second, , hidden] = rows(), below = hidden.closest('.section').querySelector('.title');
+first.querySelector('[data-hide]').focus(); first.querySelector('[data-hide]').click();
+found.once = titles() === 'Two by Muse,Three by Muse,Four by Muse' && !first.isConnected; // The press waits for nothing.
+found.first = second === rows()[0] && document.activeElement === $('h1');
+await until('that the others glide', () => glides(second)); found.all = rows().slice(0, 2).every(glides) && glides(below); // The last one is too far below the screen.
+await until('that they are there', () => ![...rows(), below].some(glides)); found.clean = [...rows(), below].every(el => !el.getAttribute('style'));
+// Other news than a row that the person takes off moves nothing.
+await fetch('/news', {method: 'POST', body: '{}'}); dispatchEvent(new Event('focus')); await until('the news', () => rows().length === 2); found.news = !rows().some(glides);
+document.title = JSON.stringify(found);
+"""
+
+
+def test_a_row_that_is_taken_off_goes_at_once(tmp_path):
+    looking = [{"id": f"id-{name}", "title": name, "artist": "Muse", "album": "", "last": 1e9, "search": "https://www.qobuz.com/it-it/search?q=r"} for name in ("One", "Two", "Three")]
+    state = STATE | {"job": STATE["job"] | {"running": False, "waiting": [], "request": None, "stuck": []}, "waiting": [], "hidden": [], "looking": looking, "hiddenDownloads": [{"id": "x", "title": "Four", "artist": "Muse"}]}
+
+    def hide(_, sent):
+        state["looking"] = [one for one in state["looking"] if one["id"] != sent["id"]]
+        return {}
+
+    def news(*_):
+        state["looking"] = state["looking"][:1]
+        return {}
+    found = checked(tmp_path, "#inbox", ROWS, {"/api/state": lambda *_: state, "/api/hide-download": hide, "/news": news}, motion=True)
+    assert found == dict.fromkeys(found, True) and len(found) == 5

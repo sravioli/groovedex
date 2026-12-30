@@ -417,7 +417,7 @@ def test_a_row_and_its_buttons():
     said = '<b>Uno</b> & "x"'
     assert Names(html).found == [f"Import: {said}", f"Off: {said}", f"More: {said}", f"Remove (groovedex is busy): {said}"]
     assert "<i>" not in html and 'data-x="&#60;&#34;&#38;&#62;" data-yes>' in html and "title=" not in html and html.count(" disabled") == 2 and "https://x/?a&#38;b" in html
-    assert "actions" not in bare and 'class="art"' not in bare and twice.count('<div class="item">') == 2
+    assert "actions" not in bare and 'class="art"' not in bare and twice.count('<div class="item"') == 2
 
 
 def test_each_icon_is_there():
@@ -443,7 +443,7 @@ def test_the_results_of_the_tasks():
     assert "a.txt and a.log" in check and "&#60;i&#62;.nfo" in check and Names(check).found == [f"{what}: {path}" for path in ("Muse/Showbiz/01-01 - Uno.flac", "Muse/Drones/01-01 - Uno.flac", "<i>x/y.mp3") for what in ("Play", "It’s fine")]
     assert "/audio?song=Muse%2FShowbiz%2F01-01%20-%20Uno.flac" in check and re.findall('data-card="(\\w+)"', check) == ["lyrics", "covers", "dedupe", "clean"]  # The tools that help are a press away.
     assert set(re.findall('data-card="(\\w+)"', check)) <= set(re.findall('data-tool="(\\w+)"', tools))
-    assert "Showbiz by Muse" in check and "600 × 500" in check and "All its tracks are also in Muse - B: Sides<" in check and 'href="#library/attention"' in check and "groovedex dedupe" not in check
+    assert "Showbiz by Muse" in check and "600 × 500" in check and "All its tracks are also in Muse - B: Sides<" in check and 'href="#library/attention"' in check and "groovedex dedupe" not in re.sub(r' data-moves="[^"]*"', "", check)
     assert re.findall("<h2>(.*?)</h2>", diff) == ["Only in the other folder", "Only in your library", "Not the same songs", "Better in the other folder"]
     assert "Only in your library: &#60;i&#62;Two" in diff and "Only on the other side" not in diff
     assert "Similar title" in jams and "No playlist was made" in new and "No playlist was made" not in jams and jams.count("aria-current") == 1
@@ -559,8 +559,8 @@ def test_a_medium_or_a_label_is_no_country():
 def test_a_long_list_begins_with_its_first_rows():
     many = [album(number, f"Album {number}", holes=[], fakes=0) for number in range(1, 252)]
     first, whole = page("const first = pages.library('better'); unfolded.add('under 24-bit'); return [first, pages.library('better')];", albums=many, noHires=[], wanted=[], suspects=[])
-    assert "Show all 251" in Names(first).found and first.count('<div class="item">') == 200
-    assert "Show all 251" not in Names(whole).found and whole.count('<div class="item">') == 251
+    assert "Show all 251" in Names(first).found and first.count('<div class="item"') == 200
+    assert "Show all 251" not in Names(whole).found and whole.count('<div class="item"') == 251
 
 
 def test_a_search_in_needs_attention():
@@ -786,7 +786,7 @@ ASKED = """
 
 def rows(html: str) -> dict[str, str]:
     """The rows of the lists, by their title, without tags."""
-    return {re.search(r"<b>(.*?)</b>", row)[1]: re.sub(r"<[^>]+>", "|", row) for row in html.split('<div class="item">')[1:]}
+    return {re.search(r"<b>(.*?)</b>", row)[1]: re.sub(r"<[^>]+>", "|", row) for row in html.split('<div class="item"')[1:]}
 
 
 def test_discover_begins_with_what_is_new():

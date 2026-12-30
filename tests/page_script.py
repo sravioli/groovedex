@@ -5,7 +5,7 @@ from collections import Counter
 
 from groovedex import ui
 
-MODULES = ("state.js", "parts.js", "settings.js", "playlists.js", "discover.js", "inbox.js", "matches.js", "library.js", "grid.js", "album.js", "boxes.js", "player.js")  # Each one after those that it imports.
+MODULES = ("state.js", "parts.js", "settings.js", "playlists.js", "discover.js", "inbox.js", "matches.js", "library.js", "grid.js", "album.js", "boxes.js", "player.js", "moves.js")  # Each one after those that it imports.
 # Lit draws into a real document. Here a template gives its text. test_lit.py has the real one.
 LIT = r"""
 export const nothing = Symbol('nothing');
@@ -42,7 +42,7 @@ def source() -> str:
 
 def script() -> str:
     """All of it in one scope, so that a test can read and replace everything."""
-    text = "\n".join(("'use strict';", bare(LIT), "const animate = () => ({}), spring = 0;", f"const uFuzzy = (() => {{{(ui.PAGE / 'vendor/ufuzzy.js').read_text().replace('export { uFuzzy as default };', 'return uFuzzy;')}}})();", source()))
+    text = "\n".join(("'use strict';", bare(LIT), "const spring = 0;", f"const uFuzzy = (() => {{{(ui.PAGE / 'vendor/ufuzzy.js').read_text().replace('export { uFuzzy as default };', 'return uFuzzy;')}}})();", source()))
     ours = source()  # A library has a scope of its own.
     names = Counter(re.findall(r"^(?:async )?function (\w+)", ours, re.MULTILINE))  # JavaScript itself refuses the same `const` twice.
     assert not [name for name, times in names.items() if times > 1 or re.search(rf"^(?:const|let) {name}\b", ours, re.MULTILINE)]

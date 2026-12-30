@@ -3,10 +3,11 @@
 All motion that JavaScript makes. It knows no section and no class of an album.
 
 - An element that may glide has `data-moves="KEY"`. The key is the same before and after a redraw, and once on the page.
-- `const before = measure()` before the draw, `settle(before)` after it. `draw()` does both, no section calls them. (`look` and `play`
-  are taken: the tests put all modules in one scope.)
-- `go(from, to, draw)` for the cover. The module imports nothing from `page.js`: it is given `draw`, and tells by `moving()` whether a
-  redraw must wait.
+- `const before = measure(boxes, order)` before the draw, `settle(before)` after it. `boxes()` gives what holds the parts that glide,
+  `order` the keys of all of them. `draw()` does both, no section calls them. (`look` and `play` are taken: the tests put all modules
+  in one scope.)
+- `go(find, draw)` for the cover: `find()` gives it, before and after `draw()`. The module imports nothing from `page.js`, and tells by
+  `moving()` whether a redraw must wait.
 - `move(element, frames, duration)` for what CSS cannot do alone.
 - `still()`: whether nothing may move.
 

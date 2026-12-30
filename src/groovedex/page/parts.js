@@ -49,9 +49,9 @@ const some = actions => actions.some(one => one && one !== nothing);
 // `actions` gets the name for its buttons and returns a list: '' for one that is not there.
 export function item({src = '', title, status = '', actions = () => [], tone = 'muted', name = title, href = '', key = href || name}) {
   const all = actions(name);
-  return Object.assign(keyed(key, html`<div class="item">${src === null ? nothing : href ? html`<a href="${href}" tabindex="-1" aria-hidden="true">${art(src)}</a>` : art(src)}<div class="text"><b>${href ? html`<a href="${href}">${title}</a>` : title}</b><span class="${tone}">${status}</span></div>${some(all) ? html`<div class="actions">${all}</div>` : nothing}</div>`), {title}); // The Inbox searches in it.
+  return Object.assign(keyed(key, html`<div class="item" data-moves="${key}">${src === null ? nothing : href ? html`<a href="${href}" tabindex="-1" aria-hidden="true">${art(src)}</a>` : art(src)}<div class="text"><b>${href ? html`<a href="${href}">${title}</a>` : title}</b><span class="${tone}">${status}</span></div>${some(all) ? html`<div class="actions">${all}</div>` : nothing}</div>`), {title}); // The Inbox searches in it.
 }
-export const section = (title, about, rows, action = '') => rows.length ? html`<section class="section"><div class="title"><h2>${title}</h2><span class="muted">${about}</span>${action}</div>${kept(rows)}</section>` : nothing;
+export const section = (title, about, rows, action = '') => rows.length ? html`<section class="section"><div class="title" data-moves="${`List ${title}`}"><h2>${title}</h2><span class="muted">${about}</span>${action}</div>${kept(rows)}</section>` : nothing;
 // The way to each list of a page, with how many it has: the first one can be long. A name is how the heading begins.
 export function toLists(all) {
   const lists = all.filter(([, n]) => n);

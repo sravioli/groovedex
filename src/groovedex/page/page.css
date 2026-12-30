@@ -361,6 +361,8 @@ html[data-contrast=more]{
 }
 /* ---- Motion. In 120 to 250 ms, out faster. Firefox does not wait for `display`, so things close at once there. */
 :root{--ease:cubic-bezier(.2,0,0,1)}
+[data-gliding]{z-index:1;border-radius:8px;background:var(--background)} /* Above what comes in, as one card: its words would run through those below. */
+.group>.title[data-gliding]{justify-self:start} /* Not as a bar over the whole width. */
 /* Only the cover of an album moves between two pages. The rest stays live, so that a click is not lost. */
 :root{view-transition-name:none}::view-transition{pointer-events:none}
 ::view-transition-group(cover){animation-duration:.26s;animation-timing-function:var(--ease)}::view-transition-old(cover),::view-transition-new(cover){animation-duration:.26s;height:100%;object-fit:cover;border-radius:9px}
