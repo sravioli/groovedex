@@ -8,6 +8,7 @@ import shutil
 import sqlite3
 import subprocess
 import threading
+import time
 import urllib.error
 import urllib.request
 import zipfile
@@ -121,23 +122,40 @@ def test_every_action_has_a_command():
     assert (paths - OF_THE_PAGE) | tools == {name.split(",")[0] for name in ACTIONS}
 
 
+BUILT = {}  # The world of this process, when it was built, and its names: each test gets it as new, without building it again.
+FRESH = 5 * 60  # Seconds. The automatic import takes a folder that nothing has changed for longer.
+
+
 @pytest.fixture
-def world(tmp_path, monkeypatch):
+def world(tmp_path_factory, monkeypatch):
     """A person with a library, a source, settings and records, in one folder that can be put back as it was."""
-    place = tmp_path / "world"
-    for name, folder in {"HOME": "home", "XDG_CONFIG_HOME": "config", "XDG_DATA_HOME": "data", "BEETSDIR": "beets"}.items():
-        (place / folder).mkdir(parents=True)
-        monkeypatch.setenv(name, str(place / folder))
+    if time.monotonic() - BUILT.get("at", -FRESH) >= FRESH:
+        BUILT.update(at=time.monotonic(), folder=tmp_path_factory.mktemp("same"), names=None)
+    folder = BUILT["folder"]
+    place = folder / "world"
+    for name, inside in {"HOME": "home", "XDG_CONFIG_HOME": "config", "XDG_DATA_HOME": "data", "BEETSDIR": "beets"}.items():
+        (place / inside).mkdir(parents=True, exist_ok=True)
+        monkeypatch.setenv(name, str(place / inside))
     for module in (config, cli, ui):
         monkeypatch.setattr(module, "CONFIG_PATH", place / "config/groovedex/config.toml")
     for module in (config, backup, hires):
         monkeypatch.setattr(module, "NO_HIRES_PATH", place / "config/groovedex/no-hires.txt")
-    # No network, so beets tries six times: without its pauses of half a minute in all. For each program that runs here.
-    (tmp_path / "python").mkdir()
-    (tmp_path / "python/sitecustomize.py").write_text("from urllib3.util.retry import Retry\nRetry.sleep = lambda *_: None\n")
-    monkeypatch.setenv("PYTHONPATH", str(tmp_path / "python"))
+    monkeypatch.setenv("PATH", f"{folder / 'bin'}:{os.environ['PATH']}")
+    db = config.organizer_library_db(place / "lib")
+
+    def again():
+        shutil.rmtree(place)
+        shutil.copytree(folder / "before", place)
+        return db
+    if not BUILT["names"]:
+        BUILT["names"] = build(folder, place, db)
+        shutil.copytree(place, folder / "before")
+    again()
+    return place, BUILT["names"], again
+
+
+def build(folder: Path, place: Path, db: Path) -> dict:
     root, source, more = place / "lib", place / "in", place / "more"
-    db = config.organizer_library_db(root)
     db.parent.mkdir(parents=True, exist_ok=True)
     for name, titles in (("Alb", ["One"]), ("Deluxe", ["One", "Two"])):
         for number, title in enumerate(titles, 1):
@@ -152,10 +170,9 @@ def world(tmp_path, monkeypatch):
     (db.with_suffix(".replaced") / "record.json").write_text("{}")
     (place / "phone").mkdir()
     # Never a real phone that is connected to this computer.
-    (tmp_path / "bin").mkdir()
-    (tmp_path / "bin/adb").write_text("#!/bin/sh\necho 'List of devices attached'\n")
-    (tmp_path / "bin/adb").chmod(0o755)
-    monkeypatch.setenv("PATH", f"{tmp_path / 'bin'}:{os.environ['PATH']}")
+    (folder / "bin").mkdir()
+    (folder / "bin/adb").write_text("#!/bin/sh\necho 'List of devices attached'\n")
+    (folder / "bin/adb").chmod(0o755)
     config.save_user_settings({"library": str(root), "source": str(source), "phone": str(place / "phone"), "listenbrainz_user": "someone", "slskd_key": "k", "slskd_url": "http://127.0.0.1:9"})
     hires.record_no_hires(["Art - Old"], set())
     discography.set_hidden(db, {str(source / "Hidden"), "Art / Alb / Gone"}, True)
@@ -173,14 +190,7 @@ def world(tmp_path, monkeypatch):
         str(root / "Art/Alb/1.flac"): {"stamp": "s", "notes": ["stops at 16.0 kHz"], "ok": False, "limit": 0},
         str(root / "Art/Deluxe/1.flac"): {"stamp": "s", "notes": ["stops at 16.0 kHz"], "ok": True, "limit": 0}}))
     backup.run(root, db, files / "groovedex-backup-1.zip", None)
-    shutil.copytree(place, tmp_path / "before")
-    names = {"lib": root, "in": source, "more": more, "else": place / "else", "files": files, "csv": csv}
-
-    def again():
-        shutil.rmtree(place)
-        shutil.copytree(tmp_path / "before", place)
-        return db
-    return place, names, again
+    return {"lib": root, "in": source, "more": more, "else": place / "else", "files": files, "csv": csv}
 
 
 def filled(value, names):

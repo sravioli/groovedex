@@ -200,7 +200,8 @@ def test_the_focus_goes_where_the_person_is_and_what_changes_is_said():
 # Where the focus is after a row went or came back, with real keys and a real mouse.
 TAKEN = PRESS + r"""
 const found = {}, tell = what => js(`const el = document.activeElement; return [el.tagName, el.innerText.trim().replace(/\\s+/g, ' ')].join(' ');`).then(now => { found[what] = now; });
-const enter = async (one, what) => { await js(`document.querySelector(${JSON.stringify(one)}).focus();`); await press('Enter'); await tell(what); await wait(500); };
+const enter = async (one, what) => { await js(`document.querySelector(${JSON.stringify(one)}).focus(); window.asked ||= fetch; window.held = new Promise(go => { window.letGo = go; }); window.fetch = async (...all) => { await held; return asked(...all); };`);
+  await press('Enter'); await tell(what); await js('letGo();'); await wait(500); };  // What the focus does before an answer comes, however fast that is.
 const mouse = async one => { const [x, y] = await js(`const b = document.querySelector(${JSON.stringify(one)}).getBoundingClientRect(); return [b.left + b.width / 2, b.top + b.height / 2];`);
   for (const type of ['mousePressed', 'mouseReleased']) await send('Input.dispatchMouseEvent', {type, x, y, button: 'left', clickCount: 1}); };
 await look(1440, 'light', {height: 900});

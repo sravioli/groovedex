@@ -144,7 +144,7 @@ for (const [data, box, words, comes] of [['data-words', '#words', 'No lyrics yet
 
 def test_the_covers_large_and_back(tmp_path):
     passes(tmp_path, "#album/77", """
-await open('data-covers', '#covers'); await until('the covers and the size', () => $('#covers [data-large="6"]') && $('#covers .choices').textContent.includes('500 × 500')); const inside = $('#covers .inside'), larges = () => performance.getEntriesByType('resource').filter(({name}) => name.includes('large=')).length;
+await open('data-covers', '#covers'); await until('the covers and the size', () => $('#covers [data-large="6"]') && $('#covers .choices').textContent.includes('500 × 500 · Now')); const inside = $('#covers .inside'), larges = () => performance.getEntriesByType('resource').filter(({name}) => name.includes('large=')).length;
 found.first = $('#covers .choices>div').textContent.includes('500 × 500 · Now') && !$('#covers .choices').firstElementChild.querySelector('[data-take]') && larges() === 0;
 for (const back of [() => $('[data-allcovers]').click(), () => $('[data-allcovers]').dispatchEvent(new KeyboardEvent('keydown', {key: 'Escape', bubbles: true, cancelable: true}))]) {
   inside.scrollTop = 120; const place = inside.scrollTop; $('#covers [data-large="6"]').focus({preventScroll: true}); $('#covers [data-large="6"]').click(); await until('the large one', () => $('#covers img.large')?.naturalWidth === 600);

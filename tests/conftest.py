@@ -1,6 +1,7 @@
 """Every test gets folders of its own, and nothing of the person who runs it: no settings, no trash, no desktop, no network."""
 
 import os
+import socketserver
 import tempfile
 from pathlib import Path
 
@@ -17,6 +18,18 @@ for name in ("SSH_AUTH_SOCK", "DBUS_SESSION_BUS_ADDRESS", "JOURNAL_STREAM", "INV
 for name in ("http_proxy", "https_proxy", "HTTP_PROXY", "HTTPS_PROXY"):
     os.environ[name] = "http://127.0.0.1:9"
 os.environ["no_proxy"] = os.environ["NO_PROXY"] = "127.0.0.1,localhost"
+
+# numpy starts a thread for each core, which spin for a second without work: at each start of a command, and with many tests at once.
+os.environ["OPENBLAS_NUM_THREADS"] = "1"
+# A service that a test cannot reach is asked as often as ever, but at once: beets waits 31 seconds in all. Here, and in each Python that a test starts.
+AT_ONCE = "from urllib3.util.retry import Retry\nRetry.sleep = lambda *_: None\n"
+(SESSION / "python").mkdir()
+(SESSION / "python/sitecustomize.py").write_text(AT_ONCE)
+os.environ["PYTHONPATH"] = os.pathsep.join(filter(None, (str(SESSION / "python"), os.environ.get("PYTHONPATH"))))
+exec(AT_ONCE)
+
+# A server sees within so many seconds that it is to stop. Else each one takes half a second to close.
+socketserver.BaseServer.serve_forever.__defaults__ = (0.02,)
 
 # Made-up programs of the desktop. Each one writes down how it was called in calls.txt of the test's home folder.
 PROGRAMS = SESSION / "bin"

@@ -65,7 +65,7 @@ def serve(answers: dict, checks: str = ""):
 def chromium(program: str, *more: str):
     """The port where Chromium listens for commands."""
     with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as profile:
-        browser = subprocess.Popen([program, "--headless=new", "--no-sandbox", "--host-resolver-rules=MAP * ~NOTFOUND , EXCLUDE 127.0.0.1", f"--user-data-dir={profile}", "--remote-debugging-port=0", *more, "about:blank"],
+        browser = subprocess.Popen([program, "--headless=new", "--no-sandbox", "--disable-gpu", "--host-resolver-rules=MAP * ~NOTFOUND , EXCLUDE 127.0.0.1", f"--user-data-dir={profile}", "--remote-debugging-port=0", *more, "about:blank"],
                                    stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
         try:
             port, until = Path(profile, "DevToolsActivePort"), time.monotonic() + 20
@@ -83,6 +83,9 @@ SAY = "for (const kind of ['error', 'unhandledrejection']) addEventListener(kind
 
 def checked(tmp_path, address, checks, answers, motion=False):
     """What the script `checks` found out on the page: it leaves it in the title."""
+    # The page asks for the job by itself. Without an answer, it says so in the middle of the checks.
+    if isinstance(state := answers.get("/api/state"), dict) and "job" in state:
+        answers = {"/api/job": state["job"]} | answers
     # Motion needs the real time, as nothing is drawn in the virtual one: a picture that comes last keeps Chromium waiting.
     over, time = threading.Event(), [] if motion else ["--force-prefers-reduced-motion", "--virtual-time-budget=8000"]
     if motion:
@@ -135,7 +138,7 @@ async function worker() {
     } catch (error) { if (/no answer/.test(error.message) && tried[scene] < 3) { left.push([scene, [server, address, steps]]); return worker(); } wrong.push(`${scene}: ${error.message}`); } // Chromium now and then forgets to answer: once more, in a new tab.
   }
 }
-await Promise.all(Array.from({length: 6}, worker));
+await Promise.all(Array.from({length: Math.min(6, left.length)}, worker));
 writeFileSync(out, JSON.stringify([told, [...new Set(wrong)]]));
 process.exit(0);
 """
@@ -144,8 +147,8 @@ process.exit(0);
 def tour(scenes: dict, servers: dict, visit: str, more: str = "") -> tuple[dict, list[str]]:
     """What the script `visit` gives back for each scene, and the errors. It gets `scene`, `send`, `js`, `look`, `wait`, `writeFileSync` and `more`."""
     with contextlib.ExitStack() as stack:
-        urls = {name: stack.enter_context(serve(answers)) for name, answers in servers.items()}
-        ports = [stack.enter_context(chromium(BROWSER, "--window-size=1440,1000", "--hide-scrollbars")) for _ in range(3)]  # One alone draws all pictures one after another.
+        urls = {name: stack.enter_context(serve(answers)) for name, answers in servers.items() if any(scene[0] == name for scene in scenes.values())}
+        ports = [stack.enter_context(chromium(BROWSER, "--window-size=1440,1000", "--hide-scrollbars")) for _ in range(min(3, -(-len(scenes) // 6)))]  # One alone draws all pictures one after another.
         folder = Path(stack.enter_context(tempfile.TemporaryDirectory()))
         drivers = [subprocess.Popen(["node", "--input-type=module", "-e", DRIVER, port, json.dumps(dict(list(scenes.items())[at::len(ports)])), json.dumps(urls), str(folder / port), visit, more]) for at, port in enumerate(ports)]
         if any([driver.wait(timeout=600) for driver in drivers]):

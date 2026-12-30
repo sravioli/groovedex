@@ -2,6 +2,7 @@
 
 import re
 from collections import Counter
+from functools import cache
 
 from groovedex import ui
 
@@ -35,11 +36,13 @@ def bare(text: str) -> str:
     return re.sub(r"^export ", "", re.sub(r"^import .*\n", "", text, flags=re.MULTILINE), flags=re.MULTILINE)
 
 
+@cache
 def source() -> str:
     """All that is written for the page, without the libraries."""
     return "\n".join(bare((ui.PAGE / name).read_text()) for name in (*MODULES, "page.js"))
 
 
+@cache
 def script() -> str:
     """All of it in one scope, so that a test can read and replace everything."""
     text = "\n".join(("'use strict';", bare(LIT), "const spring = 0;", f"const uFuzzy = (() => {{{(ui.PAGE / 'vendor/ufuzzy.js').read_text().replace('export { uFuzzy as default };', 'return uFuzzy;')}}})();", source()))
