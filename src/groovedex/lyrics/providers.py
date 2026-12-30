@@ -15,8 +15,6 @@ import requests
 from beets import config as beets_config
 from beets import logging
 
-from beetsplug import lyrics as beets_lyrics
-
 from .formats import format_lrc_time, qrc_to_enhanced_lrc, ttml_to_enhanced_lrc
 from .proof import INSTRUMENTAL, Found, Song, names_song, same_length
 
@@ -227,7 +225,8 @@ def fetch_genius(song: Song, token: str) -> Found | None:
         return None
     settings = beets_config["lyrics"]
     settings["genius_api_key"] = token
-    genius = beets_lyrics.Genius(settings, logging.getLogger("beets.lyrics"))
+    from beetsplug.lyrics import Genius  # Only here: it loads a reader of web pages, which no command should wait for.
+    genius = Genius(settings, logging.getLogger("beets.lyrics"))
     try:
         for result in genius.search(song.artist, song.title):
             if names_song(song, result.title, result.artist) and (text := clean_genius(genius.scrape(genius.get_text(result.url)) or "")):

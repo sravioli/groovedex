@@ -380,6 +380,13 @@ def test_the_help(monkeypatch, capsys):
     assert run(monkeypatch, "-V") == 0 and re.fullmatch(r"groovedex \d+\.\d+\.\d+\n", capsys.readouterr().out)
 
 
+def test_a_command_starts_without_what_only_few_need():
+    """The reader of web pages, and threads of numpy that spin without work. beets, which it starts, gets the same."""
+    seen = subprocess.run([sys.executable, "-c", "import groovedex.cli, os, sys; print('numpy' in sys.modules, 'bs4' in sys.modules, os.environ['OPENBLAS_NUM_THREADS'])"],
+                          env={name: value for name, value in os.environ.items() if name != "OPENBLAS_NUM_THREADS"}, capture_output=True, text=True, check=True)
+    assert seen.stdout.split() == ["True", "False", "1"]
+
+
 def test_no_text_names_a_command_that_is_not_there():
     root = Path(__file__).parents[1]
     texts = {path: path.read_text() for folder in ("src/groovedex", "src/beetsplug") for path in (root / folder).rglob("*")

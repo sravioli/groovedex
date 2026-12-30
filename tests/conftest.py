@@ -1,10 +1,12 @@
 """Every test gets folders of its own, and nothing of the person who runs it: no settings, no trash, no desktop, no network."""
 
+import inspect
 import os
 import socketserver
 import tempfile
 from pathlib import Path
 
+import affected
 import pytest
 
 # Before groovedex is imported: config.CONFIG_PATH is set then, and the trash of Send2Trash.
@@ -19,8 +21,6 @@ for name in ("http_proxy", "https_proxy", "HTTP_PROXY", "HTTPS_PROXY"):
     os.environ[name] = "http://127.0.0.1:9"
 os.environ["no_proxy"] = os.environ["NO_PROXY"] = "127.0.0.1,localhost"
 
-# numpy starts a thread for each core, which spin for a second without work: at each start of a command, and with many tests at once.
-os.environ["OPENBLAS_NUM_THREADS"] = "1"
 # A service that a test cannot reach is asked as often as ever, but at once: beets waits 31 seconds in all. Here, and in each Python that a test starts.
 AT_ONCE = "from urllib3.util.retry import Retry\nRetry.sleep = lambda *_: None\n"
 (SESSION / "python").mkdir()
@@ -44,6 +44,23 @@ for name in ("notify-send", "browser", "xdg-open", "systemctl", "journalctl", "g
     (PROGRAMS / name).chmod(0o755)
 os.environ["PATH"] = f"{PROGRAMS}{os.pathsep}{os.environ['PATH']}"
 os.environ["BROWSER"] = str(PROGRAMS / "browser")
+
+
+def pytest_addoption(parser):
+    parser.addoption("--affected", action="store_true", help="only the tests that a change since the last commit can reach (tests/affected.py)")
+
+
+def pytest_configure(config):
+    config.reached = affected.now() if config.getoption("--affected") else None
+
+
+def pytest_ignore_collect(collection_path, config):
+    return True if config.reached is not None and collection_path.suffix == ".py" and collection_path.stem not in config.reached else None
+
+
+def pytest_collection_modifyitems(config, items):
+    if config.reached is not None:
+        items[:] = [item for item in items if config.reached[item.path.stem] or ".js" in inspect.getsource(item.function)]
 
 
 @pytest.fixture(autouse=True)

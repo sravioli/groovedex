@@ -765,14 +765,18 @@ def test_a_search_in_a_large_library(person):  # SC-002
         database.commit()
     site = opened(person)
 
-    def seconds(work, *arguments):
-        start = time.process_time()  # Not the clock: other tests run at the same time.
-        work(*arguments)
-        return time.process_time() - start
+    def within(limit, work):
+        """Once is enough: other tests that run at the same time make it slower, but nothing makes it faster."""
+        for _ in range(20):
+            start = time.process_time()  # Not the clock, for the same reason.
+            work()
+            if time.process_time() - start < limit:
+                return True
+        return False
     limit = 3 if os.environ.get("CI") else 1  # The computers of GitHub are three times slower, and beets makes an object of each song.
     for text in ('producers:"Person 7"', "year:1990..1999"):
-        assert min(seconds(site.found, text, lambda songs: [song.id for song in songs]) for _ in range(3)) < limit, text
-    assert min(seconds(opened(person).state) for _ in range(3)) < 2
+        assert within(limit, lambda text=text: site.found(text, lambda songs: [song.id for song in songs])), text
+    assert within(2, lambda: opened(person).state())
     assert {album["country"] for album in site.state()["albums"]} == {"GB"}
 
 

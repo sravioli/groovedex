@@ -125,8 +125,9 @@ async function worker() {
   for (const domain of ['Page', 'Runtime', 'Accessibility']) await send(`${domain}.enable`);
   await send('Page.addScriptToEvaluateOnNewDocument', {source: FIRST});
   await send('Emulation.setTimezoneOverride', {timezoneId: 'UTC'}); await send('Emulation.setFocusEmulationEnabled', {enabled: true});
-  const look = (width, theme, {touch = false, height = 1000, ...media} = {}) => Promise.all([send('Emulation.setDeviceMetricsOverride', {width, height, deviceScaleFactor: 1, mobile: touch}), send('Emulation.setTouchEmulationEnabled', {enabled: touch}),
-    send('Emulation.setEmulatedMedia', {features: Object.entries({'prefers-color-scheme': theme, 'prefers-reduced-motion': 'reduce', 'prefers-contrast': 'no-preference', 'forced-colors': 'none', ...media}).map(([name, value]) => ({name, value}))})]);
+  const set = {}, change = (method, params) => { const text = JSON.stringify(params); if (set[method] !== text) { set[method] = text; return send(method, params); } }; // Each one makes Chromium compute all styles again, also when nothing is new.
+  const look = (width, theme, {touch = false, height = 1000, ...media} = {}) => Promise.all([change('Emulation.setDeviceMetricsOverride', {width, height, deviceScaleFactor: 1, mobile: touch}), change('Emulation.setTouchEmulationEnabled', {enabled: touch}),
+    change('Emulation.setEmulatedMedia', {features: Object.entries({'prefers-color-scheme': theme, 'prefers-reduced-motion': 'reduce', 'prefers-contrast': 'no-preference', 'forced-colors': 'none', ...media}).map(([name, value]) => ({name, value}))})]);
   while (left.length) {
     const [scene, [server, address, steps]] = left.shift();
     name = scene; tried[scene] = (tried[scene] || 0) + 1;
