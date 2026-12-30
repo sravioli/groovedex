@@ -75,7 +75,7 @@ def test_a_count_has_the_color_of_its_link():
 
 def test_the_focus_is_not_behind_the_bar_of_a_phone():
     phone = CSS.split("@media(max-width:767px){")[1]
-    room, bar = (int(re.search(pattern, phone)[1]) for pattern in (r"scroll-padding-bottom:(\d+)rem", r"main{padding:20px 16px (\d+)rem"))
+    room, bar = (int(re.search(pattern, phone)[1]) for pattern in (r"--low:var\(--below,(\d+)rem\)", r"main{--pad:max\((\d+)rem"))
     assert room >= bar
 
 
@@ -158,9 +158,9 @@ MUSIC = {"looked": 1.7e9, "asked": True, "saved": [{"id": ID.format("7a"), "kind
 HARNESS = """
 const vm = require('node:vm'), {readFileSync, writeSync} = require('node:fs');
 const {script, data, code} = JSON.parse(readFileSync(0, 'utf8')), made = {};
-const element = () => { const el = {addEventListener() {}, toggleAttribute() {}, querySelector: () => element(), querySelectorAll: () => [], setAttribute() {}, focus() {}, play: async () => {}, pause() {}, load() {}, contains: () => false, removeAttribute(name) { delete el[name]; }, parentElement: {}, getBoundingClientRect: () => ({}), scrollTo() {}, replaceChildren() {}, hidePopover() {}, showPopover() {}, dataset: {}, style: {}}; return el; };
-const document = {...element(), documentElement: {...element(), hasAttribute: () => true}, getElementById: id => made[id] ??= element(), body: element(), createElement: element, hidden: false};
-const world = vm.createContext({document, ResizeObserver: class { observe() {} }, URL, console, innerWidth: 1440, innerHeight: 1000, scrollY: 0, location: {hash: ''}, history: {replaceState() {}}, addEventListener() {}, matchMedia: () => ({matches: true}), setInterval() {}, setTimeout() {}, clearTimeout() {}, requestAnimationFrame() {}, cancelAnimationFrame() {}, scrollTo() {}, scrollY: 0, fetch: () => new Promise(() => {}), data, made});
+const element = () => { const el = {addEventListener() {}, toggleAttribute() {}, querySelector: () => element(), querySelectorAll: () => [], setAttribute() {}, focus() {}, play: async () => {}, pause() {}, load() {}, contains: () => false, removeAttribute(name) { delete el[name]; }, parentElement: {}, getBoundingClientRect: () => ({}), scrollTo() {}, replaceChildren() {}, children: [], prepend() {}, remove() {}, hidePopover() {}, showPopover() {}, dataset: {}, style: {setProperty() {}}}; return el; };
+const document = {...element(), documentElement: {...element(), hasAttribute: () => true}, getElementById: id => made[id] ??= element(), body: element(), createElement: element, hidden: false, hasFocus: () => true};
+const world = vm.createContext({document, ResizeObserver: class { observe() {} unobserve() {} }, URL, console, innerWidth: 1440, innerHeight: 1000, scrollY: 0, location: {hash: ''}, history: {replaceState() {}}, addEventListener() {}, matchMedia: () => ({matches: true}), setInterval() {}, setTimeout() {}, clearTimeout() {}, requestAnimationFrame() {}, cancelAnimationFrame() {}, scrollTo() {}, scrollY: 0, fetch: () => new Promise(() => {}), data, made});
 vm.runInContext(script, world);
 vm.runInContext('pages.library = tab => { const main = libraryPage(tab), laid = takeAlbums(); return html`${main}${laid?.shown?.length ? cards({...laid, groups: sorted(laid)}) : nothing}${laid?.songs ?? nothing}`; }', world); // As `draw` does.
 Promise.resolve(vm.runInContext(`(async () => { state = data.state; job = data.state.job; job.end = 0; downloads = data.downloads; asked = true; recent = data.recent; music = JSON.parse(JSON.stringify(data.music)); disco = {...data.disco, chosen: new Set()}; ${code} })()`, world))
@@ -464,7 +464,7 @@ def test_damaged_folders_in_the_inbox():
 def test_a_large_inbox():
     """Lists begin with 200 rows, and links with their numbers lead to them. "Import all" still means all."""
     rows = [folder(f"A{at}", artist="Low") for at in range(210)] + [folder("Solo", artist="Zed"), folder("X", skipped=True)]
-    some, whole, searched = page("const some = pages.inbox(); unfolded.add('ready'); const whole = pages.inbox(); form.inbox = 'a20'; return [some, whole, pages.inbox()];", waiting=rows)
+    some, whole, searched = page("const some = pages.inbox(); unfolded.add('ready'); const whole = pages.inbox(); form['find-inbox'] = 'a20'; return [some, whole, pages.inbox()];", waiting=rows)
     ready = some.split("<h2>Ready to import</h2>")[1].split("</section>")[0]
     assert ready.count('class="item"') == 200 and "Show all 211" in ready and "211 albums. In your source folders" in ready and "Import all 211" in ready
     of_low = re.search(r'<h3>Low</h3>.*?data-import="([^"]*)"', ready, re.DOTALL)[1]
@@ -477,7 +477,7 @@ def test_a_large_inbox():
 
 def test_the_search_looks_in_all_lists_of_the_inbox():
     stuck = {"tool": "download", "songs": ["x"], "title": "Lost by Low", "art": "", "error": "slskd is off"}
-    code = "job.stuck = [%s]; return ['lost', 'song b', 'rare', 'h1', 'whole', 'nowhere'].map(words => { form.inbox = words; return pages.inbox(); });" % json.dumps(stuck)
+    code = "job.stuck = [%s]; return ['lost', 'song b', 'rare', 'h1', 'whole', 'nowhere'].map(words => { form['find-inbox'] = words; return pages.inbox(); });" % json.dumps(stuck)
     for html, there in zip(page(code), ("Lost by Low", "Song B", "Rare 5 by Muse", "H1", "Whole by Low", "Nothing fits “nowhere”"), strict=True):
         assert there in html and "One by Muse" not in html, there
 
@@ -506,7 +506,7 @@ def test_select_all_takes_the_kind_that_is_shown():
 
 def test_replaced_files_say_what_took_their_place():
     alone = old(2, "Drones") | {"files": [old(2, "Drones")["files"][0] | {"now": "", "now_id": None}]}
-    html, found, none = page("unfolded.add('r1'); const html = pages.inbox('replaced'); form.inbox = 'drones'; const found = pages.inbox('replaced'); form.inbox = 'zz'; return [html, found, pages.inbox('replaced')];", replaced=[old(1, "Showbiz"), alone])
+    html, found, none = page("unfolded.add('r1'); const html = pages.inbox('replaced'); form['find-inbox'] = 'drones'; const found = pages.inbox('replaced'); form['find-inbox'] = 'zz'; return [html, found, pages.inbox('replaced')];", replaced=[old(1, "Showbiz"), alone])
     assert "MP3, now 24-bit, 96 kHz · 1 MB" in html and "1 old file · MP3, not in your library now · 5 MB" in html
     assert re.search(r"<summary[^>]*>(?:(?!</details>).)*Restore(?:(?!</details>).)*Delete for good", html, re.DOTALL) and "Delete all for good" in html
     assert "Drones by Muse" in found and "Showbiz" not in found and "Delete all for good" not in found  # It would take those too that the search hides.
@@ -533,7 +533,7 @@ def test_past_imports():
 
 
 def test_the_folders_that_were_imported():
-    html, some = page("set.done(['/in/Low/One', '/in/Two']); const html = pages.inbox('folders'); form.inbox = 'low'; return [html, pages.inbox('folders')];")
+    html, some = page("set.done(['/in/Low/One', '/in/Two']); const html = pages.inbox('folders'); form['find-inbox'] = 'low'; return [html, pages.inbox('folders')];")
     assert "2 folders. Still in your source folders" in html and html.index("Import again") < html.index("Delete the files") and "<b>One</b>" in some and "<b>Two</b>" not in some
 
 
@@ -970,7 +970,7 @@ def test_a_song_that_cannot_be_played():
     assert skipped == 0 and (before, start) == (0, 2)  # "Previous" goes on backwards past a broken song. With none left there, forwards.
     assert single[0] is None and "“Uno” cannot be played" in single[1] and compared[0] is None and "“Song 1” cannot be played" in compared[1]
     assert tries == 5 and len(spoken) == 1 and "files are gone" in spoken[0]
-    assert gone is None and later == []  # groovedex is gone, not the song: the page says so.
+    assert gone is None and later == ["groovedex is not running"]  # groovedex is gone, not the song.
 
 
 def test_the_focus_stays_with_the_player():

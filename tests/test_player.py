@@ -22,7 +22,7 @@ def sound(seconds: float) -> bytes:
 
 START = """
 const found = {}, $ = one => document.querySelector(one), audio = $('#audio'), until = async (what, done) => { for (let i = 0; i < 1500 && !done(); i++) await new Promise(go => setTimeout(go, 10)); if (!done()) throw Error(what); };
-const told = [], names = [], now = () => $('#player-song').textContent, notice = () => $('#notice').matches(':popover-open') ? $('#said').textContent : '';
+const told = [], names = [], now = () => $('#player-song').textContent, notice = () => $('#notice').matches(':popover-open') ? $('#notice .telling:last-child span').textContent : '';
 new MutationObserver(() => { if ($('#alarm').textContent) told.push($('#alarm').textContent); }).observe($('#alarm'), {childList: true}); audio.addEventListener('playing', () => names.push(now()));
 await until('the album', () => $('#view [data-at]'));
 """
@@ -52,7 +52,7 @@ def test_a_broken_song_is_skipped_and_the_player_stays_at_the_end(tmp_path):
 
 ALL_BROKEN = START + """
 $('#view [data-at="0"]').click(); await until('the end', () => $('#player').hidden && notice()); found.one = told.length === 1 && notice().includes('files are gone'); found.none = !names.length;
-fetch = async () => { throw Error(); }; $('#view [data-at="0"]').click(); await until('the page without groovedex', () => $('#view').textContent.includes('groovedex is not running')); await until('no player', () => $('#player').hidden); found.gone = told.length === 1;
+fetch = async () => { throw Error(); }; $('#view [data-at="0"]').click(); await until('the page without groovedex', () => $('#view').textContent.includes('groovedex is not running')); await until('no player', () => $('#player').hidden); found.gone = told.length === 2 && told[1] === 'groovedex is not running';
 document.title = JSON.stringify(found);
 """
 

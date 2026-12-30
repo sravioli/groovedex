@@ -159,7 +159,7 @@ export async function showLyrics(again = false) {
   const song = player.songs[player.at], mine = lyrics = {lines: null, at: -1}, panel = $('lyrics'), had = panel.contains(document.activeElement);
   const words = () => state.settings.values.translator_key && mine.lines?.some(line => line.parts.length) ? button(mine.translated ? 'Hide the translation' : 'Translate', 'outline', {'data-translate': true}) : nothing;
   const timed = () => mine.lines?.some(line => line.at !== null);
-  const show = content => render(html`<h1 class="sr-only">${`Lyrics of ${by(song.title, song.artist)}`}</h1><div class="verses"><div class="above">${words()}${timed() ? button('Back to the line', 'outline', {'data-backtoline': true, hidden: true}) : nothing}</div><div lang="${mine.language ?? nothing}" class="${timed() ? 'timed' : ''}">${content}</div></div>`, panel);
+  const show = content => render(html`<h1 class="sr-only">${`Lyrics of ${by(song.title, song.artist)}`}</h1><div class="verses"><div class="above">${words()}${timed() ? button('Back to the line', 'outline', {'data-backtoline': true, hidden: true}) : nothing}${button('Close the lyrics', 'outline', {'data-lyrics': true})}</div><div lang="${mine.language ?? nothing}" class="${timed() ? 'timed' : ''}">${content}</div></div>`, panel);
   panel.hidden = false; $('view').inert = true; reading = false;
   $('player-lyrics').setAttribute('aria-pressed', true);
   show(html`<p class="muted">Reading the lyrics…</p>`);

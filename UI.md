@@ -45,7 +45,7 @@ All in `src/groovedex/page/`. A new file also goes into `PAGE_FILES` of `ui.py` 
 | `boxes.js`                                                                                       | The dialogs                                               |
 | `player.js`                                                                                      | The player and the lyrics                                 |
 | `looks.js`                                                                                       | The choices in Accessibility, before the first drawing    |
-| `page.js`                                                                                        | `draw()`, the task box, notices, requests, presses        |
+| `page.js`                                                                                        | `draw()`, the task box, messages, requests, presses       |
 
 ## Motion in code
 
@@ -93,6 +93,8 @@ even AAA does not reach every person. So a report that someone cannot use someth
 - Sizes of text, its lines, icons and what holds text are in `rem`, so that they follow the text size of the browser. Borders, gaps and
   covers are in `px`.
 - The bars of a phone stay in view only while they take less than 40% of the window: `measureBars()` in `page.js`.
+- What stands at the bottom keeps its room free with `--low` (player, bars), `--save` and `--said` (messages). `measureBars()` sets them when a size
+  changes. Use them, not a fixed number.
 - A table of songs asks for its own width, in `rem` (`.fit`): with little room, note and quality stand below the title.
 - Color is never the only sign: "Suspect" also has an icon and a word.
 - A picture that says something has a text. One that only decorates is hidden from screen readers.
@@ -105,7 +107,8 @@ even AAA does not reach every person. So a report that someone cannot use someth
 - Targets are at least 24 × 24 px with a mouse (2.5.8), and 44 × 44 px on a touch screen (2.5.5, AAA).
 - What needs dragging, hovering or a gesture can also be done with a simple press (2.5.7).
 - What appears under the pointer also appears with the focus. It stays while the pointer is on it, and Escape closes it.
-- No shortcut is a letter alone. Nothing runs out of time. A message with an action stays long enough, or can be found again.
+- No shortcut is a letter alone. Nothing runs out of time. An error, and a message with "Undo", stays until it is closed.
+  Three are shown. A fourth takes the place of the oldest "Undo". If all are errors, the oldest waits, and a line says so.
 - The first Tab offers "Skip to the content".
 
 ### Understand
@@ -117,6 +120,8 @@ even AAA does not reach every person. So a report that someone cannot use someth
   `#view`: Orca says nothing when the focus goes from something in it to `#view` itself.
 - What changes without a press is said through `#live`, and errors through `#alarm`, once and briefly. `#alarm` has
   `aria-live="assertive"` and no role: Orca with Firefox does not read a `role="alert"` that gets its text later.
+- When groovedex stops, `goAway()` hides the page and `comeBack()` shows it again: the place, the focus and what was typed stay. Neither redraws it.
+- An id is never the name of a section: the browser would jump to it.
 - An error names the field, says what is wrong and how to put it right, and keeps what was typed.
 - What deletes can be undone or asks first.
 - Plain words. Explain FLAC, slskd, ReplayGain and the like where they first matter.

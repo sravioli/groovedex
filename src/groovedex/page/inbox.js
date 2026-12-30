@@ -56,13 +56,13 @@ export function inboxPage(tab = '') {
   if (!all.length && !coming.length && !bad.length && !now.length && !halted.length && !state.looking.length) return page(html`${problem}${state.sources.length
     ? html`${empty('inbox', 'Everything is imported', 'New downloads and new folders in your source folders show up here.', [refresh('outline'), link('Find an artist', '#discover')])}${hidden(() => true)}`
     : empty('inbox', 'No source folder', 'Set the folders where your music arrives, and they show up here.', link('Open Settings', '#settings'))}`);
-  const words = asTyped(form.inbox).trim(), counts = [halted, now, bad].map(rows => rows.length), damaged = all.filter(hurt).length, choose = all.filter(w => w.skipped && !hurt(w)).length;
+  const words = asTyped(form['find-inbox']).trim(), counts = [halted, now, bad].map(rows => rows.length), damaged = all.filter(hurt).length, choose = all.filter(w => w.skipped && !hurt(w)).length;
   const looking = state.looking.filter(l => !downloads[l.id]).length, some = (fits, rows) => rows.filter(row => fits(row.title));
   const lists = fitting(words, fits => { const mine = some(fits, halted), under = some(fits, now), way = some(fits, coming); return [
-    section('Did not start', `${plural(mine.length, 'task')}. They were in the queue when groovedex stopped. It tries them again at its next start`, mine), section('Importing', `${plural(under.length, 'album')}. ${AFTER[job.after] || 'You can close this page, the import goes on'}`, under),
+    section('Did not start', `${plural(mine.length, 'task')}. ${mine.length === 1 ? 'It was' : 'They were'} in the queue when groovedex stopped. The next start tries ${mine.length === 1 ? 'it' : 'them'} again`, mine), section('Importing', `${plural(under.length, 'album')}. ${AFTER[job.after] || 'You can close this page, the import goes on'}`, under),
     ...toImport(all, bad, fits), section('On the way', `${plural(way.length, 'download')}. You can close this page, they go on`, way), lookingRows(fits), ...hidden(fits)]; });
   const ways = words ? nothing : toLists([['Did not start', counts[0]], ['Importing', counts[1]], ['Did not arrive', counts[2]], ['Damaged', damaged], ['Needs your choice', choose], ['Ready to import', all.length - damaged - choose], ['On the way', coming.length], ['Not found yet', looking], ['Hidden by you', state.hidden.length]]);
-  return page(html`<div class="bar inbox">${finder('inbox', 'Search the Inbox')}<div class="actions">${refresh('ghost')}${optionsButton('outline')}</div>${ways}</div>${problem}${lists.some(one => one !== nothing) ? lists : nothingFits(form.inbox.trim(), 'inbox')}`);
+  return page(html`<div class="bar inbox">${finder('find-inbox', 'Search the Inbox')}<div class="actions">${refresh('ghost')}${optionsButton('outline')}</div>${ways}</div>${problem}${lists.some(one => one !== nothing) ? lists : nothingFits(form['find-inbox'].trim(), 'find-inbox')}`);
 }
 
 const optionsButton = variant => { const set = Object.values(options('import')).filter(Boolean).length; return button(set ? `Import options (${set})` : 'Import options', variant, {'data-options': true}); };
@@ -100,12 +100,12 @@ const hearOld = (f, r, name) => f.cover ? [] : [hear(oldSong(f, r), name), f.now
 // What an old file is, and what the library has in its place: so one sees if it may go.
 const against = f => [f.quality && inWords(f.quality), f.now ? `now ${inWords(f.now)}` : f.cover ? '' : 'not in your library now'].filter(Boolean).join(', ');
 function replaced() {
-  const all = state.replaced, count = all.reduce((n, r) => n + r.files.length, 0), words = asTyped(form.inbox).trim();
+  const all = state.replaced, count = all.reduce((n, r) => n + r.files.length, 0), words = asTyped(form['find-inbox']).trim();
   const paths = files => JSON.stringify(files.map(f => f.path)), restore = files => ({'data-restore': paths(files)}), giveBack = (files, name) => entry('Restore', restore(files), {alone: true, name});
   const more = (files, what, name, rows = []) => menu(dots, [...rows, entry('Delete for good', {'data-tone': 'danger', 'data-delete': paths(files), 'data-what': what}, {alone: true, name})], {side: 'end-side', name});
   if (!all.length) return empty('inbox', 'No replaced files', 'When a better copy replaces a song, or you remove an album, the old files show up here.');
   const [shown] = fitting(words, fits => [all.filter(r => fits(r.album, r.artist, ...r.files.map(f => f.title)))]);
-  return html`<div class="bar">${finder('inbox', 'Search the replaced files')}</div>${!shown.length ? nothingFits(form.inbox.trim(), 'inbox') : section('Replaced files', `${plural(shown.length, 'album')}, ${size(shown.reduce((n, r) => n + r.size, 0))}. Nothing is deleted until you say so.`, begin('replaced', shown, r => {
+  return html`<div class="bar">${finder('find-inbox', 'Search the replaced files')}</div>${!shown.length ? nothingFits(form['find-inbox'].trim(), 'find-inbox') : section('Replaced files', `${plural(shown.length, 'album')}, ${size(shown.reduce((n, r) => n + r.size, 0))}. Nothing is deleted until you say so.`, begin('replaced', shown, r => {
     const open = unfolded.has(r.folder), of = albumOf(r.artist, r.album), several = r.files.length > 1, name = by(r.album, r.artist);
     return keyed(r.folder, html`<div class="item open">${art(of ? cover(of) : '')}<div class="text"><b>${name}</b><span class="muted">${[plural(r.files.length, 'old file'), several ? '' : against(r.files[0]), size(r.size), day(r.when)].filter(Boolean).join(' · ')}</span></div>
       <div class="actions">${several ? button(open ? 'Hide songs' : 'Show songs', 'ghost', {'data-unfold': r.folder, 'aria-expanded': String(open)}, {name}) : hearOld(r.files[0], r, name)}${several ? button(`Restore all ${r.files.length}`, 'outline', restore(r.files), {off: busy(), name}) : nothing}${more(r.files, `${plural(r.files.length, 'old file')} of ${r.album}`, name, several ? [] : [giveBack(r.files, name), html`<hr>`])}</div>
@@ -114,11 +114,11 @@ function replaced() {
 }
 
 function otherFolders() {
-  const [shown] = fitting(asTyped(form.inbox).trim(), fits => [(done || []).filter(folder => fits(fromSource(folder)))]);
-  const before = () => html`<div class="bar">${finder('inbox', 'Search the imported folders')}</div>${shown.length ? section('Imported before', `${plural(shown.length, 'folder')}. Still in your source folders`, begin('imported before', shown, folder => {
+  const [shown] = fitting(asTyped(form['find-inbox']).trim(), fits => [(done || []).filter(folder => fits(fromSource(folder)))]);
+  const before = () => html`<div class="bar">${finder('find-inbox', 'Search the imported folders')}</div>${shown.length ? section('Imported before', `${plural(shown.length, 'folder')}. Still in your source folders`, begin('imported before', shown, folder => {
     const name = folder.split('/').pop();
     return item({src: coverOf(folder), title: name, status: fromSource(folder).slice(0, -name.length - 1), name: folder, actions: row => [button('Import again', 'outline', {'data-again': folder}, {name: row}), menu(dots, [pathEntry([folder], row), html`<hr>`, entry('Delete the files', {'data-trash': JSON.stringify([folder]), 'data-tone': 'danger'}, {name: row})], {side: 'end-side', name: row})]});
-  })) : nothingFits(form.inbox.trim(), 'inbox')}`;
+  })) : nothingFits(form['find-inbox'].trim(), 'find-inbox')}`;
   return html`${section('Import another folder', 'It does not need to be in your source folders', [keyed('folder', html`<form class="tool" data-tool="folder"><div><h3>Folder with music</h3><p class="muted">An album, an artist or more, or one zip or song. Sure matches are imported, the others wait in the Inbox for your choice.</p>${field('folder-path', 'Folder', '', {placeholder: '/home/…', required: true})}</div>
     <div class="actions">${optionsButton('ghost')}<button class="btn" data-variant="outline">${labelled('Import')}</button></div></form>`)])}
     ${!done ? waiting('Reading your source folders…') : done.length ? before() : html`<p class="muted">Folders that are imported show up here, as long as they are in your source folders.</p>`}`;

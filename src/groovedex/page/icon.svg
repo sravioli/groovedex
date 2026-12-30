@@ -1,0 +1,5 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2" stroke-linecap="round">
+  <!-- The record of the menu, from Lucide. Black with a white edge: it is seen on light and on dark tabs. -->
+  <circle cx="12" cy="12" r="11" fill="#171717" stroke-width="1.5"/>
+  <path d="M6 12c0-1.7.7-3.2 1.8-4.2M18 12c0 1.7-.7 3.2-1.8 4.2"/><circle cx="12" cy="12" r="2"/>
+</svg>

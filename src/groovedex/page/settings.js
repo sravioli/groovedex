@@ -132,12 +132,12 @@ export function settings({state, form, edited, busy}) {
     page(tab) {
       const now = Object.hasOwn(pages, tab ?? '') ? tab ?? '' : '';
       return html`${head('Settings')}${tabs('Settings', marked, now)}${busy ? html`<p class="muted">${WAIT}</p>` : nothing}
-        <form id="settings" novalidate>${pages[now]()}${save(now === 'accessibility' ? `groovedex ${state.version}` : `Saved in ${state.settings.path} · groovedex ${state.version}`)}</form>`;
+        <form id="settings-form" novalidate>${pages[now]()}${save(now === 'accessibility' ? `groovedex ${state.version}` : `Saved in ${state.settings.path} · groovedex ${state.version}`)}</form>`;
     },
     // While there is no library: in place of every page.
     setup: tab => tab === 'accessibility' ? html`${back('#setup', 'Set up groovedex')}${head('Accessibility', 'Works at once, and only in this browser')}<div class="section"><h2 class="sr-only">Choices</h2>${looks()}</div>`
       : html`${head('Set up groovedex', 'Only the library folder is needed. You can change everything later in Settings.', link('Accessibility', '#settings/accessibility'))}
-      <form id="settings" novalidate>${lacking()}${folders()}${part('Downloads', 'Optional, from Soulseek', slskd())}${part('Lyrics', 'Optional, from Genius', genius())}
+      <form id="settings-form" novalidate>${lacking()}${folders()}${part('Downloads', 'Optional, from Soulseek', slskd())}${part('Lyrics', 'Optional, from Genius', genius())}
         ${save(`Will be saved in ${state.settings.path}`, value('source').trim() ? 'Save and open the Inbox' : 'Save and open the Library')}</form>`,
   };
 }

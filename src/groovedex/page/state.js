@@ -54,6 +54,8 @@ export const queued = () => [...job.waiting, ...sending.filter(s => !like(s, job
 // What a download gets, by the IDs that groovedex answers with in `job.asked`. "Download all" names no song.
 export const wants = r => r.albums || (r.songs?.length ? r.songs : [r.folder || (r.suspects ? 'suspects' : 'missing')]);
 export const requested = id => ({searching: 'Searching…', queued: 'Queued'})[job.asked?.[id]] || (sending.some(r => !isImport(r) && wants(r).includes(id)) ? 'Queued' : '');
+// The tasks of the last queue that failed, if one box cannot tell of them: several, or one before the task that was stopped.
+export const failures = () => !job.running && (job.failures?.length > 1 || job.stopping) ? job.failures || [] : [];
 export const stuck = () => job.stuck || []; // Requests of an earlier start that cannot start now, with the reason.
 export const songName = s => `${s.title}, ${s.album}`; // The same song may be on two albums.
 export const by = (album, artist) => artist ? `${album} by ${artist}` : album;

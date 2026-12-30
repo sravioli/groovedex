@@ -26,8 +26,8 @@ window.measure = (() => {
   const seen = layers => { paint.globalAlpha = 1; paint.fillStyle = 'white'; paint.fillRect(0, 0, 1, 1); for (const [color, alpha = 1] of layers) { paint.globalAlpha = alpha; paint.fillStyle = color; paint.fillRect(0, 0, 1, 1); } return [...paint.getImageData(0, 0, 1, 1).data]; };
   const light = ([r, g, b]) => { const [x, y, z] = [r, g, b].map(v => (v /= 255) <= .04045 ? v / 12.92 : ((v + .055) / 1.055) ** 2.4); return .2126 * x + .7152 * y + .0722 * z; };
   const contrast = (a, b) => { const [low, high] = [light(a), light(b)].sort((p, q) => p - q); return (high + .05) / (low + .05); };
-  // What is behind an element, from the page to itself. The chosen tab has its color on ::before.
-  const behind = el => [...up(el)].reverse().flatMap(one => [[getComputedStyle(one).backgroundColor], ...(one.matches('nav a[aria-current]') ? [[getComputedStyle(one, '::before').backgroundColor]] : [])]);
+  // What is behind an element, from the page to itself. The chosen one has its color on ::before, which is below the tab itself.
+  const behind = el => [...up(el)].reverse().flatMap(one => { const own = [getComputedStyle(one).backgroundColor], mark = one.matches('nav a[aria-current]') ? [[getComputedStyle(one, '::before').backgroundColor]] : []; return one.matches('nav.tabs>a') ? [...mark, own] : [own, ...mark]; });
   const faded = el => [...up(el)].reduce((all, one) => all * getComputedStyle(one).opacity, 1);
   const off = el => el.closest(':disabled,[aria-disabled=true]') || el.closest('label')?.control?.disabled;
   const says = el => [...el.childNodes].some(node => node.nodeType === 3 && node.data.trim());
@@ -50,7 +50,7 @@ window.measure = (() => {
     // How much of the window the bars cover that stay in place.
     bars: () => { const high = all().filter(el => getComputedStyle(el).position === 'fixed' && !el.matches('dialog,#notice,#lyrics,#skip,.menu *')).reduce((sum, el) => sum + el.offsetHeight, 0); return high > innerHeight * .42 ? [`${high} of ${innerHeight}`] : []; },
     // Text that its own box or one around it cuts off, without a way to scroll there.
-    cut: () => all().filter(el => says(el) && !el.matches('select,.art *,#player-song,.whose *')) /* Its names are cut on purpose: the page of the album has them whole. */.flatMap(el => { const range = document.createRange(); range.selectNodeContents(el); const mine = range.getBoundingClientRect();
+    cut: () => all().filter(el => says(el) && !el.matches('select,.art *,#player-song,.whose *,#activity .who')) /* These names are cut on purpose: the page of the album and the Inbox have them whole. */.flatMap(el => { const range = document.createRange(); range.selectNodeContents(el); const mine = range.getBoundingClientRect();
       for (const one of up(el)) { const style = getComputedStyle(one), box = one.getBoundingClientRect(); if (style.position === 'fixed' && one !== el) break;
         const x = ['hidden', 'clip'].includes(style.overflowX), y = ['hidden', 'clip'].includes(style.overflowY); if (one.matches('html,body') || one.matches('.short-value') && one.nextElementSibling.checkVisibility()) break; // "Show all" is beside it.
         if (/auto|scroll/.test(style.overflowX + style.overflowY)) break;
@@ -192,7 +192,7 @@ def test_the_focus_goes_where_the_person_is_and_what_changes_is_said():
         "skip": ["H1 Library", "#library"], "inbox": ["H1 Inbox", "#inbox"], "match": ["H1 Which release is this?", "#match/%2Fin%2FSix", "3 releases found"],
         "back": ["A Choose a match", "#inbox"], "search": ["INPUT#find Search albums, songs or genres", "#library", "1 album"], "nothing": ["INPUT#find Search albums, songs or genres", "#library", "Nothing fits “zzzz”"],
         "all": ["INPUT#find Search albums, songs or genres", "#library", "3 albums"], "album": ["H1 Showbiz", "#album/1"], "menu": ["SUMMARY More", "#album/1"], "edit": ["SUMMARY More", "#album/1"],
-        "undo": ["BUTTON Undo", "#album/1", "“Uno” is hidden", "Undo,Close false", False], "undo closed": ["H1 Showbiz", "#album/1"], "theme": ["BUTTON#theme Switch between light and dark", "#album/1", "Dark"], "entry": ["SUMMARY More", "#album/1"], "tab": ["A Phone and server", "#settings/devices"],
+        "undo": ["BUTTON Undo", "#album/1", "“Uno” is hidden", "Undo\n: “Uno” is hidden,Close\n: “Uno” is hidden false", False], "undo closed": ["H1 Showbiz", "#album/1"], "theme": ["BUTTON#theme Switch between light and dark", "#album/1", "Dark"], "entry": ["SUMMARY More", "#album/1"], "tab": ["A Phone and server", "#settings/devices"],
         "play": ["BUTTON Stop", "#album/1", "Playing: Uno by Muse, 16/44.1"], "lyrics": ["DIV#lyrics Lyrics", "#album/1", "it"], "lyrics closed": ["BUTTON#player-lyrics Lyrics", "#album/1"], "player closed": ["MAIN#view Library", "#album/1"]}
 
 

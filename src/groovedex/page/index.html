@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>groovedex</title>
-<link rel="icon" href="data:,">
+<link rel="icon" type="image/svg+xml" href="/icon.svg">
 <link rel="stylesheet" href="/basecoat.css">
 <link rel="stylesheet" href="/page.css">
 <script src="/looks.js"></script>
@@ -102,6 +102,7 @@
   <symbol id="i-player" viewBox="0 0 24 24"><path d="M15.033 9.44a.647.647 0 0 1 0 1.12l-4.065 2.352a.645.645 0 0 1-.968-.56V7.648a.645.645 0 0 1 .967-.56z"/><path d="M12 17v4"/><path d="M8 21h8"/><rect x="2" y="3" width="20" height="14" rx="2"/></symbol>
 </svg>
 <a class="btn" id="skip" href="#view">Skip to the content</a>
+<div id="notice" role="region" aria-label="Messages" popover="manual"></div>
 <header class="brand">
   <p>groovedex</p>
   <button type="button" class="btn" data-variant="ghost" data-size="icon" id="theme" aria-label="Switch between light and dark" title="Switch between light and dark"><svg class="icon to-light" aria-hidden="true"><use href="#i-sun"/></svg><svg class="icon to-dark" aria-hidden="true"><use href="#i-moon"/></svg></button>
@@ -136,7 +137,6 @@
 <main id="view" tabindex="-1"><p class="muted">Reading the library…</p></main>
 <input type="file" id="csv" accept=".csv" hidden> <!-- Not in `view`: a redraw while the person chooses would lose the file. -->
 <div id="lyrics" role="main" aria-label="Lyrics" tabindex="-1" hidden></div>
-<div id="notice" role="region" aria-labelledby="said" popover="manual"></div>
 <p id="live" class="sr-only" role="status"></p>
 <p id="alarm" class="sr-only" aria-live="assertive"></p>
 <dialog id="ask" class="box small" aria-labelledby="ask-title" aria-describedby="ask-about"></dialog>

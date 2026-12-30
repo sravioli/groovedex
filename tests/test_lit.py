@@ -19,7 +19,7 @@ const open = async (tab, id) => { location.hash = tab; await until(() => $(id));
 await until(() => $('set-library'));
 found.saved = $('set-library').value === '/<b>lib' && $('set-keep').value === 'clean' && !document.querySelector('#view b b');
 const field = $('set-old'); type('set-old', '/old');
-const bar = document.querySelector('.save').getBoundingClientRect(); found.near = bar.bottom <= innerHeight + 1 && $('settings').getBoundingClientRect().bottom > innerHeight;
+const bar = document.querySelector('.save').getBoundingClientRect(); found.near = bar.bottom <= innerHeight + 1 && $('settings-form').getBoundingClientRect().bottom > innerHeight;
 found.kept = $('set-old') === field && document.activeElement === field && document.body.textContent.includes('Unsaved changes');
 await open('#settings/services', 'set-genius_token');
 found.empty = $('set-slskd_key').value === '' && $('set-genius_token').value === ''; type('set-genius_token', 'secret');
@@ -39,7 +39,7 @@ found.cleared = $('set-genius_token').value === '' && !document.body.textContent
 await open('#settings', 'set-library'); type('set-library', ''); await open('#settings/devices', 'set-server');
 document.querySelector('.save button:not([type])').click(); await until(() => $('set-library'));
 found.needed = (await (await fetch('/sent')).json()).library === '/<b>lib';
-location.hash = '#library'; await until(() => !$('settings')); await open('#settings', 'set-library');
+location.hash = '#library'; await until(() => !$('settings-form')); await open('#settings', 'set-library');
 found.back = $('set-library').value === '';
 document.title = JSON.stringify(found);
 """
@@ -219,7 +219,7 @@ $('.back').click(); await until('the list', () => tiles()); await new Promise(go
 found.place = Math.abs(scrollY - from) < 5 || `${scrollY} instead of ${from}`; found.same = all()[600] === tile && tiles() === 900 && document.activeElement === link; found.closed = !$('.menu[open]');
 
 // The hidden albums are gone for everybody, and an album that does not exist says so and leads to the list.
-location.hash = '#inbox'; await until('the Inbox', () => $('#inbox')); await until('that no hidden album is left for the keyboard', () => [...document.querySelectorAll('.group')].every(el => el.inert)); found.hidden = document.querySelectorAll('.tile').length === 900 && $('#grid').offsetHeight === 0 && document.documentElement.scrollHeight < 5000 || [$('#grid').offsetHeight, document.documentElement.scrollHeight, innerHeight].join();
+location.hash = '#inbox'; await until('the Inbox', () => $('#find-inbox')); await until('that no hidden album is left for the keyboard', () => [...document.querySelectorAll('.group')].every(el => el.inert)); found.hidden = document.querySelectorAll('.tile').length === 900 && $('#grid').offsetHeight === 0 && document.documentElement.scrollHeight < 5000 || [$('#grid').offsetHeight, document.documentElement.scrollHeight, innerHeight].join();
 location.hash = '#album/99999'; await until('the words for an album that is gone', () => $('#view .empty h2')?.textContent === 'This album is not in your library' && !tiles()); $('#view .empty a').click(); await until('the list again', () => tiles() === 900); found.gone = all()[600] === tile; await until('that all are open again', () => ![...document.querySelectorAll('.fold:not([data-away]) .group')].some(el => el.inert));
 
 // The play button stands at the bottom right of its cover, and has its icon once it is seen.
@@ -348,5 +348,5 @@ def test_a_song_plays_on_in_another_section(tmp_path):
 
 def test_the_tab_gets_the_name_of_a_playlist_that_comes_later(tmp_path):
     found = checked(tmp_path, "#playlists/checked", "\nconst found = {}; await new Promise(done => setTimeout(done, 1500)); found.tab = document.title; document.title = JSON.stringify(found);\n",
-                    {"/api/state": STATE, "/api/playlist": {"name": "Trip", "change": "created", "missing": [], "found": []}})
+                    {"/api/state": STATE | {"job": NEW["job"]}, "/api/job": NEW["job"], "/api/playlist": {"name": "Trip", "change": "created", "missing": [], "found": []}})
     assert found["tab"] == "Trip · groovedex"

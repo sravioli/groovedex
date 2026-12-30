@@ -153,6 +153,16 @@ your browser. All other changes go to `config.toml`. [Configuration](configurati
 helper programs are not installed, "General" and the setup name them at the top. "Ask it now" asks your [music server](services.md#music-server) to look for new
 files.
 
+## Tasks and messages
+
+The box of the task says how far it is, with a bar where the end is known, and so does the title of the browser tab. After the end, the
+title says how it went until you come back to the tab. In a queue, a task that fails does not stop the others. The box says "1 failed", and at the end
+"Show problems" lists the reason of each if several failed. On a phone, press the text of the task to see its log. Once you close a finished
+task, it stays closed.
+
+Errors and messages with "Undo" stay until you close them. Escape closes the newest. If groovedex stops, the page says so. When it
+runs again, you are back at the same place, with what you typed.
+
 ## Player
 
 <picture>

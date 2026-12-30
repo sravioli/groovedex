@@ -107,6 +107,28 @@ def test_how_a_command_ended(site, monkeypatch, script, failed, reason):
     assert (site.job.state()["failed"], site.job.state()["reason"]) == (failed, reason)
 
 
+def test_a_queue_keeps_the_reason_of_each_failure(site):
+    job, go = site.job, threading.Event()
+
+    def work(reason):
+        def run(job):
+            go.wait(10)
+            job.reason = reason
+            return bool(reason)
+        return run
+    for name, reason in (("a", "No space"), ("b", "Nobody has it"), ("c", "")):
+        job.start("Download", work(reason), {"tool": "download", "title": name, "songs": [name]})
+    assert job.state()["failures"] == []
+    go.set()
+    until(lambda: not job.running, 5)
+    state = job.state()
+    assert [(one["title"], one["request"]["title"], one["reason"]) for one in state["failures"]] == [("Download", "a", "No space"), ("Download", "b", "Nobody has it")]
+    assert state["failed"] and state["reason"] == ""  # The last one went well.
+    job.start("check", lambda _: False)
+    until(lambda: not job.running, 5)
+    assert job.state()["failures"] == [] and not job.state()["failed"]
+
+
 def test_a_command_that_was_stopped_is_no_failure(site, monkeypatch):
     # Ends without a result. A shell starts what runs in the background with Ctrl+C ignored: undo that.
     instead_of_groovedex(monkeypatch, "import signal; signal.signal(2, signal.default_int_handler); print('ready', file=sys.stderr); time.sleep(20)")

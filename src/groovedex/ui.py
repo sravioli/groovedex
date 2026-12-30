@@ -85,6 +85,7 @@ from .text import VERSIONS
 PAGE = Path(__file__).with_name("page")
 PAGE_FILES = {
     "/": ("index.html", "text/html; charset=utf-8"),
+    "/icon.svg": ("icon.svg", "image/svg+xml"),
     "/looks.js": ("looks.js", "text/javascript; charset=utf-8"),
     "/page.css": ("page.css", "text/css; charset=utf-8"),
     "/page.js": ("page.js", "text/javascript; charset=utf-8"),
@@ -262,7 +263,8 @@ class Job:
         self.stuck: list[dict] = []  # Requests of an earlier start that cannot start now, each with its "error".
         self.queue_file: Path | None = None  # Keeps what runs or waits, for the next start.
         self.closed = False  # The server stops.
-        self.number = 0  # Of the log: the page asks for the new lines of the one it has.
+        self.failures: list[dict] = []  # The tasks of this queue that failed: "title", "request" and "reason" of each.
+        self.number = int(time.time())  # Of the log: the page asks for the new lines of the one it has. Another one after each start, as the page also remembers which it closed.
         self.dropped = 0  # How many of its first lines are gone.
 
     def start(self, title: str, work, request: dict | None = None) -> None:
@@ -287,7 +289,7 @@ class Job:
                         self.interrupt(self.process)
                 return
             self.title, self.running, self.failed, self.lines, self.done, self.total = title, True, False, [], 0, 0
-            self.stopping, self.process, self.request, self.problems, self.reason = False, None, request, {}, ""
+            self.stopping, self.process, self.request, self.problems, self.failures, self.reason = False, None, request, {}, [], ""
             self.number, self.dropped = self.number + 1, 0
             self.save_queue()
 
@@ -298,12 +300,14 @@ class Job:
                 except Exception as exc:  # Shown on the page; the server goes on.
                     self.say(f"{type(exc).__name__}: {exc}")
                     failed = True
-                self.failed |= failed and not self.stopping  # Stopped by the person: not a problem.
                 with self.lock:
+                    if failed and not self.stopping:  # Stopped by the person: not a problem.
+                        self.failed = True
+                        self.failures.append({"title": self.title, "request": self.request, "reason": self.reason})
                     work = self.request = self.process = None
                     if self.waiting:
                         self.title, work, self.request = self.waiting.pop(0)
-                        self.stopping = False  # Only the one before was stopped.
+                        self.stopping, self.reason = False, ""  # Only the one before was stopped, or failed.
                         self.done = self.total = 0
                         self.lines.append("")
                     else:
@@ -405,7 +409,7 @@ class Job:
             problems = {name: list(paths) for name, paths in self.problems.items()}
         count = dropped + len(lines)
         first = max(count - LOG_LINES, known if number == self.number and known <= count else 0, dropped)
-        return {"albums": albums, "after": self.after, "problems": problems, "reason": self.reason, "title": self.title, "stopping": self.stopping, "running": self.running, "failed": self.failed,
+        return {"albums": albums, "after": self.after, "problems": problems, "failures": list(self.failures), "reason": self.reason, "title": self.title, "stopping": self.stopping, "running": self.running, "failed": self.failed,
                 "number": self.number, "first": first, "lines": lines[first - dropped:], "done": self.done, "total": self.total, "unit": self.unit,
                 "request": self.request, "waiting": [request for _, _, request in self.waiting if request], "stuck": self.stuck}
 

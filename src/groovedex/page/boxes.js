@@ -1,8 +1,8 @@
 // The dialogs.
 import {html, nothing, render} from './lit.js';
-import {albumOf, answered, busy, by, clock, cover, disco, form, hasKey, job, onItsWay, options, plural, ready, runsFor, songsIn, spoken, state, stops, suspectSong, upper} from './state.js';
+import {albumOf, answered, busy, by, clock, cover, disco, failures, form, hasKey, job, onItsWay, options, plural, ready, runsFor, songsIn, spoken, state, stops, suspectSong, upper} from './state.js';
 import {$, art, button, columns, copyOf, field, hear, icon, keyed, kept, link, searchFor} from './parts.js';
-import {call, fail} from './page.js';
+import {call, fail, nameOfTask} from './page.js';
 const shut = (variant = 'ghost', label = 'Close') => button(label, variant, {'data-close': true});
 // Without what an earlier opening left: what was typed, chosen or could not be loaded.
 const cleared = box => { render(nothing, box); return box; };
@@ -76,8 +76,8 @@ export function openProblems() {
     if (file === text || /^[\da-f]{8}(-[\da-f]{4}){3}-[\da-f]{12}$/.test(file)) return html`<li>${text || file}</li>`;
     const parts = file.split('/').map(part => part.trim()).filter(Boolean), a = ofAlbum(parts), name = (parts.pop() || file).replace(/\.\w{2,4}$/, '').replace(/^[\d-]+ - /, '');
     return html`<li class="${a ? 'linked' : ''}">${a ? html`<a class="inline" href="#album/${a.id}">${name}</a>` : html`<b>${name}</b>`} <span class="muted">${[parts.slice(-2).join(' · '), text].filter(Boolean).join(': ')}</span></li>`; };
-  showBox($('problems'), () => drawBox($('problems'), html`<header><h2 id="problems-title">${plural(troubled(), 'problem')}</h2><p class="muted" id="problems-about">What did not go well in the last task.</p></header>`,
-    problemGroups().map(([title, g]) => html`<section><h3>${title} <small class="muted">${g.files.size}</small></h3><p class="muted">${g.about} ${g.way}</p><ul>${[...g.files].map(line)}</ul></section>`), shut('outline')));
+  showBox($('problems'), () => drawBox($('problems'), html`<header><h2 id="problems-title">${[failures().length && `${plural(failures().length, 'task')} failed`, troubled() && plural(troubled(), 'problem')].filter(Boolean).join(', ')}</h2><p class="muted" id="problems-about">${`What did not go well in the last ${failures().length ? 'tasks' : 'task'}.`}</p></header>`,
+    html`${failures().length ? html`<section><h3>Tasks that failed <small class="muted">${failures().length}</small></h3><ul>${failures().map(one => html`<li>${`${nameOfTask(one)}:`} <span class="muted">${one.reason || 'The log says why.'}</span></li>`)}</ul></section>` : nothing}${problemGroups().map(([title, g]) => html`<section><h3>${title} <small class="muted">${g.files.size}</small></h3><p class="muted">${g.about} ${g.way}</p><ul>${[...g.files].map(line)}</ul></section>`)}`, shut('outline')));
 }
 
 // ---- Pictures of an album or a song

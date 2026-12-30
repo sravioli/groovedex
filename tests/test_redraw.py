@@ -27,7 +27,7 @@ document.title = JSON.stringify(found);
 def test_what_is_on_the_screen(tmp_path):
     html = (ui.PAGE / "index.html").read_text()
     html = re.sub(r'<(link|script)[^>]*(href|src)="/[^>]*>(</script>)?', "", html)
-    (tmp_path / "page.html").write_text(html.replace("</body>", f"<script>{script()}\n{CHECKS}</script></body>"))
+    (tmp_path / "page.html").write_text(html.replace("</body>", f"<script>fetch = () => new Promise(() => {{}});</script><script>{script()}\n{CHECKS}</script></body>"))
     shown = subprocess.run([BROWSER, "--headless=new", "--no-sandbox", "--disable-gpu", f"--user-data-dir={tmp_path / 'profile'}", "--dump-dom", (tmp_path / "page.html").as_uri()],
                            capture_output=True, text=True, timeout=60, check=True).stdout
     found = json.loads(re.search("<title>(.*?)</title>", shown)[1])

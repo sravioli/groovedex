@@ -1,7 +1,7 @@
 import {html, nothing, render} from './lit.js';
 import {animate, spring} from './motion.js';
-import {PATHS, RESULTS, answers, arrived, artistOf, asking, broken, busy, by, checked, chosenGroups, disco, done, downloads, edited, fieldSearch, form, front, hurt, importing, isKey, job, lackingGroups, like, list, lost, match, mistakes, music, names, options, ownLanguage, pictures, player, plays, plural, queued, retryOf, rowName, same, sending, set, size, songsIn, starting, state, stuck, ticks, unfolded} from './state.js';
-import {$, LOADING, beBrief, button, empty, head, icon, labelled, waiting, wasCut} from './parts.js';
+import {PATHS, RESULTS, answers, arrived, artistOf, asking, broken, busy, by, checked, chosenGroups, disco, done, downloads, edited, failures, fieldSearch, form, front, hurt, importing, isKey, job, lackingGroups, like, list, lost, match, mistakes, music, names, options, ownLanguage, pictures, player, plays, plural, queued, retryOf, rowName, same, sending, set, size, songsIn, starting, state, stuck, ticks, unfolded} from './state.js';
+import {$, LOADING, beBrief, button, empty, head, icon, kept, keyed, labelled, waiting, wasCut} from './parts.js';
 import {KEYS, mistakeIn, settings, tabOf} from './settings.js';
 import {foundOf, playlistsPage} from './playlists.js';
 import {discoverPage} from './discover.js';
@@ -18,8 +18,8 @@ let asked = false;
 let host = null, lists, below; // Where Lit draws: the page, the lists of albums, and what comes after them.
 let away = false;          // groovedex does not answer.
 
-// How the albums are grouped stays in this browser. One that keeps nothing: until a reload.
-const keptGroup = value => { try { if (value) localStorage.setItem('group', value); else return localStorage.getItem('group'); } catch { /* As above. */ } };
+// What stays in this browser: how the albums are grouped, and which finished task was closed. One that keeps nothing: until a reload.
+const stored = (name, value) => { try { if (value) localStorage.setItem(name, value); else return localStorage.getItem(name); } catch { /* As above. */ } };
 
 // ---- The pages
 let picturing = false;
@@ -116,7 +116,25 @@ const SHARES = { // What the page says before it sends something.
 
 // ---- Drawing
 const route = () => { const [page, ...rest] = (location.hash.slice(1) || 'library').split('/'); return [Object.hasOwn(pages, page) ? page : 'library', rest.length ? decodeURIComponent(rest.join('/')) : undefined]; };
-let shown = '', place = '', titled = '', from = '#library', listed = '#discover';
+// An address that leads nowhere, or that cannot be read, such as "100%".
+function checkAddress() {
+  let right = false;
+  try { decodeURIComponent(location.hash); right = !location.hash || Object.hasOwn(pages, location.hash.slice(1).split('/')[0]); } catch { /* Not right. */ }
+  if (right) return;
+  history.replaceState(history.state, '', '#library');
+  fail('This page does not exist');
+}
+const SECTIONS = {library: 'Library', inbox: 'Inbox', discover: 'Discover', playlists: 'Playlists', settings: 'Settings'};
+const sectionOf = page => ({album: 'library', rematch: 'library', match: 'inbox'})[page] || page;
+const drawSections = (here, counts = {}) => render(Object.entries(SECTIONS).map(([id, name]) => html`<a href="#${id}" aria-current="${id === here ? 'page' : nothing}">${icon(id)}<span>${name}</span><small>${counts[id] || ''}</small></a>`), $('nav'));
+// The title of the tab: the page, and before it how far a task is, or how it ended while the person was elsewhere.
+let titled = '', base = '', unseen = '', progressing = '';
+function retitle(name = base) {
+  base = name;
+  const now = away ? GONE : [(job.running ? progressing : unseen), name, 'groovedex'].filter(Boolean).join(' · ');
+  if (now !== titled) document.title = titled = now;
+}
+let shown = '', place = '', from = '#library', listed = '#discover';
 const ofArtist = address => address.match(/^#discover\/(?!lacking$)([^/]+)/)?.[1];
 const seen = {};  // How far each page was scrolled.
 // A redraw may replace elements: not while the person presses a button, or has a menu or a list of choices open.
@@ -216,29 +234,64 @@ function makeHost() {
   around.replaceChildren(host);
   $('view').replaceChildren(around, lists, below);
 }
-// What is shown instead of a page.
-function alone(content) {
+// Without a library: why it cannot be read, or until it is there the page in its shape, so that nothing jumps.
+let unread = '';
+function drawEmpty() {
+  const [page] = route(), section = sectionOf(page);
   makeHost();
-  render(shown = content, host);
+  drawSections(section);
+  render(unread ? html`<h1 class="sr-only">groovedex</h1>${empty('alert', 'The library cannot be read', unread, button('Try again', 'primary', {'data-refresh': true}))}`
+    : page === 'album' ? html`<h1 class="sr-only">Album</h1><div class="top" role="status" aria-label="Loading"><span class="art ghosted"></span><div><span class="line"></span><span class="line"></span></div></div><div class="ghosts" aria-hidden="true">${Array(8).fill(html`<span class="line"></span>`)}</div>`
+    : page === 'library' ? html`${head('Library', '', '', 'library')}<span class="ghosted tabs-ghost"></span><span class="ghosted tabs-ghost"></span><div class="title"><span class="line"></span></div>${LOADING}`
+    : html`${head(SECTIONS[section], '\u00a0')}${waiting('Reading the library…')}`, host);
+  retitle(unread ? '' : page === 'album' ? 'Album' : SECTIONS[section]);
+}
+// groovedex stopped. The page stays below what is shown then, so that the person finds the same place and the same button again.
+const GONE = 'groovedex is not running';
+let leftAt = null;
+function goAway() {
+  away = true;
+  makeHost();
+  $('view').querySelectorAll('.menu[open]').forEach(menu => { menu.open = false; });
+  const at = document.activeElement, page = Object.assign(document.createElement('div'), {className: 'lit'});
+  leftAt = {top: scrollY, at, page, under: [host.parentElement, below]};
+  for (const one of leftAt.under) one.hidden = true;
   showGrid(lists, null);
-  render(nothing, below);
+  $('view').prepend(page);
+  render(html`<h1 class="sr-only">groovedex</h1>${empty('alert', GONE, 'Start it again with “groovedex ui”. This page comes back by itself.', button('Try again', 'outline', {'data-refresh': true}))}`, page);
+  $('activity').hidden = true;
+  retitle();
+  const box = [...document.querySelectorAll('dialog[open]')].at(-1);
+  if (box?.querySelector('.told')) tellBox(box, GONE); // What is outside of it is not told.
+  $('alarm').textContent = GONE;
+  if (!box && (at === document.body || $('view').contains(at) || $('activity').contains(at))) { scrollTo(0, 0); land(); }
+}
+function comeBack() {
+  const {top, at, page, under} = leftAt, was = place, now = document.activeElement, free = now === document.body || page.contains(now), box = [...document.querySelectorAll('dialog[open]')].at(-1);
+  away = false; leftAt = null;
+  page.remove();
+  for (const one of under) one.hidden = false;
+  drawJob(job); draw();
+  if (place !== was) seen[was] = top; // The person went on meanwhile.
+  else {
+    scrollTo(0, top);
+    if (free && at !== document.body) { at?.focus({preventScroll: true}); if (document.activeElement === document.body) land(); }
+  }
+  if (box?.querySelector('.told')) tellBox(box, 'groovedex is back', null, false); else say('groovedex is back');
 }
 let sought = '\n\n', wantedCard = ''; // The words of the last draw; the card of Maintenance that a link led to.
 let rows = Infinity; // How many of each list a draw may make: see `firstOf`.
 const showTabs = () => $('view').querySelectorAll('.tabs [aria-current]').forEach(tab => { tab.parentElement.scrollLeft = tab.offsetLeft - tab.parentElement.offsetLeft - 40; });
 export function draw() {
-  if (away) {
-    $('activity').hidden = true;
-    alone(html`<h1 class="sr-only">groovedex</h1>${empty('alert', 'groovedex is not running', 'Start it again with “groovedex ui”. This page comes back by itself.', button('Try again', 'outline', {'data-refresh': true}))}`);
-    return;
-  }
-  if (!state) return;
+  if (away) return;
+  checkAddress(); // An answer may draw before the browser says that the address is another one.
+  if (!state) return drawEmpty();
   if ($('spectrum').open) drawSpectrum(); // Its song may have begun or ended.
   followRematch();
-  const [page, rest] = route(), here = {album: 'library', rematch: 'library', match: 'inbox'}[page] || page, moved = place !== (location.hash || '#library');
+  const [page, rest] = route(), moved = place !== (location.hash || '#library');
   const inbox = state.setup ? 0 : arrived().length + onTheWay().length + broken().length + importRows().length + stuck().length;
   const chosenNow = () => $('nav').querySelector('[aria-current]'), section = moved ? spot(chosenNow()) : null;
-  render(state.setup ? nothing : Object.entries(SECTIONS).map(([id, name]) => html`<a href="#${id}" aria-current="${id === here ? 'page' : nothing}">${icon(id)}<span>${name}</span><small>${{library: state.albums.length, inbox}[id] || ''}</small></a>`), $('nav'));
+  if (state.setup) render(nothing, $('nav')); else drawSections(sectionOf(page), {library: state.albums.length, inbox});
   if (moved) glide(chosenNow(), section, true);
   if (!moved && holding()) { late = true; return; }
   if (moved) {
@@ -248,15 +301,15 @@ export function draw() {
     if (['#discover', '#discover/lacking'].includes(location.hash)) listed = location.hash;
   }
   if (state.setup || page === 'settings') { for (const [k, v] of Object.entries({auto: state.settings.auto, ...state.settings.values})) if (!isKey(k) && !(state.setup && ['old', 'keep', 'prefer'].includes(k)) && (form[`set-${k}`] === undefined || moved && !edited.has(`set-${k}`))) form[`set-${k}`] = k === 'translate_to' ? v || ownLanguage() : v; }
-  form.group ??= keptGroup() || 'artist'; form.which ??= 'all';
+  form.group ??= stored('group') || 'artist'; form.which ??= 'all';
   if (!state.setup) askFacts(page, rest);
   const deeper = /^#(album|rematch|match)\b/.test(place) || ofArtist(place) && !ofArtist(location.hash), top = moved && deeper && seen[location.hash || '#library'] || 0;
-  const words = `${form.find || ''}\n${form.inbox || ''}\n${form.lack || ''}`;
+  const words = `${form.find || ''}\n${form['find-inbox'] || ''}\n${form.lack || ''}`;
   if (moved || words !== sought) rows = top ? Infinity : 30; // A search too shows its first rows at once.
   sought = words;
   beBrief(rows);
   const content = state.setup ? settingsNow().setup(page === 'settings' && rest) : pages[page](rest), grid = takeAlbums();
-  const chosen = () => $('view').querySelector('nav.tabs [aria-current]'), tab = moved ? chosen() : null, bar = tab?.parentElement.ariaLabel, was = spot(tab);
+  const chosen = () => $('view').querySelector('nav.tabs [aria-current]'), tab = moved ? chosen() : null, group = tab?.parentElement.ariaLabel, was = spot(tab);
   const before = places();
   before.order = moved && deeper ? [] : orderShown();
   keepFocus(() => {
@@ -275,10 +328,11 @@ export function draw() {
     shown = content;
     for (const [id, value] of Object.entries(form)) { const input = $(id); if (input?.type === 'checkbox') input.checked = value; else if (input && input.value !== value) input.value = value; }
     if (whole) showTabs();
-    if (was && chosen()?.parentElement.ariaLabel === bar) glide(chosen(), was);
+    if (was && chosen()?.parentElement.ariaLabel === group) glide(chosen(), was);
   });
-  const name = $('view').querySelector('h1')?.textContent || 'groovedex';
-  if (moved || name !== titled) document.title = `${titled = name} · groovedex`; // A name may come later.
+  retitle($('view').querySelector('h1')?.textContent); // A name may come later.
+  const bar = page === 'settings' || state.setup ? $('view').querySelector('.save.unsaved') : null;
+  if (bar !== saving) { if (saving) sizes.unobserve(saving); saving = bar; if (bar) sizes.observe(bar); measureBars(); }
   if (moved) {
     const first = !place, left = place;
     place = location.hash || '#library';
@@ -307,9 +361,9 @@ function keepFocus(change) {
 // What went wrong beside a task that did its work. The log has more.
 const DOING = {Import: 'Importing', check: 'Checking the library', missing: 'Finding missing songs', dedupe: 'Finding duplicate albums', lyrics: 'Getting lyrics', tags: 'Getting tags from MusicBrainz', playlist: 'Making a playlist',
   smart: 'Making playlists', clear: 'Clearing imported downloads', clean: 'Moving leftover files to the trash', search: 'Saving the list of albums', rule: 'Making a playlist', mix: 'Making a mix', listenbrainz: 'Making playlists from ListenBrainz', listens: 'Reading your plays', phone: 'Making the copy for the phone', diff: 'Comparing', backup: 'Backup', server: 'Asking the music server', lacking: 'Looking for the albums you lack', share: 'Sending what you share', concert: 'Making a playlist of a concert', remove: 'Removing an album', edit: 'Changing tags', cover: 'Changing the cover', covers: 'Looking for covers', changed: 'Reading the tags of the files', restore: 'Restoring old files', delete: 'Deleting old files', rematch: 'Changing the match', 'Audio analysis': 'Checking the sound'};
-let closed = false, doing = {};  // The box of a finished task was closed; what the task is about, if this page started it.
+let closed = stored('closed'), doing = {};  // The number of the finished task whose box was closed; what the task is about, if this page started it.
 let shownLog = null, oldLog = null;  // The log on the screen; that of an automatic import, while it is open.
-let told = '';
+let told = null; // `null`: nothing was looked at yet. What there is then is not new.
 // groovedex sends only the new lines of a log that the page has. `end`: how many lines that log has.
 function takeJob(now) {
   const start = job.end - job.lines.length, more = now.number === job.number && now.first >= start && now.first <= job.end;
@@ -319,21 +373,28 @@ function takeJob(now) {
   drawJob(now);
 }
 const stopWord = () => job.stopping ? 'Stop at once' : queued().length ? 'Stop all' : 'Stop';
+const doingOf = ({title, request}) => DOING[title] || (request || /download|better|repair/i.test(title) ? 'Searching Soulseek' : title);
+export const nameOfTask = one => [doingOf(one), one.request?.title].filter(Boolean).join(', ');
 function drawJob(now) {
+  const ended = told !== null && !now.running && (job.running || now.number !== job.number);
   set.job(now);
-  if (job.running) closed = false;
-  const what = DOING[job.title] || (job.request || /download|better|repair/i.test(job.title) ? 'Searching Soulseek' : job.title), queue = queued().length;
-  const who = job.request?.title || (doing.title === job.title && doing.who), albums = importing(),
-    done = job.total ? `${job.done} of ${plural(job.total, job.unit || 'song')}` : '',
-    count = job.after ? [AFTER[job.after], done].filter(Boolean).join(', ') : albums.length ? `${albums.filter(a => a.step in ENDS).length} of ${plural(albums.length, 'album')}` : done;
-  const end = job.running ? '' : job.stopping ? 'Stopped' : job.failed && job.reason ? job.reason : troubled() ? `Finished with ${plural(troubled(), 'problem')}` : job.failed ? 'Finished with problems, see the log' : 'Finished';
-  const news = job.title && !closed ? `${what}${who ? `, ${who}` : ''}: ${end || 'started'}` : '';
-  if (news && news !== told) $('live').textContent = told = news;
-  const said = job.running && job.stopping ? 'Stopping' : [job.running ? count : end, queue ? `${queue} more in the queue` : ''].filter(Boolean).join(' · ');
-  const content = starting && !job.running ? html`<div><p class="what">${icon('running')}Starting…</p></div><div></div>` : !job.title || closed ? nothing
-    : html`<div><p class="what">${icon(job.running ? 'running' : job.failed || troubled() ? 'alert' : job.stopping ? 'stop' : 'done')}${what}</p> ${who ? html`<p class="who">${who}</p>` : nothing}
-    <p class="${!job.running && job.failed ? 'warn' : 'muted'} queue">${said}</p></div>
-    <div>${job.running ? button(stopWord(), 'outline', {'data-stop': true}) : nothing}${!job.running && troubled() ? button('Show problems', 'outline', {'data-problems': true}) : nothing}${button('Show log', !job.running && job.failed && !troubled() ? 'outline' : 'ghost', {'data-log': true})}${job.running ? nothing : button('Close', 'ghost', {'data-done': true})}</div>`;
+  const several = failures().length, one = !job.running && !several && job.failures?.[0] || job, shut = !job.running && closed === String(job.number);
+  const what = several ? 'The queue' : doingOf(one), queue = queued().length, lacked = job.failures?.length || 0;
+  const who = several ? '' : one.request?.title || (doing.title === one.title && doing.who), albums = importing(),
+    [n, all] = !job.after && albums.length ? [albums.filter(a => a.step in ENDS).length, albums.length] : [job.done, job.total],
+    done = all ? `${n} of ${plural(all, !job.after && albums.length ? 'album' : job.unit || 'song')}` : '', count = [AFTER[job.after], done].filter(Boolean).join(', ');
+  const end = job.running ? '' : several ? [job.stopping ? 'Stopped' : '', `${plural(several, 'task')} failed`].filter(Boolean).join(' · ') : job.stopping ? 'Stopped' : job.failed && one.reason ? one.reason : troubled() ? `Finished with ${plural(troubled(), 'problem')}` : job.failed ? 'Finished with problems, see the log' : 'Finished';
+  const head = `${what}${who ? `, ${who}` : ''}: `, news = !job.title || shut ? '' : `${head}${end || (job.stopping ? 'stopping' : `started${lacked ? `. ${lacked} failed` : ''}`)}`;
+  // An answer from before "Stop" was pressed is no news.
+  if (state && news !== told && !(job.running && told === `${head}stopping`)) { if (told !== null && news) $('live').textContent = news; told = news; }
+  progressing = !job.title ? '' : job.stopping ? `Stopping · ${what}` : all ? `${n} of ${all} · ${what}` : `${what}…`;
+  if (ended && job.title && !document.hasFocus()) unseen = `${job.stopping ? 'Stopped' : several ? `${several} failed` : troubled() ? plural(troubled(), 'problem') : job.failed ? 'Failed' : 'Finished'} · ${what}`;
+  retitle();
+  const said = [job.running ? job.stopping ? 'Stopping' : count : end, job.running && lacked ? `${lacked} failed` : '', queue ? `${queue} more in the queue` : ''].filter(Boolean).join(' · '), problems = !job.running && (several || troubled());
+  const content = starting && !job.running ? html`<div><p class="what">${icon('running')}Starting…</p></div><div></div>` : !job.title || shut ? nothing
+    : html`<div><p class="what">${icon(job.running ? 'running' : job.failed || troubled() ? 'alert' : job.stopping ? 'stop' : 'done')}${what}</p> ${who ? html`<p class="who" title="${who}">${who}</p>` : nothing}
+    <p class="${!job.running && job.failed ? 'warn' : 'muted'} queue">${said}</p>${job.running && all ? html`<div class="progress" aria-hidden="true"><span style="width:${100 * n / all}%"></span></div>` : nothing}</div>
+    <div>${job.running ? button(stopWord(), 'outline', {'data-stop': true}) : nothing}${problems ? button('Show problems', 'outline', {'data-problems': true}) : nothing}${button('Show log', !job.running && job.failed && !problems ? 'outline' : 'ghost', {'data-log': true})}${job.running ? nothing : button('Close', 'ghost', {'data-done': true})}</div>`;
   const box = $('activity');
   box.hidden = content === nothing || away; box.toggleAttribute('data-running', job.running);
   keepFocus(() => render(content, box));
@@ -392,39 +453,59 @@ async function takeCover(choice) {
 }
 
 // ---- Talking to the server
-let hush, undoing, heldMessage = null;
+// Errors and those with "Undo" stay. Up to 3 are shown, the newest at the bottom: a 4th takes the place of the oldest "Undo". Errors are not lost: the oldest waits until another one is closed.
+// A short one shows below them until the next short one, or for a while. Over a dialog nobody can use them, so all wait.
+let notes = [], hush, numbered = 0;
+const stays = one => one.bad || !!one.undo;
 export function say(message, undo, bad = false) {
-  if (document.querySelectorAll('dialog[open]').length) { // Over a dialog nobody can use it, so it waits. Only a song that does not play is said where one pressed "Play".
-    if (bad && player && $('spectrum').open) tellBox($('spectrum'), message);
-    else if (bad || !heldMessage?.[2]) heldMessage = [message, undo, bad];
-    return;
-  }
-  const box = $('notice');
-  undoing = undo;
-  $(bad ? 'alarm' : 'live').textContent = ''; $(bad ? 'alarm' : 'live').textContent = message;
-  render(html`${icon(bad ? 'alert' : 'done')}<span id="said" class="${bad ? 'bad' : ''}">${message}</span>${undo ? button('Undo', 'outline', {'data-undo': true}) : nothing}${bad || undo ? button('Close', 'ghost', {'data-hush': true}) : nothing}`, box);
-  box.hidePopover(); box.showPopover();
-  move(box, [{opacity: 0, transform: 'translateY(8px)'}, {opacity: 1, transform: 'none'}], 180);
-  lasting = bad || !!undo; box.toggleAttribute('data-stays', lasting); quiet(); // Not `:has(button)` in the CSS: Firefox would look again at each button of the page.
-  // What was pressed is gone: Undo would be far away for the keyboard.
-  if (undo && typed && [document.body, $('view'), $('view').querySelector('h1')].includes(document.activeElement)) box.querySelector('[data-undo]').focus();
+  if (bad && player && $('spectrum').open) return void tellBox($('spectrum'), message); // Where one pressed "Play".
+  const note = {id: ++numbered, message, undo, bad};
+  notes = notes.filter(one => one.undo || one.message !== message && (one.bad || stays(note)));
+  if (notes.filter(stays).length > 2 && stays(note)) { const oldest = notes.find(one => one.undo); notes = notes.filter(one => one !== oldest); }
+  notes.push(note);
+  showNotes();
+  return note;
 }
-// By its own buttons: the focus would go away with them.
-function closeNotice() { const had = $('notice').contains(document.activeElement); $('notice').hidePopover(); if (had) land(); }
-// A message leaves after a while, but not an error or one with Undo, nor while the person is on it.
-let lasting = false;
-function quiet() { clearTimeout(hush); if (!lasting) hush = setTimeout(() => $('notice').hidePopover(), 8000); }
+function showNotes() {
+  const box = $('notice'), news = document.querySelectorAll('dialog[open]').length ? [] : notes.filter(one => !one.told);
+  for (const [id, some] of [['alarm', news.filter(one => one.bad)], ['live', news.filter(one => !one.bad)]]) if (some.length) { $(id).textContent = ''; $(id).textContent = some.map(one => one.message).join('. '); }
+  for (const one of news) one.told = true;
+  const lasting = notes.filter(one => one.told && stays(one)), under = lasting.splice(0, lasting.length - 3), all = [...lasting, ...notes.filter(one => one.told && !stays(one))];
+  if (!all.length) return box.hidePopover();
+  keepFocus(() => render(html`${under.length ? html`<p class="muted">${`${plural(under.length, 'earlier error')}. Close one of these to see ${under.length === 1 ? 'it' : 'them'}.`}</p>` : nothing}${kept(all.map(({id, message, undo, bad}) => keyed(id, html`<div class="telling ${undo ? 'undoable' : ''}"><div>${icon(bad ? 'alert' : 'done')}<span class="${bad ? 'bad' : ''}">${message}</span></div>
+    ${bad || undo ? html`<div class="actions">${undo ? button('Undo', 'outline', {'data-undo': id}, {name: message}) : nothing}${button('Close', 'ghost', {'data-hush': id}, {name: message})}</div>` : nothing}</div>`)))}`, box));
+  if (news.length) {
+    const at = document.activeElement;
+    if (!box.contains(at)) { box.hidePopover(); box.showPopover({source: at === document.body ? undefined : at}); } // The next Tab goes from there into the message.
+    box.scrollTop = box.scrollHeight;
+    move(box.children[all.indexOf(news.at(-1)) + !!under.length], [{opacity: 0, transform: 'translateY(8px)'}, {opacity: 1, transform: 'none'}], 180);
+    // What was pressed is gone: Undo would be far away for the keyboard.
+    if (news.at(-1).undo && typed && [document.body, $('view'), $('view').querySelector('h1')].includes(document.activeElement)) box.querySelector(`[data-undo="${news.at(-1).id}"]`).focus();
+  }
+  quiet();
+}
+// The focus goes on to the next message, or to the page.
+function closeNote(note) {
+  const box = $('notice'), had = box.contains(document.activeElement);
+  notes = notes.filter(one => one !== note);
+  showNotes();
+  if (had && !notes.some(one => one.told)) land(); else if (had && !box.contains(document.activeElement)) [...box.querySelectorAll('button')].at(-1)?.focus();
+}
+const noteOf = id => notes.find(one => one.id === Number(id));
+// A short message leaves after a while, but not while the person is on it.
+function quiet() { clearTimeout(hush); const short = notes.find(one => one.told && !stays(one)); if (short) hush = setTimeout(() => closeNote(short), 8000); }
 export const fail = message => { if (!away) say(message, null, true); }; // While groovedex is away, the page says so already.
 export async function call(path, body) {
+  const missed = away; // An answer to an older question does not say that groovedex is back.
   let response;
   try { response = await fetch(path, body ? {method: 'POST', headers: {'X-Groovedex': '1', 'Content-Type': 'application/json'}, body: JSON.stringify(body)} : {cache: 'no-store'}); } // Or Chromium waits for the same request before it.
-  catch { away = true; draw(); throw Error('groovedex is not running'); }
-  if (away) { away = false; shown = ''; drawJob(job); draw(); }
+  catch { if (!away) goAway(); throw Error(GONE); }
+  if (missed && away) comeBack();
   const answer = await response.json();
   if (!response.ok) throw Error(answer.error);
   return answer;
 }
-let polling = false, loads = 0;
+let polling = false, loads = 0, helpless = null; // The message that "Try again" did not help.
 const follow = () => { if (job.running && !polling) { polling = true; setTimeout(poll, 1000); } };
 const have = () => `number=${job.number ?? -1}&known=${job.end || 0}`;
 export const getJob = () => call(`/api/job?${have()}`);
@@ -442,7 +523,8 @@ async function load() {
     }
     const first = !state || state.setup;
     if (!first && now.library !== state.library) closePlayer(); // The numbers of its songs are those of the other library.
-    set.state(now);
+    set.state(now); unread = '';
+    if (helpless) { closeNote(helpless); helpless = null; }
     for (const one of Object.values(answers)) one.old = true;
     if (first && !state.setup) loadRecent();
     for (const w of state.waiting) w.folders?.forEach((folder, i) => { const songs = w.parts?.[folder]; names[folder] = songs ? [by(list(songs), w.artist), w.joins ? w.joins.split(' – ').slice(1).join(' – ') : w.album] : [i ? folder.split('/').pop() : by(w.album || w.name, w.artist)]; });
@@ -450,19 +532,21 @@ async function load() {
     return true;
   } catch (error) {
     if (state || away) fail(`Cannot read the library: ${error.message}`);
-    else alone(html`<h1 class="sr-only">groovedex</h1>${empty('alert', 'The library cannot be read', error.message, button('Try again', 'primary', {'data-refresh': true}))}`);
+    else if (unread !== error.message) { $('alarm').textContent = `The library cannot be read: ${unread = error.message}`; draw(); }
     return false;
   }
 }
+let trouble = ''; // An error is told once, not at each look.
 async function poll() {
   try {
     const before = [job.request, job.waiting, job.stopping], albums = [job.albums, job.after];
     takeJob(await getJob());
+    trouble = '';
     if (!job.running) { polling = false; await load(); return refreshMarks(); }
     if (!same([job.albums, job.after], albums)) draw();
     setTimeout(poll, 1000);
     if (!same([job.request, job.waiting, job.stopping], before)) { draw(); load(); if (!same(job.request, before[0])) refreshMarks(); } // The next one of the queue started: show what the last one did.
-  } catch (error) { fail(`groovedex does not answer: ${error.message}`); setTimeout(poll, 5000); }
+  } catch (error) { if (trouble !== error.message) fail(`groovedex does not answer: ${trouble = error.message}`); setTimeout(poll, 5000); }
 }
 let looking = false, idle = 0;
 async function loadDownloads() {
@@ -639,7 +723,7 @@ function tellMistake(name, words) {
 const forgetMistakes = () => { for (const id in mistakes) delete mistakes[id]; };
 async function saveSettings(values) {
   forgetMistakes();
-  const save = document.querySelector('#settings button:not([type])');
+  const save = document.querySelector('#settings-form button:not([type])');
   if (save) { save.disabled = true; save.ariaBusy = 'true'; }
   try {
     await call('/api/settings', values);
@@ -655,7 +739,9 @@ export async function hold(b, work) {
   b.disabled = true; b.ariaBusy = 'true';
   await work();
   b.disabled = false; b.ariaBusy = null;
-  if (had && [document.body, b].includes(document.activeElement)) twin('button', signed)?.focus({preventScroll: true});
+  if (!had || ![document.body, b].includes(document.activeElement)) return;
+  const now = twin('button', signed);
+  if (now) now.focus({preventScroll: true}); else land();
 }
 async function checkSlskd() {
   $('live').textContent = 'Asking slskd…'; // To see, its button turns.
@@ -681,6 +767,13 @@ function escapeBox(event) {
   else if (box && box.id !== 'covers') { event.preventDefault(); leaveBox(box); }
 }
 document.addEventListener('cancel', escapeBox, true);
+// Escape closes the newest message, if nothing is open that it belongs to. It asks first, before the others close theirs.
+document.addEventListener('keydown', event => {
+  const newest = notes.findLast(one => one.told);
+  if (!newest || event.key !== 'Escape' || event.isComposing || lyrics || document.querySelector('dialog[open],.menu[open],#volume:popover-open')) return;
+  event.preventDefault(); // Chromium would empty the search too.
+  closeNote(newest);
+}, true);
 document.addEventListener('keydown', event => { if (event.key === 'Escape' && !event.isComposing) escapeBox(event); });
 for (const name of ['pointerup', 'pointercancel']) document.addEventListener(name, () => setTimeout(() => { pressed = false; release(); }), true); // After the click.
 addEventListener('blur', () => { pressed = false; release(); });
@@ -704,7 +797,7 @@ $('notice').addEventListener('pointerleave', () => quiet());
 document.addEventListener('invalid', event => { const fold = event.target.closest('details'); if (fold) fold.open = true; }, true);
 // A closed dialog gives the focus back by itself, unless a redraw replaced the button that opened it.
 let opener = '', typed = false;  // `typed`: the last action came from the keyboard.
-document.addEventListener('close', () => setTimeout(() => { if (document.activeElement === document.body || document.activeElement.closest('dialog:not([open])')) { const back = twin('button', opener), menu = back?.closest('.menu:not([open])'); (menu?.querySelector('summary') || back || $('view')).focus({preventScroll: true}); } if (heldMessage && !document.querySelector('dialog[open]')) { const held = heldMessage; heldMessage = null; say(...held); } }), true); // A button in a menu that is closed cannot have it.
+document.addEventListener('close', () => setTimeout(() => { if (document.activeElement === document.body || document.activeElement.closest('dialog:not([open])')) { const back = twin('button', opener), menu = back?.closest('.menu:not([open])'); (menu?.querySelector('summary') || back || $('view')).focus({preventScroll: true}); } if (notes.some(one => !one.told)) showNotes(); }), true); // A button in a menu that is closed cannot have it.
 document.addEventListener('click', async event => {
   pressed = false; choosing = 0; // What the click does is drawn at once.
   if (event.target.tagName === 'DIALOG') { if (downOutside && outside(event.target, event)) leaveBox(event.target); return; }
@@ -716,6 +809,8 @@ document.addEventListener('click', async event => {
   if (event.target.closest('a[href="#discover"]') && !disco?.groups) { set.disco(null); draw(); } // Away from a search.
   wantedCard = event.target.closest('a[data-card]')?.dataset.card || '';
   if (event.target.closest('a[href^="#"]')) hideLyrics(); // Also to the page that is under them.
+  const here = event.target.closest('#nav a[aria-current]');
+  if (here?.getAttribute('href') === place && !event.ctrlKey && !event.metaKey && !event.shiftKey) { scrollTo(0, 0); land(); }
   const way = event.target.closest('dialog a[href^="#"]');
   if (way) { way.closest('dialog').close(); if (wantedCard && way.hash === location.hash) { goTo($('view').querySelector(`[data-tool="${wantedCard}"] h3`)); wantedCard = ''; } } // To the page that is behind it, nothing else closes it.
   if (!b) return;
@@ -726,9 +821,14 @@ document.addEventListener('click', async event => {
   if ('log' in d) openLog();
   else if ('problems' in d) openProblems();
   else if (d.autolog) hold(b, async () => { try { oldLog = await call(`/api/auto-log?id=${d.autolog}`) || 'systemd no longer keeps this log.'; drawJob(job); openLog(); } catch (error) { fail(error.message); } });
-  else if ('done' in d) { closed = true; drawJob(job); }
-  else if ('undo' in d) { closeNotice(); undoing?.(); }
-  else if ('hush' in d) closeNotice();
+  else if ('done' in d) { stored('closed', closed = String(job.number)); drawJob(job); }
+  else if (d.undo) { const note = noteOf(d.undo); closeNote(note); note?.undo(); }
+  else if (d.hush) closeNote(noteOf(d.hush));
+  else if ('refresh' in d && (away || !state)) hold(b, async () => {
+    const back = !away;
+    if (!await load()) helpless = say(away ? 'groovedex is still not running' : `The library still cannot be read: ${unread}`, null, true);
+    else if (back) say('The library can be read again');
+  });
   else if ('refresh' in d) hold(b, async () => { if (await load()) say(d.refresh !== 'programs' ? 'The list is up to date' : state.programs.length ? `Still missing: ${state.programs.map(({name}) => name).join(', ')}` : 'All programs are installed'); });
   else if ('options' in d) { await openOptions(); draw(); }
   else if (d.copy || 'copylog' in d) {
@@ -883,7 +983,7 @@ document.addEventListener('submit', async event => {
   else if (f.id === 'editor') hold(event.submitter, saveEdit);
   else if (f.id === 'own-cover') hold(event.submitter, () => takeCover({from: form['cover-from'].trim()}));
   else if (f.id === 'research') loadMatches(match.folders, match.library);
-  else if (f.id === 'settings') {
+  else if (f.id === 'settings-form') {
     const values = options('set');
     if (!values.library?.trim()) return tellMistake('library', 'Enter the library folder');
     for (const name of Object.keys(values)) if (isKey(name) && !values[name]) delete values[name]; // Empty: keep the saved one.
@@ -946,7 +1046,7 @@ function tellFound() {
     $('live').textContent = $('view').querySelector('.empty h2')?.textContent || (albums ? `${plural(found(tab).shown.length, 'album')}${found(tab).near ? ', close to what you typed' : ''}` : plural($('view').querySelectorAll('.item').length, 'result'));
   }, 800);
 }
-document.addEventListener('compositionend', event => { if (['find', 'inbox'].includes(event.target.id)) { form[event.target.id] = event.target.value; draw(); } });
+document.addEventListener('compositionend', event => { if (['find', 'find-inbox'].includes(event.target.id)) { form[event.target.id] = event.target.value; draw(); } });
 document.addEventListener('input', event => {
   const input = event.target;
   if (!input.id || input.type === 'file') return;
@@ -957,12 +1057,12 @@ document.addEventListener('input', event => {
   if (input.id === 'tag-song') { drawTags(Number(input.value)); return $('tag-song').focus(); }
   if (input.id.startsWith('look-')) return looks.set(input.id.slice(5), input.value);
   form[input.id] = input.type === 'checkbox' ? input.checked : input.value;
-  if (input.id === 'group') keptGroup(input.value);
+  if (input.id === 'group') stored('group', input.value);
   // The button of the setup names the page that opens: it depends on the source folders.
   if (input.id.startsWith('set-') && (!edited.has(input.id) || mistakes[input.id] || state.setup && input.id === 'set-source')) { edited.add(input.id); delete mistakes[input.id]; draw(); }
   if (input.id === 'set-server') delete mistakes['set-server_url']; // Each kind has its own form of address.
   if (['group', 'which', 'kind', 'set-server'].includes(input.id)) { input.blur(); draw(); $(input.id).focus(); }
-  else if (['find', 'inbox', 'lack'].includes(input.id)) { clearTimeout(typing); tellFound(); if (event.isComposing) return; if (input.id === 'find' && fieldSearch()) typing = setTimeout(draw, 120); else draw(); toResults(input); } // Only a search with a field asks groovedex.
+  else if (['find', 'find-inbox', 'lack'].includes(input.id)) { clearTimeout(typing); tellFound(); if (event.isComposing) return; if (input.id === 'find' && fieldSearch()) typing = setTimeout(draw, 120); else draw(); toResults(input); } // Only a search with a field asks groovedex.
   // These two exclude each other.
   else if (input.checked && ['check-fast', 'check-unchecked'].includes(input.id)) { const other = input.id === 'check-fast' ? 'check-unchecked' : 'check-fast'; form[other] = false; if ($(other)) $(other).checked = false; }
 });
@@ -973,9 +1073,9 @@ document.addEventListener('error', event => {
   else if (event.target.matches?.('img.large')) tellBox($('covers'), 'This picture cannot be shown');
 }, true);
 document.addEventListener('error', event => { if (event.target.tagName === 'IMG' && event.target.closest('.art')) { lost.add(event.target.getAttribute('src')); event.target.hidden = true; } }, true);
-addEventListener('hashchange', () => { hideLyrics(); document.querySelectorAll('dialog[open]').forEach(box => leaveBox(box)); go(place, location.hash || '#library'); loadDownloads(); });
+addEventListener('hashchange', () => { checkAddress(); hideLyrics(); document.querySelectorAll('dialog[open]').forEach(box => leaveBox(box)); go(place, location.hash || '#library'); loadDownloads(); });
 addEventListener('beforeunload', event => { if (edited.size) event.preventDefault(); });
-addEventListener('focus', () => { if (state && !busy()) load(); });
+addEventListener('focus', () => { unseen = ''; retitle(); if (state && !busy()) load(); });
 document.addEventListener('keydown', event => {
   if (event.key === 'Escape' && lyrics && !document.querySelector('dialog[open],#volume:popover-open')) hideLyrics();
   const step = event.target.id === 'player-at' && {ArrowLeft: -5, ArrowRight: 5}[event.key]; // By seconds a song is long.
@@ -984,16 +1084,24 @@ document.addEventListener('keydown', event => {
 // The address stays: it chooses the section.
 $('skip').addEventListener('click', event => { event.preventDefault(); if (lyrics) $('lyrics').focus(); else { scrollTo(0, 0); land(); } });
 $('log').addEventListener('close', () => { oldLog = null; tellBox($('log'), ''); drawJob(job); });
-// On a phone, "Save" stays above the bars. Where they would cover too much of a small window, or with large text, they stand at the top instead.
-const measureBars = () => { const high = $('side').offsetHeight, root = document.documentElement, tall = high > innerHeight * .4; root.toggleAttribute('data-tall', tall); root.style.setProperty('--below', `${tall ? 0 : high}px`); };
-new ResizeObserver(measureBars).observe($('side'));
+// How high the bars of a phone are, "Save" and the messages: what gets the focus stays above them, and so does a message above the bars.
+// Where the bars would cover too much of a small window, or with large text, they stand at the top instead.
+let saving = null; // "Save", while it stays in view.
+function measureBars() {
+  const high = $('side').offsetHeight, root = document.documentElement, tall = high > innerHeight * .4, box = $('notice'), said = box.offsetHeight;
+  root.toggleAttribute('data-tall', tall); root.style.setProperty('--below', `${tall ? 0 : high}px`);
+  for (const [name, value] of [['--said', said && said + 32], ['--save', saving?.offsetHeight || 0]]) for (const el of [root, $('view'), $('lyrics'), box]) el.style.setProperty(name, `${value}px`); // Not for all below them: thousands of albums would look at it.
+  const at = document.activeElement;
+  if (!said || !at?.matches(':focus-visible') || box.contains(at)) return;
+  const one = spot(at), over = spot(box);
+  if (one.bottom > over.top && one.top < over.bottom && one.right > over.left && one.left < over.right) (lyrics ? $('lyrics') : window).scrollBy(0, one.bottom - over.top + 8);
+}
+const sizes = new ResizeObserver(measureBars);
+for (const id of ['side', 'notice']) sizes.observe($(id));
 addEventListener('resize', () => { measureBars(); showTabs(); }); // Also when a phone is turned.
 document.addEventListener('click', event => { if (event.target.closest('#theme')) $('live').textContent = document.documentElement.classList.contains('dark') ? 'Dark' : 'Light'; }); // After the one in looks.js.
 document.addEventListener('looks', () => { measureBars(); draw(); });
 setInterval(look, 5000);
 setInterval(() => { if (state?.automatic && !document.hidden && !busy()) load(); }, 60000); // The timer imports without this page.
-// Until the library is there: the page in its shape, so that nothing jumps.
-const SECTIONS = {library: 'Library', inbox: 'Inbox', discover: 'Discover', playlists: 'Playlists', settings: 'Settings'};
-alone(SECTIONS[route()[0]] ? html`${route()[0] === 'library' ? head('Library', '', '', 'library') : head(SECTIONS[route()[0]], '\u00a0')}${route()[0] === 'library' ? html`<span class="ghosted tabs-ghost"></span><span class="ghosted tabs-ghost"></span><div class="title"><span class="line"></span></div>${LOADING}` : waiting('Reading the library…')}` : LOADING);
-shown = ''; // The first page is new as a whole.
+draw();
 load();

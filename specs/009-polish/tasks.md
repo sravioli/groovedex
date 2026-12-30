@@ -104,7 +104,7 @@ No function goes or moves to another section unless it was chosen in step 3 (FR-
 - [X] T030 [US4] Settings and the setup: `page/settings.js`
 - [X] T031 [US4] The player and the lyrics: `page/player.js`
 - [X] T032 [US4] The dialogs: `page/boxes.js`
-- [ ] T033 [US4] What is around the page: the navigation, the task box, notices, the log and the error screens, in `page/page.js` and `page/index.html`
+- [X] T033 [US4] What is around the page: the navigation, the task box, notices, the log and the error screens, in `page/page.js` and `page/index.html`
 
 ---
 
