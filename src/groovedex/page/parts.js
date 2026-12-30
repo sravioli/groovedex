@@ -60,7 +60,7 @@ export function toLists(all) {
 export const tabs = (label, rows, now) => html`<nav class="tabs" aria-label="${label}">${rows.map(([id, href, name, count]) => html`<a href="${href}" aria-current="${id === now ? 'page' : nothing}">${name}${count === undefined ? nothing : html` <small>${count}</small>`}</a>`)}</nav>`;
 export const head = (title, about = '', side = '', kind = '') => html`<header class="head ${kind}"><div><h1>${title}</h1>${about ? html`<p class="muted">${about}</p>` : nothing}</div>${side}</header>`;
 // Something that went wrong, among grey text.
-export const warning = words => html`<span class="warn">${icon('alert')}${words}</span>`;
+export const warning = (words, sign = 'alert') => html`<span class="warn">${icon(sign)}${words}</span>`;
 export const back = (href, title) => html`<a class="back" href="${href}">${icon('back')}${title}</a>`;
 export const finder = (id, hint) => html`<div class="search">${icon('search')}<input class="input" type="search" id="${id}" placeholder="${hint}" aria-label="${hint}"></div>`;
 export const empty = (name, title, about, actions = '') => html`<div class="empty"><header><figure>${icon(name)}</figure><h2>${title}</h2><p>${about}</p></header><div class="actions">${actions}</div></div>`;

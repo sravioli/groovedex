@@ -12,7 +12,7 @@ body{display:grid;grid-template-columns:var(--side) minmax(0,1fr);min-height:100
 h1,h2,h3{text-wrap:balance}
 .muted{color:var(--muted-foreground)}.warn{color:var(--warning);font-weight:500}.bad{color:var(--destructive)}
 svg.icon{width:1rem;height:1rem;flex:none;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
-svg.icon.full{fill:currentColor}.warn>.icon:first-child{display:inline-block;vertical-align:-3px}
+svg.icon.full{fill:currentColor}:is(.warn,.bad)>.icon:first-child{display:inline-block;vertical-align:-3px}.bad:not(.wrong)>.icon{margin-inline-end:6px}
 .btn .icon{margin-inline:-2px 0}.menu>summary>.icon:last-child:not(:first-child){margin-inline:-2px -4px;opacity:.6}
 svg.icon:has(use[href="#i-running"]){animation:turn 1s linear infinite}
 .text>span .icon,.album .icon,.what .icon,.badge .icon{width:.875rem;height:.875rem;display:inline-block;vertical-align:-2px;margin-inline-end:6px}.badge .icon{width:.75rem;height:.75rem;margin-inline-end:0}.album .art .icon{width:40px;height:40px;margin:0}
@@ -30,7 +30,7 @@ html:has(>body>#side>#player:not([hidden])){--bar:5.5625rem} /* The whole path: 
 :root:not(.dark) .to-light,.dark .to-dark{display:none}
 #nav{display:grid;gap:4px;flex:1;align-content:start;min-height:3.5rem;overflow:auto;margin:-4px;padding:4px} /* In a low window the sections scroll, and the task stays in view. */
 #nav a{display:flex;gap:8px;align-items:center;padding:8px;border-radius:8px}
-#nav a{position:relative;isolation:isolate}#nav a:hover{background:color-mix(in oklab,var(--sidebar-accent) 60%,transparent)}
+#nav{isolation:isolate}#nav a{position:relative}#nav a:hover{background:color-mix(in oklab,var(--sidebar-accent) 60%,transparent)}
 #nav a[aria-current]::before,nav.tabs>a[aria-current]::before{content:"";position:absolute;z-index:-1;inset:0;border-radius:inherit;background:var(--sidebar-accent)}
 #nav a[aria-current]{font-weight:500}
 #nav span{flex:1}#nav small{font-size:.75rem;line-height:1rem;font-weight:500}
@@ -70,7 +70,7 @@ h1,.head h2{font-size:1.5rem;line-height:2rem;font-weight:600}
 h2,h3{font-size:1rem;line-height:1.5rem;font-weight:500}
 .search{position:relative;width:20rem;max-width:100%}
 .search svg{position:absolute;left:11px;inset-block:0;margin-block:auto;color:var(--muted-foreground);pointer-events:none}
-.search input{width:100%;padding-left:calc(19px + 1rem)}
+.search input{width:100%;padding-left:calc(19px + 1rem);text-overflow:ellipsis}input[type=search]::-webkit-search-cancel-button{appearance:none;width:1rem;height:1rem;background:currentColor;mask:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='2' stroke-linecap='round'%3E%3Cpath d='M18 6 6 18M6 6l12 12'/%3E%3C/svg%3E")}
 .bar{display:flex;flex-wrap:wrap;gap:12px;justify-content:space-between;align-items:center}
 /* Always a line of its own, its words below the edge of the search. */
 @media(min-width:768px){.bar.inbox>.ways,:not(.bar)>.ways:not(.lately){width:calc(100% + 10px);margin-inline-start:-10px}}
@@ -81,8 +81,9 @@ main :is(a,button,summary,h2){scroll-margin-top:4.5rem}main .stays *{scroll-marg
 .picker{position:relative}.picker>.icon{display:none}
 nav.tabs{height:calc(6px + 1.75rem);gap:2px;max-width:100%;overflow-x:auto;scrollbar-width:none;justify-content:flex-start;flex:none}
 nav.tabs>a{flex:none;height:1.75rem;padding:3px 9px;border-radius:8px;font-weight:500;color:color-mix(in oklab,var(--foreground) 78%,transparent)}
-nav.tabs{isolation:isolate}nav.tabs>a{position:relative}nav.tabs>a[aria-current]{color:var(--foreground)}nav.tabs>a[aria-current]::before{background:var(--background)}
-.dark nav.tabs>a[aria-current]::before{background:var(--input)}
+nav.tabs{isolation:isolate}nav.tabs>a{position:relative}/* All that marks the chosen one is on what slides to it. */
+nav.tabs>a[aria-current]{color:var(--foreground);border-color:transparent;background:none;box-shadow:none}nav.tabs>a[aria-current]::before{inset:-1px;border:1px solid transparent;background:var(--background);box-shadow:0 1px 3px rgb(0 0 0/.1),0 1px 2px -1px rgb(0 0 0/.1)}
+.dark nav.tabs>a[aria-current]::before{border-color:var(--input);background:color-mix(in oklab,var(--foreground) 19%,transparent)}
 .dot{position:absolute;top:4px;right:3px;border:3px solid var(--warning);border-radius:50%}
 nav.tabs small{font-size:.75rem;line-height:1rem;font-weight:400}
 .back{display:inline-flex;gap:6px;align-items:center;align-self:flex-start;color:var(--muted-foreground)}.back:hover{color:var(--foreground)}
@@ -214,9 +215,10 @@ dialog::backdrop{background:rgb(0 0 0/.65)}
 .a1{font-weight:600}.a2,.a37,.a90{color:var(--muted-foreground)}.a31{color:var(--destructive)}.a32{color:light-dark(#176226,#7fd68b)}.a33{color:var(--warning)}
 .a34{color:light-dark(#1c4fa9,#8ab4ff)}.a35{color:light-dark(#8a2a8f,#e39be8)}.a36{color:light-dark(#005c6b,#6fd3e0)}
 :root{color-scheme:light}.dark{color-scheme:dark}
-#notice{position:fixed;inset:auto 24px calc(24px + var(--low) + var(--save)) auto;margin:0;color:var(--foreground);min-width:min(18rem,100vw - var(--side) - 48px);max-width:min(26.25rem,100vw - var(--side) - 48px);max-height:max(6rem,min(50dvh,100dvh - var(--low) - var(--save) - 12rem));overflow:auto;padding:0;background:var(--card);border:1px solid var(--border);border-radius:10px;box-shadow:0 8px 24px rgb(0 0 0/.25);overflow-wrap:anywhere}
+#notice{position:fixed;inset:auto 24px calc(24px + var(--low) + var(--save)) auto;margin:0;color:var(--foreground);width:min(26.25rem,100vw - var(--side) - 48px);max-height:max(6rem,min(50dvh,100dvh - var(--low) - var(--save) - 12rem));overflow:visible;padding:0;border:0;background:none;overflow-wrap:anywhere}#notice:popover-open{display:grid;gap:8px}
+#notice>*{background:var(--card);border:1px solid var(--border);border-radius:10px;box-shadow:0 8px 24px rgb(0 0 0/.25)}#notice>div:first-of-type{z-index:1}#notice[data-long]{overflow:auto}#notice[data-long]>*{box-shadow:none} /* A scrolling box would cut the shadows. */
 .telling{display:flex;flex-wrap:wrap;gap:0 8px;align-items:center;padding:8px 8px 8px 16px}.telling>div:first-child{padding:6px 8px 6px 0;flex:1 1 min(10rem,60%);min-width:0;display:flex;gap:12px}.telling>div>.icon{margin-top:2px}.telling>.actions{flex-wrap:nowrap;margin-inline-start:auto}
-#notice>*+*{border-top:1px solid var(--border)}#notice>p{padding:10px 16px}
+#notice>p{padding:10px 16px}
 
 /* Menus: a sheet at the bottom on phones. */
 .menu{position:relative}.menu>summary{list-style:none;cursor:pointer}.menu>summary::-webkit-details-marker{display:none}
@@ -288,7 +290,7 @@ input[type=checkbox]{border-color:var(--muted-foreground)}
   .head.artist{display:contents}.head.artist>.who{flex:none}.head.artist>.actions:not(.chosen)>[data-variant=primary]{display:none}.bar>form{width:100%}.bar>form>.search{width:100%}.head.artist>.chosen{position:sticky;z-index:2;top:0;margin:-8px 0;padding:8px 0;background:var(--background)}
   .save.unsaved>div:first-child{flex:1 1 6.5rem}
   .part~.save>div:first-child{flex-grow:99!important}.part~.save>.btn:not([data-variant]){flex-grow:1} /* On a line of its own the button fills it. */
-  .flow>.select{width:100%}.part>summary{gap:14px}.tool{gap:12px 14px}.tool>svg+div:nth-of-type(1){flex-basis:calc(100% - 40px)}.item>.text{flex-basis:calc(100% - 80px)}.item>.actions{flex-basis:100%}.note>div:nth-of-type(1){flex-basis:calc(100% - 40px)}
+  .flow>.select{width:100%}.part>summary{gap:14px}.tool{gap:12px 14px}.tool>svg+div:nth-of-type(1){flex-basis:calc(100% - 1.25rem - 20px)}.tool>svg~:is(.btn,.actions){margin-inline-start:calc(1.25rem + 14px)}.item>.text{flex-basis:calc(100% - 80px)}.item>.actions{flex-basis:100%}.note>div:nth-of-type(1){flex-basis:calc(100% - 1.25rem - 20px)}
   .columns>:first-child,.columns>.panel{flex:1 1 100%}.top>.art{width:169px}.top>div{flex-basis:100%}.top h1{font-size:1.75rem;line-height:2.125rem}.top h1.long{font-size:1.25rem;line-height:1.625rem}
   .brand{position:static;width:auto;border-bottom:1px solid var(--border);padding:8px 8px 8px 16px}
   #side{position:fixed;z-index:4;inset:auto 0 0;height:auto;padding:0;gap:0;flex-direction:column-reverse;overflow:visible}
@@ -306,7 +308,7 @@ input[type=checkbox]{border-color:var(--muted-foreground)}
   /* A press on the text opens the log: its button lies over the whole box, below the other buttons. The name stays for a screen reader. */
   #activity .btn{position:relative;z-index:1}#activity [data-log]{position:absolute;z-index:0;inset:0;max-width:none;font-size:0;border:0;border-radius:0;outline-offset:-3px;background:none!important;box-shadow:none!important}#activity [data-log] .icon{display:none}
   #activity .queue{font-size:.75rem;line-height:1rem}#activity>div:last-child{padding:0}
-  #notice{inset:auto 16px calc(8px + var(--low) + var(--save));width:auto;min-width:0;max-width:none}.telling.undoable>div:first-child{flex:1 1 auto}
+  #notice{inset:auto 16px calc(8px + var(--low) + var(--save));width:auto}.telling.undoable>div:first-child{flex:1 1 auto}
   /* `measureBars()`: the bars are too tall to stay in view. */
   html[data-tall] #side{position:static}html[data-tall] main{--pad:calc(2rem + var(--said))}html[data-tall] #lyrics [data-lyrics]{display:inline-flex} /* The player is not in view then. */
   .title{flex-wrap:wrap}.title h2{flex:1}.title .muted{order:3;flex-basis:100%}
@@ -324,7 +326,7 @@ input[type=checkbox]{border-color:var(--muted-foreground)}
   @media(min-width:768px){html:has(>body>#side>#player:not([hidden])){--bar:6.5rem}} /* Its larger buttons need the room. */
   .btn,#activity .btn,#player .btn[data-size=icon],.marks>summary,.number,.inline,button.inline,.songs-link,nav.tabs>a{min-width:2.75rem;min-height:2.75rem}
   .input:not([type=checkbox],[type=radio],[type=range]),.select,.field>:is(input,select,textarea),.options label,.checks label,.back,#nav a,.menu>div :is(button,a),#lyrics button,.more>summary,#player input[type=range]{min-height:2.75rem}
-  .head.library{min-height:2.75rem}nav.tabs{min-height:calc(6px + 2.75rem)}.picker{width:2.75rem;height:2.75rem}.inline,.back{display:inline-flex;align-items:center}.more>summary{padding-block:.75rem}
+  .head.library{min-height:2.75rem}nav.tabs{min-height:calc(6px + 2.75rem)}.picker{width:2.75rem;height:2.75rem}.inline,.back{display:inline-flex;align-items:center}:is(p,.title .muted)>.inline{margin-block:-.75rem}.more>summary{padding-block:.75rem}
   .hit{padding:14px;margin:-14px}.hit:has([role=switch]){padding:12px 4px;margin:-12px -4px}
   #player .song{position:relative;min-height:2.75rem}#player-song[href]::after{content:"";position:absolute;z-index:1;inset:0}/* One target, for the album. The way to the artist is on its page. */
 }
@@ -338,7 +340,7 @@ input[type=checkbox]{border-color:var(--muted-foreground)}
   /* Firefox gives a button without a box the color for one with a box, which can be that of the page. */
   button:not(.btn,:disabled){color:CanvasText}
   .back,a.inline,nav.tabs>a{color:CanvasText}.picker{border-color:CanvasText}.picker[data-set]{background:Canvas;color:CanvasText;border:3px double Highlight}
-  #nav a[aria-current]::before{border:2px solid Highlight}nav.tabs>a[aria-current]{color:CanvasText;border:2px solid Highlight;text-decoration:underline;text-underline-offset:3px}
+  #nav a[aria-current]::before{border:2px solid Highlight}nav.tabs>a[aria-current]{color:CanvasText;border:2px solid Highlight;text-decoration:underline;text-underline-offset:3px}nav.tabs>a[aria-current]::before{display:none}
   .progress{border:1px solid CanvasText}.progress>span,.bars i{forced-color-adjust:none;background:Highlight}
   .input[type=checkbox][role=switch]:not([data-size=sm]){border:1px solid CanvasText;padding:1px}.input[type=checkbox][role=switch]:not([data-size=sm])::before{forced-color-adjust:none;background:CanvasText}
   .input[type=checkbox][role=switch]:not([data-size=sm]):checked::before{background:Highlight}
@@ -355,17 +357,14 @@ html.dark[data-contrast=more]{--foreground:#fff;--card-foreground:#fff;--muted-f
 html[data-contrast=more]{
   @media(min-width:768px){.ways:not(.lately){width:100%!important;margin-inline-start:0!important}} /* Its buttons have borders then, which stand in line with the rest. */
   :focus-visible,.btn:focus-visible,nav.tabs>a:focus-visible{outline-width:3px}
-  @media not (forced-colors:active){nav.tabs>a:not([aria-current]){color:var(--foreground)}nav.tabs>a[aria-current],nav.tabs>a[aria-current] small{color:var(--background)!important}nav.tabs>a[aria-current] .dot{border-color:var(--background)}nav.tabs>a[aria-current]{background:none}nav.tabs>a[aria-current]::before{background:var(--foreground)}} /* Firefox reports both at once. */
+  @media not (forced-colors:active){nav.tabs>a:not([aria-current]){color:var(--foreground)}nav.tabs>a[aria-current],nav.tabs>a[aria-current] small{color:var(--background)!important}nav.tabs>a[aria-current] .dot{border-color:var(--background)}nav.tabs>a[aria-current]::before{background:var(--foreground)}} /* Firefox reports both at once. */
   .btn:not(:disabled,[data-variant=outline]),#nav a[aria-current]{box-shadow:inset 0 0 0 1px currentColor}.btn[data-variant=outline]:not(:disabled),.badge{border-color:currentColor;box-shadow:none}
   .menu>summary>.icon:last-child:not(:first-child){opacity:1}#lyrics .timed [aria-current] span:not(.later){text-decoration:underline 2px;text-underline-offset:6px}
 }
 /* ---- Motion. In 120 to 250 ms, out faster. Firefox does not wait for `display`, so things close at once there. */
 :root{--ease:cubic-bezier(.2,0,0,1)}
-[data-gliding]{z-index:1;border-radius:8px;background:var(--background)} /* Above what comes in, as one card: its words would run through those below. */
+:where([data-gliding]){z-index:1;border-radius:8px;background:var(--background)} /* Above what comes in, as one card: its words would run through those below. What has a look of its own keeps it. */
 .group>.title[data-gliding]{justify-self:start} /* Not as a bar over the whole width. */
-/* Only the cover of an album moves between two pages. The rest stays live, so that a click is not lost. */
-:root{view-transition-name:none}::view-transition{pointer-events:none}
-::view-transition-group(cover){animation-duration:.26s;animation-timing-function:var(--ease)}::view-transition-old(cover),::view-transition-new(cover){animation-duration:.26s;height:100%;object-fit:cover;border-radius:9px}
 dialog,dialog::backdrop{opacity:0;transition:opacity .12s,transform .12s,display .12s allow-discrete,overlay .12s allow-discrete}
 dialog{transform:scale(.97)}#log{transform:translateX(40px)}
 dialog[open],dialog[open]::backdrop{opacity:1;transition-duration:.18s;transition-timing-function:var(--ease)}dialog[open],#log[open]{transform:none}

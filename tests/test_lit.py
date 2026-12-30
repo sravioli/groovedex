@@ -2,11 +2,13 @@
 
 import io
 import re
+import time
 import wave
 from threading import Event
 
+import pytest
 from page_browser import checked
-from test_accessibility import NEW, STATE
+from test_accessibility import MUSIC, NEW, STATE, folder
 from test_redraw import pytestmark  # noqa: F401
 
 from groovedex import ui
@@ -156,16 +158,16 @@ const all = titles(), kept = [...document.querySelectorAll('.tile')].find(el => 
 search('drones'); await until('the search', () => titles() === 'Drones');
 const one = $(seen); found.focus = document.activeElement === $('#find'); await until('the glide', () => glides(one)); // It begins with the next frame.
 $('#group').dispatchEvent(new Event('input', {bubbles: true})); found.goesOn = $(seen) === one && glides(one); // A redraw without news does not stop it.
-await until('the end of the glide', () => !glides(one)); found.clean = !one.getAttribute('style');
+await until('the end of the glide', () => !glides(one) && !one.getAttribute('style')); found.clean = true;
 search(''); await until('all albums', () => titles() === all); found.back = [...document.querySelectorAll(seen)].includes(kept); // The same elements.
 
-// The cover moves to its album. News of groovedex waits until it is there.
-const moving = () => document.getAnimations().some(one => one.effect.pseudoElement?.startsWith('::view-transition')), shown = () => $('.top .artist')?.textContent.split(':')[0];
+// The cover moves to its album. News of groovedex is drawn meanwhile, and does not stop it.
+const cover = () => $('.top>.art'), flight = el => el?.getAnimations().find(one => one.effect.getKeyframes()[0].transform), shown = () => $('.top .artist')?.textContent.split(':')[0];
 await until('the glide back', () => ![...document.querySelectorAll('.tile')].some(glides));
-kept.querySelector('a').click(); await until('the album', () => shown()); await until('the motion', moving); found.moves = true;
-await fetch('/news', {method: 'POST', body: '{}'}); dispatchEvent(new Event('focus'));
-let early = false; await until('the news', () => { if (moving() && shown() === 'Other') early = true; return shown() === 'Other'; });
-found.waits = !early;
+kept.querySelector('a').click(); await until('the album', shown); found.moves = !!flight(cover());
+const slow = flight(cover()); slow.playbackRate = .01; await fetch('/news', {method: 'POST', body: '{}'}); dispatchEvent(new Event('focus'));
+await until('the news', () => shown() === 'Other'); found.on = flight(cover()) === slow && slow.playState === 'running';
+slow.finish(); await until('the end', () => !cover().getAttribute('style')); found.there = !flight(cover());
 document.title = JSON.stringify(found);
 """
 
@@ -394,11 +396,11 @@ const found = {}, $ = one => document.querySelector(one), wait = ms => new Promi
 const rows = () => [...document.querySelectorAll('#view .item')], titles = () => rows().map(el => el.querySelector('b').textContent).join(), glides = el => el.getAnimations().length > 0 || !!el.style.transform;
 await until('the rows', () => rows().length === 4); await wait(200);
 const [first, second, , hidden] = rows(), below = hidden.closest('.section').querySelector('.title');
-first.querySelector('[data-hide]').focus(); first.querySelector('[data-hide]').click();
+first.querySelector('[data-hide]').focus(); document.dispatchEvent(new KeyboardEvent('keydown', {key: 'Enter'})); first.querySelector('[data-hide]').click();
 found.once = titles() === 'Two by Muse,Three by Muse,Four by Muse' && !first.isConnected; // The press waits for nothing.
-found.first = second === rows()[0] && document.activeElement === $('h1');
+found.first = second === rows()[0] && document.activeElement === second.querySelector('[data-hide]');
 await until('that the others glide', () => glides(second)); found.all = rows().slice(0, 2).every(glides) && glides(below); // The last one is too far below the screen.
-await until('that they are there', () => ![...rows(), below].some(glides)); found.clean = [...rows(), below].every(el => !el.getAttribute('style'));
+await until('that they are there', () => ![...rows(), below].some(el => glides(el) || el.getAttribute('style'))); found.clean = true;
 // Other news than a row that the person takes off moves nothing.
 await fetch('/news', {method: 'POST', body: '{}'}); dispatchEvent(new Event('focus')); await until('the news', () => rows().length === 2); found.news = !rows().some(glides);
 document.title = JSON.stringify(found);
@@ -418,3 +420,212 @@ def test_a_row_that_is_taken_off_goes_at_once(tmp_path):
         return {}
     found = checked(tmp_path, "#inbox", ROWS, {"/api/state": lambda *_: state, "/api/hide-download": hide, "/news": news}, motion=True)
     assert found == dict.fromkeys(found, True) and len(found) == 5
+
+
+COVER = """
+const found = {}, $ = one => document.querySelector(one), wait = ms => new Promise(go => setTimeout(go, ms)), until = async (what, done) => { for (let i = 0; i < 500 && !done(); i++) await wait(10); if (!done()) throw Error(what); };
+const at = el => { const {left, top, width} = el.getBoundingClientRect(); return [left, top, width]; }, near = (one, other) => one.every((n, i) => Math.abs(n - other[i]) < 2);
+const page = () => $('#view .top>.art'), all = () => [...document.querySelectorAll('.fold:not([data-away]) .tile .art')], flight = el => el?.getAnimations().find(one => one.effect.getKeyframes()[0].transform);
+const hold = (el, ms) => { for (const one of el.getAnimations()) { one.pause(); one.currentTime = ms; } }, clean = () => ![...document.querySelectorAll('.art,.group,.fold')].some(el => el.getAttribute('style'));
+await until('the albums', () => all().length === 200); scrollTo(0, 1000); await wait(300);
+const bar = () => $('.stays').getBoundingClientRect().bottom, one = all().find(el => at(el)[1] > bar() + 200), was = at(one);
+
+// It begins exactly on the cover in the list, with its corners.
+one.click(); await until('the album', page); hold(page(), 0);
+found.start = near(at(page()), was) && Math.abs(parseFloat(getComputedStyle(page()).borderRadius) * was[2] / page().offsetWidth - 8) < .5;
+// Back on the way: it goes on from where it is, and a press reaches what is below it.
+hold(page(), 60); await wait(300); const way = at(page()); history.back(); await until('the list', () => !page()); hold(one, 0);
+found.turns = near(at(one), way) && !near(way, was) && getComputedStyle(one).pointerEvents === 'none';
+one.getAnimations().forEach(each => each.finish()); await until('the end', clean); found.place = scrollY === 1000 && near(at(one), was) && !flight(one);
+// The browser's way back from a page that is longer than the window: the page does not scroll first.
+one.click(); await until('the album again', page); await until('its end', clean); Object.assign($('#view .top').style, {marginBottom: '3000px'});
+const left = at(page()); history.back(); await until('the list again', () => !page()); hold(one, 0); found.back = near(at(one), left);
+one.getAnimations().forEach(each => each.finish()); await until('the end again', clean);
+// One that belongs partly below the bar at the top stays below it.
+const row = all().find(el => at(el)[1] > bar()); scrollBy(0, at(row)[1] - bar() + 40); await wait(100); row.click(); await until('the third album', page); found.above = getComputedStyle(page()).zIndex === '3';
+history.back(); await until('the list at last', () => !page()); found.below = getComputedStyle(row).zIndex === '1'; await until('the last end', clean);
+// With less movement nothing moves.
+document.documentElement.setAttribute('data-still', ''); one.click(); await until('the album at once', page); found.still = !flight(page()) && clean();
+document.title = JSON.stringify(found);
+"""
+
+
+def test_the_cover_that_opens_an_album(tmp_path):
+    one = STATE["albums"][0]
+    state = STATE | {"job": STATE["job"] | {"running": False, "waiting": [], "request": None}, "suspects": [], "albums": [one | {"id": at, "album": f"Album {at:03}", "songs": [], "folder": f"/lib/{at}"} for at in range(1, 201)]}
+    found = checked(tmp_path, "#library", COVER, {"/api/state": state, "/api/album": {}}, motion=True)
+    assert found == dict.fromkeys(found, True) and len(found) == 7
+
+
+MARKS = """
+const until = async (what, done) => { for (let i = 0; i < 300 && !done(); i++) await new Promise(go => setTimeout(go, 10)); if (!done()) throw Error('Nothing came: ' + what); }, $ = one => document.querySelector(one), all = one => [...document.querySelectorAll(one)], found = {}, frame = () => new Promise(requestAnimationFrame);
+const {say, fail} = await import('/page.js'), marks = () => document.getAnimations().filter(run => run.effect.pseudoElement === '::before'), tab = n => $(`nav.tabs a:nth-child(${n})`);
+const markAt = el => { const at = el.getBoundingClientRect(), row = el.parentElement.getBoundingClientRect(), on = new DOMMatrix(getComputedStyle(el, '::before').transform); return [at.left - row.left + on.e, at.top - row.top + on.f, at.width * on.a]; }, near = (a, b) => a.every((one, i) => Math.abs(one - b[i]) < 1.5), chosen = () => $('nav.tabs [aria-current]');
+const press = async (el, holdAt) => { const old = el.closest('nav').querySelector('[aria-current]'), was = markAt(old); el.click(); await until('the other one', () => el.ariaCurrent); const run = marks().find(run => run.effect.target === el); run.pause(); run.currentTime = 0; const same = near(markAt(el), was); run.currentTime = holdAt ?? 199.99; const on = markAt(el), left = run.currentTime; run.currentTime = 199.99; const there = near(on, markAt(el)) && near([new DOMMatrix(getComputedStyle(el, '::before').transform).e], [0]); run.currentTime = left; return [same, there]; };
+await until('the tabs', () => $('.tile') && tab(7)); found.first = !marks().length;
+$('.tabs').style.width = '300px'; $('.tabs').style.maxWidth = '300px'; found.wraps = tab(7).offsetTop > tab(1).offsetTop;
+found.row = (await press(tab(7))).join() === 'true,true';  // To another row, and exactly to the tab.
+found.halfway = (await press(tab(3), 60)).join() === 'true,false' && (await press(tab(5))).join() === 'true,true'; // Pressed again: it goes on from there.
+found.section = (await press($('#nav a:nth-child(4)'))).join() === 'true,true'; for (const run of marks()) run.finish();
+await until('Playlists', () => $('h1').textContent === 'Playlists'); dispatchEvent(new Event('focus')); await frame(); found.still = !marks().length;
+// Messages: a new one moves no other, and what is above a gap closes it.
+$('#notice').style.maxHeight = 'none'; // The window of the test is low.
+const rows = () => all('#notice .telling'), top = el => el.getBoundingClientRect().top, glides = el => el.getAnimations().some(run => run.playState === 'running'), rest = () => until('that all stand still', () => !rows().some(glides));
+say('One', () => {}); await rest(); const [one] = rows(), was = top(one); say('Two', () => {}); found.stands = !glides(one) && top(one) === was; const [two] = rows(); fail('Three'); say('Short'); await rest(); found.order = top(rows()[0]) < top(two) && top(two) < top(one) && top(one) === was;
+const [short, three] = rows(), before = top(short); two.querySelector('[data-hush]').click(); found.closes = !two.isConnected && !glides(one) && glides(three) && glides(short) && Math.abs(top(short) - before) < 2;
+await frame(); await frame(); await frame(); const half = top(three); one.querySelector('[data-hush]').click(); found.goesOn = Math.abs(top(three) - half) < 2; await rest(); found.there = Math.abs(three.getBoundingClientRect().bottom - $('#notice').getBoundingClientRect().bottom) < 1;
+document.documentElement.toggleAttribute('data-still', true); say('Four', () => {}); three.querySelector('[data-hush]').click(); found.nothing = !rows().some(glides);
+document.title = JSON.stringify(found);
+"""
+
+
+def test_the_marks_and_the_messages_move_from_where_they_are(tmp_path):
+    found = checked(tmp_path, "#library", MARKS, {"/api/state": STATE}, motion=True)
+    assert found and all(found.values()), found
+
+
+BACK = """
+const found = {}, $ = one => document.querySelector(one), wait = ms => new Promise(go => setTimeout(go, ms)), until = async (what, done) => { for (let i = 0; i < 500 && !done(); i++) await wait(10); if (!done()) throw Error(what); };
+const row = name => [...document.querySelectorAll('#view .item')].find(el => el.querySelector('b')?.textContent.startsWith(name)), flies = el => el.getAnimations().some(one => one.effect.getKeyframes()[0].transform);
+await until('the rows', () => row('One')); await wait(200);
+const below = () => HERE;
+$('PRESS').click(); found.goes = !row('One') || !flies(row('One')); found.up = flies(below());
+await until('the message', () => $('[data-undo]')); await until('that all is there', () => !flies(below())); await wait(100);
+$('[data-undo]').click(); await until('the row', () => $('PRESS') && row('One')?.contains($('PRESS')));
+found.down = flies(below()); found.fades = row('One').getAnimations().length > 0 && !flies(row('One')); // It does not come from its other list.
+await until('that all is there again', () => !flies(below()) && !$('[data-gliding],.item[style]')); found.clean = true;
+document.title = JSON.stringify(found);
+"""
+
+
+@pytest.mark.parametrize(("address", "press", "below"), [("#inbox", "[data-hide]", "row('Two')"), ("#discover", "[data-hidemusic]", "[...document.querySelectorAll('.section>.title')][1]")])  # The title has no key.
+def test_a_row_that_comes_back_makes_room(tmp_path, address, press, below):
+    shown, gone = [{"id": f"id-{name}", "title": name, "artist": "Muse", "album": "", "last": 1e9, "search": "https://www.qobuz.com/it-it/search?q=r"} for name in ("One", "Two")], []
+    release = {"kind": "Albums", "date": "2026-11-05", "artist_id": "a", "announced": False, "mark": ""}
+
+    def hide(_, sent):
+        gone[:] = [one for one in shown if one["id"] == sent["id"]] if sent.get("hide", True) else []
+        return {}
+
+    def state(*_):
+        return STATE | {"job": STATE["job"] | {"running": False, "waiting": [], "request": None, "stuck": []}, "waiting": [], "hidden": [], "looking": [one for one in shown if one not in gone], "hiddenDownloads": gone}
+
+    def music(*_):
+        return {"looked": 1e9, "asked": True, "saved": [], "artists": [], "releases": [one | release for one in shown if one not in gone], "hidden": [{"id": one["id"], "kind": "release", "name": one["title"]} for one in gone]}
+    found = checked(tmp_path, address, BACK.replace("HERE", below).replace("PRESS", press), {"/api/state": state, "/api/hide-download": hide, "/api/hide-music": hide, "/api/discover": music}, motion=True)
+    assert found == dict.fromkeys(found, True) and len(found) == 5
+
+
+LATER = """
+const found = {}, $ = one => document.querySelector(one), wait = ms => new Promise(go => setTimeout(go, ms)), until = async (what, done) => { for (let i = 0; i < 500 && !done(); i++) await wait(10); if (!done()) throw Error(what); };
+const moves = () => document.getAnimations().filter(one => !(one instanceof CSSTransition) && one.effect.target.closest('#view') && !one.effect.target.matches('img')).length;
+const press = async one => { await until(one, () => $(one)); $(one).click(); }, opened = async () => { $('[data-unfold="hidden music"]').scrollIntoView(); await press('[data-unfold="hidden music"]'); await until('the hidden ones', () => $('[data-showmusic]')); return moves(); };
+// The answer never comes: a list that one opens later does not move by the row that went.
+await press('[data-hidemusic]'); await until('the error', () => $('#notice').textContent.includes('Cannot read')); await wait(700); found.failed = await opened() === 0;
+// The answer comes while a menu is open, and the person goes to another page.
+location.hash = '#inbox'; await press('[data-hide]'); $('#view .menu').open = true; await until('the message', () => $('[data-undo]')); await wait(200); location.hash = '#discover'; await wait(100); await press('[data-unfold="hidden music"]'); await wait(700); found.elsewhere = await opened() === 0;
+// A star takes no row off, also if the answer brings other news.
+location.hash = '#album/1'; await until('two suspects', () => $('#view .note')?.textContent.includes('2 suspect songs')); await wait(700); await press('[data-mark]'); await until('the news', () => !$('#view .note')?.textContent.includes('suspect')); found.star = moves() === 0;
+document.title = JSON.stringify(found);
+"""
+
+
+def test_only_the_draw_of_the_row_that_goes_glides(tmp_path):
+    state = STATE | {"job": STATE["job"] | {"running": False, "waiting": [], "request": None, "stuck": []}, "suspects": [{**STATE["suspects"][0], "id": f"s{at}", "path": f"/lib/{at}.flac", "album_id": 1, "ok": False} for at in (1, 2)]}
+    asked = []
+
+    def off(*_):
+        asked.append(1)
+        return {}
+
+    def music(*_):
+        return "Gone" if asked and not asked.clear() else MUSIC  # Once, after the row went.
+
+    def mark(*_):
+        state["suspects"] = []
+        return {}
+    found = checked(tmp_path, "#discover", LATER, {"/api/state": lambda *_: state, "/api/discover": music, "/api/hide-music": off, "/api/mark": mark, "/api/album": {}}, motion=True)
+    assert found == dict.fromkeys(found, True) and len(found) == 3
+
+
+IMPORTS = """
+const found = {}, wait = ms => new Promise(go => setTimeout(go, ms)), until = async (what, done) => { for (let i = 0; i < 500 && !done(); i++) await wait(10); if (!done()) throw Error(what); };
+const rows = name => [...document.querySelectorAll('#view .item')].filter(el => el.querySelector('b')?.textContent.startsWith(name)), flies = el => el.getAnimations().some(one => one.effect.getKeyframes()[0].transform);
+await until('the rows', () => rows('Two').length); await wait(200);
+let twice = false; new MutationObserver(() => { twice ||= rows('One').length !== 1; }).observe(document.querySelector('#view'), {childList: true, subtree: true});
+rows('One')[0].querySelector('[data-import]').click();
+found.there = rows('One')[0].closest('.section').textContent.startsWith('Importing'); found.fades = rows('One')[0].getAnimations().length > 0 && !flies(rows('One')[0]); found.room = flies(rows('Two')[0]);
+await wait(800); found.once = !twice && rows('One').length === 1; found.clean = !document.querySelector('[data-gliding],.item[style]');
+document.title = JSON.stringify(found); Object.defineProperty(document, 'title', {get: () => '{', set() {}}); // The task that runs would write its own.
+"""
+
+
+def test_an_album_goes_to_the_queue_once(tmp_path):
+    job = STATE["job"] | {"waiting": [], "stuck": []}
+    asked = []
+
+    def queue(_, sent):
+        asked.extend(sent["requests"])
+        return {"refused": []}
+
+    def state(*_):
+        if asked:
+            time.sleep(0.4)  # Until then the page has the old list of folders.
+        return STATE | {"job": job | {"waiting": asked}, "looking": [], "waiting": [folder("One") | {"ready": not asked}, folder("Two", skipped=True)]}
+    found = checked(tmp_path, "#inbox", IMPORTS, {"/api/state": state, "/api/queue": queue, "/api/job": lambda *_: job | {"waiting": asked}}, motion=True)
+    assert found == dict.fromkeys(found, True) and len(found) == 5
+
+
+QUEUE = """
+const found = {}, wait = ms => new Promise(go => setTimeout(go, ms)), until = async (what, done) => { for (let i = 0; i < 500 && !done(); i++) await wait(10); if (!done()) throw Error(what); };
+const row = name => [...document.querySelectorAll('#view .item')].find(el => el.querySelector('b')?.textContent === name), flies = el => el.getAnimations().some(one => one.effect.getKeyframes()[0].transform);
+await until('the queue', () => row('Song C')); await wait(200);
+row('Song B').querySelector('[data-stop]').click(); found.gone = !row('Song B'); found.up = flies(row('Song C')); await until('that all is there', () => !flies(row('Song C')));
+// The next task starts by itself: that moves nothing under the pointer.
+await fetch('/next'); let moved = false; await until('the next one', () => { moved ||= flies(row('Song C')); return !row('Song A'); }); await wait(100); found.still = !moved && !flies(row('Song C'));
+document.title = JSON.stringify(found); Object.defineProperty(document, 'title', {get: () => '{', set() {}}); // The task that runs would write its own.
+"""
+
+
+def test_a_task_that_is_taken_out_of_the_queue(tmp_path):
+    job = STATE["job"] | {"waiting": [one for one in STATE["job"]["waiting"] if one["tool"] == "download"], "stuck": []}
+
+    def stop(_, sent):
+        job["waiting"] = [one for one in job["waiting"] if one["songs"] != sent["request"]["songs"]]
+        return {}
+
+    def following(*_):
+        job.update(request=job["waiting"].pop(0), number=99)
+        return {}
+    found = checked(tmp_path, "#inbox", QUEUE, {"/api/state": lambda *_: STATE | {"job": job, "waiting": []}, "/api/job": lambda *_: job, "/api/stop": stop, "/next": following}, motion=True)
+    assert found == dict.fromkeys(found, True) and len(found) == 3
+
+
+QUICKLY = """
+const wait = ms => new Promise(go => setTimeout(go, ms)), row = name => [...document.querySelectorAll('#view .item')].find(el => el.querySelector('b')?.textContent.startsWith(name) && el.querySelector('PRESS'));
+for (let i = 0; i < 500 && !row('Three'); i++) await wait(10);
+let back = 0; new MutationObserver(() => { if (gone && row('Two')) back++; }).observe(document.querySelector('#view'), {childList: true, subtree: true}); let gone = false;
+row('One').querySelector('PRESS').click(); await wait(200); row('Two').querySelector('PRESS').click(); gone = true; await wait(1300);
+document.title = JSON.stringify({back, left: ['One', 'Two', 'Three'].filter(row).join()});
+"""
+
+
+@pytest.mark.parametrize(("address", "press"), [("#inbox", "[data-hide]"), ("#discover", "[data-hidemusic]")])
+def test_a_second_row_that_is_taken_off_does_not_come_back(tmp_path, address, press):
+    """The list that is read after the first one does not know about the second one."""
+    left = ["One", "Two", "Three"]
+
+    def hide(_, sent):
+        time.sleep(0.25)
+        left.remove(sent["id"])
+        return {}
+
+    def slowly(answer):
+        def read(*_):
+            now = answer([{"id": name, "title": name, "artist": "Muse", "album": "", "last": 1e9, "search": "https://www.qobuz.com/it-it/search?q=r"} for name in left])
+            time.sleep(0.1)
+            return now
+        return read
+    state = slowly(lambda rows: STATE | {"job": STATE["job"] | {"running": False, "waiting": [], "request": None, "stuck": []}, "waiting": [], "hidden": [], "looking": rows, "hiddenDownloads": []})
+    music = slowly(lambda rows: {"looked": 1e9, "asked": True, "saved": [], "artists": [], "hidden": [], "releases": [one | {"kind": "Albums", "date": "2026-11-05", "artist_id": "a", "announced": False, "mark": ""} for one in rows]})
+    assert checked(tmp_path, address, QUICKLY.replace("PRESS", press), {"/api/state": state, "/api/discover": music, "/api/hide-download": hide, "/api/hide-music": hide}, motion=True) == {"back": 0, "left": "Three"}

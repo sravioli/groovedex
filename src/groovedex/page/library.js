@@ -1,7 +1,7 @@
 // The section Library: the albums, and the tabs beside them. The page of an album is in album.js.
 import {guard, html, live, nothing} from './lit.js';
 import {KINDS, answered, answers, arrived, asTyped, busy, by, clock, closeTo, country, cover, coversAt, downloads, few, fieldSearch, fitting, form, hasKey, inWords, job, kindsOf, lacks, list, lost, low, missing, nameOf, pictures, player, plural, progress, size, songAt, songName, songsIn, state, suspectSong, suspects, ticks, titles, under, unfolded, upper, why} from './state.js';
-import {art, ask, back, begin, betterOf, button, choice, closeOnes, columns, copyOf, empty, field, files, findMissing, finder, firstOf, head, hear, icon, isAlbumList, item, kept, keyed, lastOf, link, menu, noKey, note, nothingFits, ofLibrary, rare, rest, result, searchFor, section, songsOf, tabs, toLists, tool, waitNote, waiting} from './parts.js';
+import {art, ask, back, begin, betterOf, button, choice, closeOnes, columns, copyOf, empty, field, files, findMissing, finder, firstOf, head, hear, icon, isAlbumList, item, kept, keyed, lastOf, link, menu, noKey, note, nothingFits, ofLibrary, rare, rest, result, searchFor, section, songsOf, tabs, toLists, tool, waitNote, waiting, warning} from './parts.js';
 import {hearFrom} from './album.js';
 
 const MAINTENANCE = ['library/maintenance', 'Maintenance'];
@@ -66,7 +66,7 @@ function albums(tab, page) {
   const bar = html`${finder('find', 'Search albums, songs or genres')}${helpToSearch()}<p class="muted">${many}</p>${kinds.length ? picker('kind', 'filter', 'Kind of album', html`<option value="">All kinds</option>${kinds.map(kind => html`<option value="${kind}">${KINDS[kind][1]}</option>`)}`, form.kind) : nothing}${picker('group', 'order', 'Group the albums', Object.entries(GROUPS).map(([id, [name]]) => html`<option value="${id}">${name}</option>`), group !== 'artist')}`;
   const meant = fit?.meant && meantBy(fields, fit);
   laidOut = fields && !fit || fit?.error ? {} : {shown, group, main: !tab && !form.kind && !words, key: JSON.stringify([tab, group, form.kind || '', words]), news: [state, player?.key, coversAt, lost.size, Object.keys(pictures).length], songs: fields ? songsThatFit(fit.songs, shown) : nothing};
-  return page(html`${fields && !fit ? waiting('Searching…') : fit?.error ? html`<p class="bad" role="status">${fit.error}</p>${meant ? html`<div class="actions">${button(`Search for ${meant}`, 'outline', {'data-search': meant})}</div>` : nothing}`
+  return page(html`${fields && !fit ? waiting('Searching…') : fit?.error ? html`<p class="bad" role="status">${icon('alert')}${fit.error}</p>${meant ? html`<div class="actions">${button(`Search for ${meant}`, 'outline', {'data-search': meant})}</div>` : nothing}`
       : html`${near ? html`<p class="muted">${closeOnes(form.find.trim())}</p>` : nothing}${fields && fit.songs.length ? html`${saveRule()}${waitNote()}` : nothing}${words && !fields && shown.length ? songsNamed(words, shown, near) : nothing}${shown.length ? nothing : fields ? empty('search', `Nothing fits “${fields}”`, '', button('Clear the search', 'outline', {'data-clear': 'find'})) : words ? nothingFits(form.find.trim(), 'find') : noneHere(tab)}`}`, bar, side);
 }
 // A list to choose from. In a narrow window only its icon shows, with a mark if it is `set`.
@@ -132,7 +132,7 @@ function attention() {
 function better() {
   const words = asTyped(form.find).trim(), [poor] = fitting(words, fits => [low().filter(a => fits(a.artist, a.album))]);
   const mixed = a => { const kinds = a.quality.split(', '), worse = kinds.filter(q => (parseInt(q) || 0) < 24), rest = kinds.filter(q => !worse.includes(q)); return rest.length ? `Some songs are ${list(worse.map(inWords))}, the others ${list(rest.map(inWords))}` : kinds.map(inWords).join(' and '); };
-  const hidden = () => hiddenByYou(state.albums.filter(a => under(a) && state.noHires.includes(nameOf(a))).map(a => item({key: a.id, src: cover(a), title: by(a.album, a.artist), status: 'You said that it does not exist in 24-bit, here or with “groovedex hi-res” in the terminal', actions: name => [button('Show again', 'outline', {'data-hires': nameOf(a)}, {name})]})));
+  const hidden = () => hiddenByYou(state.albums.filter(a => under(a) && state.noHires.includes(nameOf(a))).map(a => item({key: `hidden ${a.id}`, src: cover(a), title: by(a.album, a.artist), status: 'You said that it does not exist in 24-bit, here or with “groovedex hi-res” in the terminal', actions: name => [button('Show again', 'outline', {'data-hires': nameOf(a)}, {name})]})));
   if (words && !poor.length) return nothingFits(form.find.trim(), 'find');
   if (!poor.length) return html`${empty('check', 'Nothing could be better', 'Every album is in 24-bit, or you said that it does not exist so.', link('Show all albums', '#library'))}${hidden()}`;
   return html`${noKey()}${section('Under 24-bit', `${plural(poor.length, 'album')}. This is the quality of a CD or less. A better version may exist`, begin('under 24-bit', poor, a => item({key: a.id, src: cover(a), title: by(a.album, a.artist), status: mixed(a), href: pageOf(a.id), actions: name => [button('No better version exists', 'outline', {'data-nohires': nameOf(a)}, {name}), searchFor(a.search, name, 'Buy in 24-bit'), hasKey() ? betterOf(a, 'outline', name) : '']})))}${hidden()}`;
@@ -156,7 +156,7 @@ function duplicates() {
     const id = `dup ${row.folder}`, open = unfolded.has(id), name = by(row.album, row.artist);
     const line = [row.year || '', plural(row.tracks, 'song'), row.lost.length ? `in place of it: ${row.kept.album}, ${plural(row.kept.tracks, 'song')}` : `all are also in ${row.kept.album}, ${plural(row.kept.tracks, 'song')}`].filter(Boolean).join(' · ');
     return keyed(row.folder, html`<div class="pick"><label class="hit"><input class="input" type="checkbox" data-tick="${row.folder}" aria-label="Remove ${name}" .checked=${live(ticked(row))}></label><div class="item open">${art(cover(row))}<div class="text"><b>${name}</b><span class="muted">${line}</span>
-      ${row.reasons.length ? html`<span class="warn">${upper(row.reasons.join('; '))}</span>` : nothing}${row.lost.length ? html`<span class="warn">${`You would lose: ${list(row.lost)}`}</span>` : nothing}</div><div class="actions">${button(open ? 'Hide songs' : 'Compare songs', 'outline', {'data-unfold': id, 'aria-expanded': String(open)}, {name})}</div>${open ? html`<div class="inner">${row.songs.map(s => html`<div><b>${s.title}</b><span class="${s.kept ? 'muted' : 'warn'}">${s.kept ? `${s.quality} here, ${s.kept} there` : `${s.quality}, only here`}</span></div>`)}</div>` : nothing}</div></div>`);
+      ${row.reasons.length ? warning(upper(row.reasons.join('; '))) : nothing}${row.lost.length ? warning(`You would lose: ${list(row.lost)}`) : nothing}</div><div class="actions">${button(open ? 'Hide songs' : 'Compare songs', 'outline', {'data-unfold': id, 'aria-expanded': String(open)}, {name})}</div>${open ? html`<div class="inner">${row.songs.map(s => html`<div><b>${s.title}</b><span class="${s.kept ? 'muted' : 'warn'}">${s.kept ? `${s.quality} here, ${s.kept} there` : `${s.quality}, only here`}</span></div>`)}</div>` : nothing}</div></div>`);
   }))}</div><p class="muted">Removed files go to the Inbox, under Replaced files. You can restore them from there.</p>`);
 }
 
@@ -173,7 +173,7 @@ const WARNINGS = {
   'leftover files': ['Leftover files', html`They belong to no album. ${toolCard('clean', 'Clean up leftover files')} moves them to the trash`]};
 function checkedLibrary() {
   return result('check', 'Check of the library', MAINTENANCE, 'Checking the library. This can take some minutes.', '“Check the library” in Maintenance fills this list.', r => `${plural(r.checked, 'song')} checked`, r => {
-    const folders = new Map(state.albums.map(a => [a.folder, a])), names = new Map(state.albums.map(a => [`${a.artist} - ${a.album}`, a])), open = a => name => [a ? link('Open album', `#album/${a.id}`, 'ghost', name) : ''];
+    const folders = new Map(state.albums.map(a => [a.folder, a])), names = new Map(state.albums.map(a => [`${a.artist} - ${a.album}`, a])), open = a => name => [a ? link('Open album', `#album/${a.id}`, 'outline', name) : ''];
     // A warning about an album is "NAME: what", one about a song has its file. Those become a row for each album.
     const ofAlbum = ({text}) => { const at = [...text.matchAll(/: /g)].map(m => m.index).find(at => names.has(text.slice(0, at))), a = names.get(text.slice(0, at)); return a ? item({key: text, src: cover(a), title: by(a.album, a.artist), status: upper(text.slice(at + 2).split(', `groovedex')[0]), actions: open(a)}) : item({title: text}); };
     const ofSongs = rows => Object.entries(Object.groupBy(rows, w => w.path.split('/').slice(0, -1).join('/'))).map(([folder, songs]) => {
@@ -202,7 +202,7 @@ function numbers() {
   const words = fieldSearch(), r = answered('stats', words), hours = r && !r.error ? r.seconds / 3600 : 0;
   const page = content => html`${back('#library', 'Library')}${head('Numbers', words ? `Songs that fit “${words}”` : 'Your whole library', button('Save the list of albums', 'outline', {'data-savelist': true}, {off: busy()}))}${waitNote()}${content}`;
   if (!r) return page(waiting('Counting…'));
-  if (r.error) return page(html`<p class="bad" role="status">${r.error}</p>`);
+  if (r.error) return page(html`<p class="bad" role="status">${icon('alert')}${r.error}</p>`);
   const names = {decade: v => v || 'Unknown year', format: v => v || 'Unknown format', genre: v => upper(v || 'No genre'), 'broad genre': v => v || 'No genre', country: v => v ? country(v) : 'Unknown country'};
   return page(html`<div class="panel"><dl>${[['Songs', r.songs], ['Length', hours < 1 ? `${Math.round(hours * 60)} min` : `${hours.toFixed(1)} hours`], ['Size', size(r.bytes)]].map(([name, v]) => html`<div><dt>${name}</dt><dd>${v}</dd></div>`)}</dl></div>
     ${Object.entries(r.by).filter(([, counts]) => Object.keys(counts).length).map(([kind, counts]) => html`<section class="section"><h2>${`Albums by ${kind}`}</h2><table class="songs plain">${columns('Albums', upper(kind))}<tbody>${firstOf(`numbers ${kind}`, Object.entries(counts)).map(([name, n]) => html`<tr><td>${n}</td><td>${names[kind]?.(name) ?? name}</td></tr>`)}</tbody></table>${rest(`numbers ${kind}`, Object.entries(counts))}</section>`)}

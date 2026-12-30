@@ -52,13 +52,15 @@ All in `src/groovedex/page/`. A new file also goes into `PAGE_FILES` of `ui.py` 
 
 What moves, how long and why is in [DESIGN.md](DESIGN.md) under "Motion".
 
-- Move only `transform`, `translate`, `scale`, `rotate` and `opacity`. Colors may fade. The progress bars are the
-  exception.
+- Move only `transform`, `translate`, `scale`, `rotate` and `opacity`. Colors may fade. The progress bars and the corners of the cover
+  that opens its album are the exceptions.
 - With reduced motion nothing moves. `looks.js` puts `data-still` on `<html>`, by the computer or by Settings, and one rule in `page.css` then stops all. Never ask for
   `prefers-reduced-motion` or `prefers-contrast` (`data-contrast="more"`) in CSS: the choice of the person would not count. In
   JavaScript, use `move()`, which checks it.
 - What may glide to a new place has `data-moves` with a key: the same before and after a redraw, and once on the page. `draw()` does the rest
-  with `measure()` and `settle()`. For a row that the person takes off a list: `takenOff()`, then change the state and draw. Never wait for it.
+  with `measure()` and `settle()`. For a row that the person takes off a list: change the state, then `draw(rowGone(…))`, and
+  give `{}` to the `act()` that follows, or `{back: …}` for a row that comes back. Only those draws glide. Never wait for it.
+  All below the row glides then, also what has no key. The same thing in two lists has two keys, such as `hidden ID`: it does not fly between them.
 - Something that moves in must also arrive: look at it once with motion on. The tests run without it.
 
 ## Speed
@@ -119,6 +121,8 @@ even AAA does not reach every person. So a report that someone cannot use someth
 - Each button and field has a name of its own that begins with what is seen. `item()` adds the album or song to it.
 - The page has one `h1`, and headings in order. The parts of the page are `nav`, `main`, `section`.
 - Use the element of HTML that does the job. ARIA only for what HTML cannot say: no ARIA is better than bad ARIA.
+- When a row goes, the focus goes to the same button of the row below, or above if it was the last, or to the heading. After "Undo" and "Show
+  again" it goes to the row that is back: `focusRow()` in `page.js`. After the mouse it goes to the heading: Space must scroll, not press what nobody sees.
 - After a change of page the focus goes to its heading (`h1`), or to the link one came from: `land()` in `page.js`. A pressed tab keeps it. Not to
   `#view`: Orca says nothing when the focus goes from something in it to `#view` itself.
 - What changes without a press is said through `#live`, and errors through `#alarm`, once and briefly. `#alarm` has

@@ -30,14 +30,14 @@ def test_messages_stay_until_they_are_read(tmp_path):
     around(tmp_path, "#library", """
 await until('the page', () => $('.tile')); const undone = [];
 say('One'); say('Two'); await quiet(); found.short = texts().join() === 'Two' && !$('#notice button');
-fail('Bad'); await quiet(); say('Gone A', () => undone.push('A')); say('Gone A', () => undone.push('A2')); say('Saved'); found.stack = texts().join() === 'Bad,Gone A,Gone A,Saved'; fail('Bad'); await quiet(); found.once = texts().join() === 'Gone A,Gone A,Bad,Saved';
-all('[data-undo]')[1].click(); found.own = undone.join() === 'A2' && texts().join() === 'Gone A,Bad,Saved';
+fail('Bad'); await quiet(); say('Gone A', () => undone.push('A')); say('Gone A', () => undone.push('A2')); say('Saved'); found.stack = texts().join() === 'Saved,Gone A,Gone A,Bad'; fail('Bad'); await quiet(); found.once = texts().join() === 'Saved,Bad,Gone A,Gone A';
+all('[data-undo]')[0].click(); found.own = undone.join() === 'A2' && texts().join() === 'Saved,Bad,Gone A';
 // The fourth takes the place of the oldest "Undo". Errors wait for their turn.
-fail('Worse'); await quiet(); fail('Worst'); await quiet(); found.fourth = texts().join() === 'Bad,Worse,Worst,Saved' && !$('#notice p'); fail('Last'); await quiet(); found.waits = texts().join() === 'Worse,Worst,Last,Saved' && $('#notice p').textContent === '1 earlier error. Close one of these to see it.';
-all('[data-hush]')[2].click(); found.returns = texts().join() === 'Bad,Worse,Worst,Saved' && !$('#notice p');
-for (let i = 0; i < 2 && texts().includes('Saved'); i++) await until('that the short one goes', () => !texts().includes('Saved')).catch(() => {}); found.stays = texts().join() === 'Bad,Worse,Worst';
+fail('Worse'); await quiet(); fail('Worst'); await quiet(); found.fourth = texts().join() === 'Saved,Worst,Worse,Bad' && !$('#notice p'); fail('Last'); await quiet(); found.waits = texts().join() === 'Saved,Last,Worst,Worse' && $('#notice p').textContent === '1 earlier error. Close one of these to see it.';
+all('[data-hush]')[0].click(); found.returns = texts().join() === 'Saved,Worst,Worse,Bad' && !$('#notice p');
+for (let i = 0; i < 2 && texts().includes('Saved'); i++) await until('that the short one goes', () => !texts().includes('Saved')).catch(() => {}); found.stays = texts().join() === 'Worst,Worse,Bad';
 // The focus goes on to the next message, and then to the page.
-all('[data-hush]')[2].focus(); all('[data-hush]')[2].click(); found.next = document.activeElement === all('[data-hush]')[1]; all('[data-hush]')[1].click(); all('[data-hush]')[0].click(); found.page = !shown() && document.activeElement === $('#view h1');
+all('[data-hush]')[0].focus(); all('[data-hush]')[0].click(); found.next = document.activeElement === all('[data-hush]')[0] && texts().join() === 'Worse,Bad'; all('[data-hush]')[1].click(); all('[data-hush]')[0].click(); found.page = !shown() && document.activeElement === $('#view h1');
 found.told = alarms.join() === 'Bad,Bad,Worse,Worst,Last';
 """)
 

@@ -158,7 +158,7 @@ MUSIC = {"looked": 1.7e9, "asked": True, "saved": [{"id": ID.format("7a"), "kind
 HARNESS = """
 const vm = require('node:vm'), {readFileSync, writeSync} = require('node:fs');
 const {script, data, code} = JSON.parse(readFileSync(0, 'utf8')), made = {};
-const element = () => { const el = {addEventListener() {}, toggleAttribute() {}, querySelector: () => element(), querySelectorAll: () => [], setAttribute() {}, focus() {}, play: async () => {}, pause() {}, load() {}, contains: () => false, removeAttribute(name) { delete el[name]; }, parentElement: {}, getBoundingClientRect: () => ({}), scrollTo() {}, replaceChildren() {}, children: [], prepend() {}, remove() {}, hidePopover() {}, showPopover() {}, dataset: {}, style: {setProperty() {}}}; return el; };
+const element = () => { const el = {addEventListener() {}, toggleAttribute() {}, querySelector: () => element(), querySelectorAll: () => [], setAttribute() {}, focus() {}, play: async () => {}, pause() {}, load() {}, contains: () => false, matches: () => false, removeAttribute(name) { delete el[name]; }, parentElement: {}, getBoundingClientRect: () => ({}), scrollTo() {}, replaceChildren() {}, children: [], prepend() {}, remove() {}, hidePopover() {}, showPopover() {}, dataset: {}, style: {setProperty() {}}}; return el; };
 const document = {...element(), documentElement: {...element(), hasAttribute: () => true}, getElementById: id => made[id] ??= element(), body: element(), createElement: element, hidden: false, hasFocus: () => true};
 const world = vm.createContext({document, ResizeObserver: class { observe() {} unobserve() {} }, URL, console, innerWidth: 1440, innerHeight: 1000, scrollY: 0, location: {hash: ''}, history: {replaceState() {}}, addEventListener() {}, matchMedia: () => ({matches: true}), setInterval() {}, setTimeout() {}, clearTimeout() {}, requestAnimationFrame() {}, cancelAnimationFrame() {}, scrollTo() {}, scrollY: 0, fetch: () => new Promise(() => {}), data, made});
 vm.runInContext(script, world);
@@ -530,6 +530,8 @@ def test_past_imports():
     assert "1 album added: A by B · 1 video left out" in html and "Automatic · 1 album added: C by D" in html and html.count("Automatic") == 1
     many = page("return pages.inbox('automatic');", imports=[{"when": 1.7e9, "added": [f"A{at}" for at in range(14)], "waiting": [], "failed": True, "log": "x"}])
     assert '<span class="warn">Finished with problems</span>' in many and "14 albums added: A0, A1, A2, A3 and 10 more" in many and '<span class="muted"><span class="warn">' in many
+    none = page("return pages.inbox('automatic');", imports=[])  # An address from before groovedex was restarted.
+    assert "No past imports" in none and re.search(r'href="#inbox/automatic" aria-current="page"', none)
 
 
 def test_the_folders_that_were_imported():
@@ -1450,6 +1452,11 @@ def test_several_suspect_songs_are_one_box():
     assert "suspect songs" not in one and "“Uno” is probably not real 24/96" in one
     for html in (some, whole, one):
         assert html.count('data-variant="primary"') == 1  # "Play".
+
+
+def test_several_missing_songs_without_a_title():
+    html = page("return pages.library('attention');", albums=[album(1, "Showbiz", holes=["1-2", "3-1"]), album(2, "Drones", holes=["3"])], wanted=[])
+    assert "Tracks 1-2, 3-1. A search" in html and "Track 3. A search" in html
 
 
 def test_an_album_with_discs():

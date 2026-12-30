@@ -128,9 +128,10 @@ def test_a_touch_screen_is_one(found):
 PRESS = r"""
 const press = async (key, code = key) => { for (const type of ['keyDown', 'keyUp']) await send('Input.dispatchKeyEvent', {type, key, code, windowsVirtualKeyCode: {Tab: 9, Escape: 27, Enter: 13}[key], ...key === 'Enter' && type === 'keyDown' ? {text: '\r'} : {}}); };
 """
+# A message comes after what had the focus when it came, wherever that is on the page.
 WALK = PRESS + r"""
 const stop = () => js(`const el = document.activeElement; if (el === document.body) return null; const box = (el.closest('.hit,label') || el).getBoundingClientRect(), style = getComputedStyle(el), name = el.tagName + (el.id ? '#' + el.id : '') + ' ' + (el.ariaLabel || el.innerText || '').trim().slice(0, 30);
-  window.stops ||= []; const again = stops.includes(el), before = stops.at(-1), late = before && !again && !(before.compareDocumentPosition(el) & Node.DOCUMENT_POSITION_FOLLOWING); stops.push(el);
+  window.stops ||= []; const again = stops.includes(el), before = stops.at(-1), late = before && !again && !el.closest('#notice') && !(before.compareDocumentPosition(el) & Node.DOCUMENT_POSITION_FOLLOWING); stops.push(el);
   const inside = el.closest('nav.tabs')?.getBoundingClientRect(), x = Math.min(Math.max(box.left, 0) + Math.min(box.width, 24) / 2, inside ? inside.right - 2 : innerWidth), points = [[x, box.top + box.height / 2], [x, box.top + 3], [x, box.bottom - 3]];
   const covered = points.filter(([x, y]) => { const top = document.elementFromPoint(x, y); return !top || !(el.contains(top) || top.contains(el) || top.closest('label')?.contains(el) || top.closest('.item,.song')?.contains(el)); }).length;
   return {name, again, late, ring: style.outlineStyle !== 'none' && parseFloat(style.outlineWidth) >= 2 || el.id === 'view', covered: covered > 1 && [Math.round(box.top), Math.round(box.bottom), innerHeight]};`);
@@ -194,6 +195,50 @@ def test_the_focus_goes_where_the_person_is_and_what_changes_is_said():
         "all": ["INPUT#find Search albums, songs or genres", "#library", "3 albums"], "album": ["H1 Showbiz", "#album/1"], "menu": ["SUMMARY More", "#album/1"], "edit": ["SUMMARY More", "#album/1"],
         "undo": ["BUTTON Undo", "#album/1", "“Uno” is hidden", "Undo\n: “Uno” is hidden,Close\n: “Uno” is hidden false", False], "undo closed": ["H1 Showbiz", "#album/1"], "theme": ["BUTTON#theme Switch between light and dark", "#album/1", "Dark"], "entry": ["SUMMARY More", "#album/1"], "tab": ["A Phone and server", "#settings/devices"],
         "play": ["BUTTON Stop", "#album/1", "Playing: Uno by Muse, 16/44.1"], "lyrics": ["DIV#lyrics Lyrics", "#album/1", "it"], "lyrics closed": ["BUTTON#player-lyrics Lyrics", "#album/1"], "player closed": ["MAIN#view Library", "#album/1"]}
+
+
+# Where the focus is after a row went or came back, with real keys and a real mouse.
+TAKEN = PRESS + r"""
+const found = {}, tell = what => js(`const el = document.activeElement; return [el.tagName, el.innerText.trim().replace(/\\s+/g, ' ')].join(' ');`).then(now => { found[what] = now; });
+const enter = async (one, what) => { await js(`document.querySelector(${JSON.stringify(one)}).focus();`); await press('Enter'); await tell(what); await wait(500); };
+const mouse = async one => { const [x, y] = await js(`const b = document.querySelector(${JSON.stringify(one)}).getBoundingClientRect(); return [b.left + b.width / 2, b.top + b.height / 2];`);
+  for (const type of ['mousePressed', 'mouseReleased']) await send('Input.dispatchMouseEvent', {type, x, y, button: 'left', clickCount: 1}); };
+await look(1440, 'light', {height: 900});
+await js("window.said = []; new MutationObserver(() => { const text = document.getElementById('live').textContent; if (text) said.push(text); }).observe(document.getElementById('live'), {childList: true});");
+await enter('[data-hide="b"]', 'next'); await tell('stays'); found.said = await js('return said.splice(0);'); found.covered = await js("const el = document.activeElement, b = el.getBoundingClientRect(); return !el.contains(document.elementFromPoint(b.left + 5, b.top + b.height / 2));");
+await press('Tab'); await tell('tab'); await press('Enter'); await wait(500); await tell('undone');
+await enter('[data-hide="c"]', 'last'); await press('Tab'); await press('Tab'); await press('Enter'); await wait(200); await tell('closed');
+await enter('[data-hide="b"]', 'one left'); await js(`document.querySelector('[data-hide="a"]').focus();`); await press('Enter'); await wait(500); await tell('none');
+await enter('[data-showdownload="b"]', 'shown'); await tell('shown, later');
+await js("document.querySelectorAll('[data-hush]').forEach(one => one.click());"); await enter('[data-showdownload="a"]', 'more'); await wait(300);
+await js(`document.activeElement.blur(); document.querySelector('[data-hide="a"]').scrollIntoView({block: 'end'});`); await wait(100); const at = await js('return scrollY;');
+await mouse('[data-hide="a"]'); await wait(600); await tell('mouse'); const quiet = () => js(`return scrollY === ${at} && !document.querySelector('#view :focus-visible');`); found.quiet = await quiet();
+await mouse('[data-undo]'); await wait(600); await tell('mouse undone'); found.quiet &&= await quiet();
+// Enter that is held down presses once: not the next row too, and then "Undo".
+await js(`window.clicks = 0; addEventListener('click', () => { clicks++; }, true); document.querySelector('[data-hide="a"]').focus();`); const down = {key: 'Enter', code: 'Enter', windowsVirtualKeyCode: 13, text: '\r'};
+for (let i = 0; i < 6; i++) { await send('Input.dispatchKeyEvent', {type: 'keyDown', ...down, autoRepeat: i > 0}); await wait(60); }
+await send('Input.dispatchKeyEvent', {type: 'keyUp', ...down}); await wait(300); found.held = await js('return clicks;');
+return found;
+"""
+
+
+def test_the_focus_stays_in_the_list_when_a_row_goes():
+    rows = [{"id": name.lower(), "title": name, "artist": "Low", "album": "", "last": 1e9, "search": "https://www.qobuz.com/it-it/search?q=r"} for name in "ABC"]
+    gone = []
+
+    def hide(_, sent):
+        gone[:] = [one for one in gone if one != sent["id"]] + ([sent["id"]] if sent.get("hide", True) else [])
+        return {}
+
+    def state(*_):
+        return SERVERS["idle"]["/api/state"] | {"looking": [one for one in rows if one["id"] not in gone], "hidden": [], "hiddenDownloads": [one for one in rows if one["id"] in gone]}
+    found, wrong = tour({"rows": ["rows", "#inbox", ""]}, {"rows": SERVERS["idle"] | {"/api/state": state, "/api/hide-download": hide}}, TAKEN)
+    assert not wrong, wrong
+    stop, undo = "BUTTON Stop looking : {} by Low", "BUTTON Undo : Removed from the list"
+    assert found["rows"] == {
+        "next": stop.format("C"), "stays": stop.format("C"), "said": ["Removed from the list"], "covered": False, "tab": undo, "undone": stop.format("B"),
+        "last": stop.format("B"), "closed": stop.format("B"), "one left": stop.format("A"), "none": undo,
+        "shown": "BUTTON Show again : C by Low", "shown, later": stop.format("B"), "more": "BUTTON Show again : C by Low", "mouse": "H1 Inbox", "mouse undone": "H1 Inbox", "quiet": True, "held": 1}
 
 
 def test_the_links_to_the_lists_have_a_line_of_their_own():

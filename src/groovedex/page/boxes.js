@@ -105,7 +105,7 @@ export async function openWords(song) {
   let found, problem = '';
   try { found = await call(`/api/lyrics?id=${song.id}`); } catch (error) { problem = error.message; }
   if (!box.open || box.dataset.of !== mine) return;
-  if (problem) return show(`The lyrics cannot be read: ${problem}`, html`<div>${button('Try again', 'outline', {'data-words': song.id})}</div>`, 'bad');
+  if (problem) return show(html`${icon('alert')}${`The lyrics cannot be read: ${problem}`}`, html`<div>${button('Try again', 'outline', {'data-words': song.id})}</div>`, 'bad');
   const {lines, language} = found, timed = lines.some(({at}) => at !== null);
   if (!lines.length) return show('This file has no lyrics.', html`<p>“Get lyrics” in <a class="inline" href="#library/maintenance" data-card="lyrics">Maintenance</a> looks for them.</p>`);
   show(timesOf(lines), html`<div class="words" lang="${spoken(language)}">${lines.map(({at, parts}) => html`<p>${timed ? html`<span class="muted">${at === null ? '' : clock(at) || '0:00'}</span>` : nothing}<span>${parts.map(([, text]) => text).join('').trim() || (at === null ? '\u00a0' : '♪')}</span></p>`)}</div>`);
@@ -237,11 +237,11 @@ export function drawTags(at = 0, same = false) {
   taggedAt = at; if (!same) wholeTags.clear();
   const {tags, versions} = tagged[at], unread = tags.some(t => t.file === null), first = [...tags].sort((a, b) => !!b.differs - !!a.differs);
   const value = (text, name) => { const whole = wholeTags.has(name); return html`<div class="${whole ? '' : 'short-value'}">${text}</div><button type="button" class="inline" data-wholetag="${name}">${whole ? 'Show less' : 'Show all'}<span class="sr-only">${`: ${name}`}</span></button>`; };
-  const name = s => { const n = s.tags.filter(t => t.differs).length; return `${s.number || ''} ${s.title}${n ? ` (${plural(n, 'difference')})` : ''}`.trim(); };
+  const name = s => { const n = s.tags.filter(t => t.differs).length; return `${s.number ? `${s.number}.` : ''} ${s.title}${n ? ` (${plural(n, 'difference')})` : ''}`.trim(); };
   drawBox($('tags'), html`<header><h2 id="tags-title">${`All tags of “${taggedAlbum}”`}</h2><p class="muted" id="tags-about">What the file says, beside what groovedex knows. Each name can be searched for, such as year:1999.</p></header>`,
     html`<div class="field"><label for="tag-song">Song</label><select id="tag-song">${tagged.map((s, i) => html`<option value="${i}" ?selected=${i === at}>${name(s)}</option>`)}</select></div>
     ${versions.length ? html`<section><h3>Other versions in your library</h3><ul>${versions.map(v => html`<li><a class="inline" href="#album/${v.album_id}">${`${v.title}, ${by(v.album, v.artist)}`}</a></li>`)}</ul></section>` : nothing}
-    ${unread ? html`<p class="warn">The file cannot be read.</p>` : nothing}<table><thead><tr><th scope="col">Tag</th><th scope="col">In the file</th><th scope="col">In groovedex</th></tr></thead>
+    ${unread ? html`<p class="warn">${icon('alert')} The file cannot be read.</p>` : nothing}<table><thead><tr><th scope="col">Tag</th><th scope="col">In the file</th><th scope="col">In groovedex</th></tr></thead>
     <tbody>${first.map(t => html`<tr><th scope="row">${t.differs ? `${t.name} ` : t.name}${t.differs ? html`<span class="badge warn" data-variant="outline">Different</span>` : nothing}</th><td>${value(t.file || '', `${t.name} in the file`)}</td><td>${value(t.database, `${t.name} in groovedex`)}</td></tr>`)}</tbody></table>`, shut('outline'));
   findCut($('tags'));
 }

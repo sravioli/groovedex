@@ -3,13 +3,13 @@ import {PATHS, RESULTS, answers, arrived, artistOf, asking, broken, busy, by, ch
 import {$, LOADING, beBrief, button, empty, head, icon, kept, keyed, labelled, waiting, wasCut} from './parts.js';
 import {KEYS, mistakeIn, settings, tabOf} from './settings.js';
 import {foundOf, playlistsPage} from './playlists.js';
-import {discoverPage} from './discover.js';
+import {discoverPage, hiding} from './discover.js';
 import {AFTER, ENDS, importRows, inboxPage, onTheWay} from './inbox.js';
 import {matchPage, othersToChoose, rematchPage} from './matches.js';
 import {found, libraryPage, takeAlbums, ticked} from './library.js';
 import {afterFrame, discard, groupsShown, orderShown, showGrid} from './grid.js';
 import {albumPage} from './album.js';
-import {glide, go, measure, move, moving, settle, spot} from './moves.js';
+import {closeGap, farFrom, glide, go, markOf, measure, move, settle, spot} from './moves.js';
 import {answerInBox, choosingCover, drawCovers, drawEdit, drawSongs, drawSpectrum, drawTags, editChanges, editing, leaveBox, noSpectrum, openCovers, openEdit, openOptions, openProblems, openScans, openSongs, openSpectrum, openTags, openWords, setImport, showCover, sure, tellBox, troubled, wholeTag} from './boxes.js';
 import {backToLine, closePlayer, hearFolder, hearPlaylist, hideLyrics, keptVolume, listen, lyrics, nextSong, play, showLyrics, singFrom, songBefore, switchFile, togglePlay, translateLyrics} from './player.js';
 // The rules: DESIGN.md for look, icons, buttons and motion, UI.md for code, speed and accessibility.
@@ -139,11 +139,30 @@ const ofArtist = address => address.match(/^#discover\/(?!lacking$)([^/]+)/)?.[1
 const seen = {};  // How far each page was scrolled.
 // A redraw may replace elements: not while the person presses a button, or has a menu or a list of choices open.
 let pressed = false, choosing = 0, late = false;
-const holding = () => pressed || moving() || document.querySelector('#view .menu[open]') || (document.activeElement?.tagName === 'SELECT' && $('view').contains(document.activeElement) && Date.now() < choosing);
+const holding = () => pressed || document.querySelector('#view .menu[open]') || (document.activeElement?.tagName === 'SELECT' && $('view').contains(document.activeElement) && Date.now() < choosing);
 function release() { if (late && !holding()) { late = false; draw(); } }
-// The person takes a row off a list: it goes at once, and with the next draw the others glide to its place.
-let taken = false;
-const takenOff = () => { taken = true; };
+// The person takes a row off a list, or gets it back: `draw(taken)` makes it go or come at once, and all below glides. Only that draw does. One that must wait leaves it in `owed`.
+// `rows`: buttons that may get the focus, as [name, value] of their data. `list`: the heading of the list. `back`: the button of the row that comes back.
+let owed = null, given = null; // `given`: what has the focus because a row went.
+const buttonOf = ([name, value]) => [...$('view').querySelectorAll(`[data-${name}]`)].find(one => one.dataset[name] === value);
+// Before the draw: the same button of the rows below, the nearest first, then of those above.
+function rowGone(name, value, back) {
+  const row = buttonOf([name, value])?.closest('.item,.note'), same = one => [...one.querySelectorAll(`[data-${name}]`)];
+  if (!row) return {rows: [], back};
+  const at = same(row).findIndex(one => one.dataset[name] === value), all = [...row.parentElement.children], here = all.indexOf(row);
+  return {rows: [...all.slice(here + 1), ...all.slice(0, here).reverse()].map(one => same(one)[at]).filter(Boolean).map(one => [name, one.dataset[name]]), list: row.closest('.section')?.querySelector('.title h2'), back};
+}
+// Only if the person has not gone on meanwhile. After the mouse it goes to the heading: no ring would show on a button, and Space, that scrolls, would press it.
+function focusRow({rows = [], list, back}) {
+  const at = document.activeElement, lost = at === document.body;
+  if (!lost && ![given, $('view'), $('view').querySelector('h1')].includes(at)) return;
+  if (!typed) return lost ? land() : undefined;
+  const next = [back, ...rows].filter(Boolean).map(buttonOf).find(Boolean), to = next?.closest('.menu:not([open])')?.querySelector('summary') || next || lost && list?.isConnected && list;
+  if (!to) return lost ? land() : undefined;
+  if (to === list) list.tabIndex = -1;
+  to.focus({focusVisible: true});
+  given = to;
+}
 // To the start of the page: its heading. A screen reader (Orca) says nothing when the focus goes from something in #view to #view itself.
 function land() {
   const heading = $('view').querySelector('h1');
@@ -167,10 +186,10 @@ function goTo(heading) {
   (heading.closest('.tool') || heading).scrollIntoView();
 }
 // Between the lists and an album its cover moves, and nothing else.
-async function toPage(from, to) {
+function toPage(from, to) {
   const album = address => address.match(/^#album\/\d+$/)?.[0], id = album(from) || album(to);
   const cover = () => [...document.querySelectorAll(`#view .top>.art, #view a[href="${id}"] .art`)].find(el => !el.closest('[data-away]') && spot(el).bottom > 0 && spot(el).top < innerHeight);
-  try { await go(() => id && !album(from) !== !album(to) && cover(), draw); } finally { release(); }
+  go(() => id && !album(from) !== !album(to) && cover(), draw);
 }
 // Each in a box of its own: a new element beside the albums makes Firefox work out the style of all of them again.
 function makeHost() {
@@ -228,8 +247,9 @@ function comeBack() {
 }
 let sought = '\n\n', wantedCard = ''; // The words of the last draw; the card of Maintenance that a link led to.
 let rows = Infinity; // How many of each list a draw may make: see `firstOf`.
-const showTabs = () => $('view').querySelectorAll('.tabs [aria-current]').forEach(tab => { tab.parentElement.scrollLeft = tab.offsetLeft - tab.parentElement.offsetLeft - 40; });
-export function draw() {
+// No further than it needs: the chosen tab, and a bit of the next one on both sides.
+const showTabs = () => $('view').querySelectorAll('.tabs [aria-current]').forEach(tab => { const row = tab.parentElement, at = tab.offsetLeft - row.offsetLeft; row.scrollLeft = Math.min(at - 40, Math.max(at + tab.offsetWidth + 40 - row.clientWidth, row.scrollLeft)); });
+export function draw(taken = null) {
   if (away) return;
   checkAddress(); // An answer may draw before the browser says that the address is another one.
   if (!state) return drawEmpty();
@@ -237,10 +257,12 @@ export function draw() {
   followRematch();
   const [page, rest] = route(), moved = place !== (location.hash || '#library');
   const inbox = state.setup ? 0 : arrived().length + onTheWay().length + broken().length + importRows().length + stuck().length;
-  const chosenNow = () => $('nav').querySelector('[aria-current]'), section = moved ? spot(chosenNow()) : null;
+  const chosenNow = () => $('nav').querySelector('[aria-current]'), section = moved && !typed ? markOf(chosenNow()) : null;
   if (state.setup) render(nothing, $('nav')); else drawSections(sectionOf(page), {library: state.albums.length, inbox});
-  if (moved && !typed) glide(chosenNow(), section, true);
-  if (!moved && holding()) { late = true; return; }
+  glide(chosenNow(), section);
+  if (!moved && holding()) { late = true; if (taken) owed = {...owed, ...taken}; return; }
+  taken = moved ? null : taken || owed; owed = null;
+  if (moved) given = null;
   if (moved) {
     seen[place] = scrollY;
     $('view').querySelectorAll('.menu[open]').forEach(menu => { menu.open = false; });
@@ -256,10 +278,8 @@ export function draw() {
   sought = words;
   beBrief(rows);
   const content = state.setup ? settingsNow().setup(page === 'settings' && rest) : pages[page](rest), grid = takeAlbums();
-  const chosen = () => $('view').querySelector('nav.tabs [aria-current]'), tab = moved ? chosen() : null, group = tab?.parentElement.ariaLabel, was = spot(tab);
-  const movesOf = box => [...box.querySelectorAll('[data-moves]')].map(el => el.dataset.moves);
-  const before = taken && !moved ? measure(() => [host], movesOf(host), 200) : measure(groupsShown, moved && deeper ? [] : orderShown()); // The next row comes from below the screen.
-  taken = false;
+  const chosen = () => $('view').querySelector('nav.tabs [aria-current]'), tab = moved ? chosen() : null, group = tab?.parentElement.ariaLabel, was = markOf(tab), scrolled = tab?.parentElement.scrollLeft;
+  const before = taken && !groupsShown().length ? measure(() => [host], null, innerHeight, '.lit>:not(.section),.section>*') : measure(groupsShown, moved && deeper ? [] : orderShown()); // All that is below the row, also what comes from below the screen.
   keepFocus(() => {
     const whole = moved || !shown;
     const many = moved && host?.isConnected ? host.querySelectorAll('.item,tr') : [];
@@ -275,9 +295,12 @@ export function draw() {
     render(grid?.songs ?? nothing, below);
     shown = content;
     for (const [id, value] of Object.entries(form)) { const input = $(id); if (input?.type === 'checkbox') input.checked = value; else if (input && input.value !== value) input.value = value; }
+    const same = tab && chosen()?.parentElement.ariaLabel === group;
+    if (same) chosen().parentElement.scrollLeft = scrolled; // The row may be another element.
     if (whole) showTabs();
-    if (was && !typed && chosen()?.parentElement.ariaLabel === group) glide(chosen(), was);
-  });
+    if (same && !typed) glide(chosen(), was);
+  }, taken);
+  if (taken?.rows || taken?.back) focusRow(taken);
   retitle($('view').querySelector('h1')?.textContent); // A name may come later.
   const bar = page === 'settings' || state.setup ? $('view').querySelector('.save.unsaved') : null;
   if (bar !== saving) { if (saving) sizes.unobserve(saving); saving = bar; if (bar) sizes.observe(bar); measureBars(); }
@@ -298,11 +321,11 @@ export function draw() {
 const sign = el => el.id || JSON.stringify([el.dataset, el.getAttribute('href')]);
 const twin = (tag, signed) => [...document.querySelectorAll(tag)].find(el => sign(el) === signed);
 // An element that moves loses the focus: give it back.
-function keepFocus(change) {
+function keepFocus(change, taken) {
   const old = document.activeElement, at = old?.selectionStart;
   change();
   if (!old || old === document.body || old === document.activeElement) return;
-  if (!old.isConnected) return land(); // It is gone: go on from the page, not from its start.
+  if (!old.isConnected) return taken?.rows || taken?.back ? undefined : land(); // It is gone: go on from the page, not from its start.
   old.focus({preventScroll: true});
   if (at != null && old.setSelectionRange) try { old.setSelectionRange(at, at); } catch {} // Not every input has a caret.
 }
@@ -401,8 +424,8 @@ async function takeCover(choice) {
 }
 
 // ---- Talking to the server
-// Errors and those with "Undo" stay. Up to 3 are shown, the newest at the bottom: a 4th takes the place of the oldest "Undo". Errors are not lost: the oldest waits until another one is closed.
-// A short one shows below them until the next short one, or for a while. Over a dialog nobody can use them, so all wait.
+// Errors and those with "Undo" stay. Up to 3 are shown, the newest at the top, so that no other one moves when it comes: a 4th takes the place of the oldest "Undo". Errors are not lost: the oldest waits until another one is closed.
+// A short one shows above them until the next short one, or for a while. Over a dialog nobody can use them, so all wait.
 let notes = [], hush, numbered = 0;
 const stays = one => one.bad || !!one.undo;
 export function say(message, undo, bad = false) {
@@ -418,26 +441,27 @@ function showNotes() {
   const box = $('notice'), news = document.querySelectorAll('dialog[open]').length ? [] : notes.filter(one => !one.told);
   for (const [id, some] of [['alarm', news.filter(one => one.bad)], ['live', news.filter(one => !one.bad)]]) if (some.length) { $(id).textContent = ''; $(id).textContent = some.map(one => one.message).join('. '); }
   for (const one of news) one.told = true;
-  const lasting = notes.filter(one => one.told && stays(one)), under = lasting.splice(0, lasting.length - 3), all = [...lasting, ...notes.filter(one => one.told && !stays(one))];
+  const lasting = notes.filter(one => one.told && stays(one)), under = lasting.splice(0, lasting.length - 3), all = [...lasting, ...notes.filter(one => one.told && !stays(one))].reverse();
   if (!all.length) return box.hidePopover();
-  keepFocus(() => render(html`${under.length ? html`<p class="muted">${`${plural(under.length, 'earlier error')}. Close one of these to see ${under.length === 1 ? 'it' : 'them'}.`}</p>` : nothing}${kept(all.map(({id, message, undo, bad}) => keyed(id, html`<div class="telling ${undo ? 'undoable' : ''}"><div>${icon(bad ? 'alert' : 'done')}<span class="${bad ? 'bad' : ''}">${message}</span></div>
+  const draw = () => keepFocus(() => render(html`${under.length ? html`<p class="muted">${`${plural(under.length, 'earlier error')}. Close one of these to see ${under.length === 1 ? 'it' : 'them'}.`}</p>` : nothing}${kept(all.map(({id, message, undo, bad}) => keyed(id, html`<div class="telling ${undo ? 'undoable' : ''}"><div>${icon(bad ? 'alert' : 'done')}<span class="${bad ? 'bad' : ''}">${message}</span></div>
     ${bad || undo ? html`<div class="actions">${undo ? button('Undo', 'outline', {'data-undo': id}, {name: message}) : nothing}${button('Close', 'ghost', {'data-hush': id}, {name: message})}</div>` : nothing}</div>`)))}`, box));
+  const fell = box.matches(':popover-open:not([data-long])') ? closeGap(box.children, draw) : draw(); // One that scrolls stands still.
   if (news.length) {
     const at = document.activeElement;
     if (!box.contains(at)) { box.hidePopover(); box.showPopover({source: at === document.body ? undefined : at}); } // The next Tab goes from there into the message.
-    box.scrollTop = box.scrollHeight;
-    move(box.children[all.indexOf(news.at(-1)) + !!under.length], [{opacity: 0, transform: 'translateY(8px)'}, {opacity: 1, transform: 'none'}], 180);
+    measureBars(); box.scrollTop = 0;
+    move(box.children[all.indexOf(news.at(-1)) + !!under.length], [{opacity: fell ? 1 : .4, transform: 'translateY(8px)'}, {opacity: 1, transform: 'none'}], 140); // It can be read at once: where others go away from below it, they do not shine through.
     // What was pressed is gone: Undo would be far away for the keyboard.
     if (news.at(-1).undo && typed && [document.body, $('view'), $('view').querySelector('h1')].includes(document.activeElement)) box.querySelector(`[data-undo="${news.at(-1).id}"]`).focus();
   }
   quiet();
 }
-// The focus goes on to the next message, or to the page.
+// The focus goes on to the next message, or to the page: where it was after a row went.
 function closeNote(note) {
   const box = $('notice'), had = box.contains(document.activeElement);
   notes = notes.filter(one => one !== note);
   showNotes();
-  if (had && !notes.some(one => one.told)) land(); else if (had && !box.contains(document.activeElement)) [...box.querySelectorAll('button')].at(-1)?.focus();
+  if (had && !notes.some(one => one.told)) typed && given?.isConnected ? given.focus() : land(); else if (had && !box.contains(document.activeElement)) box.querySelector('[data-hush]')?.focus();
 }
 const noteOf = id => notes.find(one => one.id === Number(id));
 // A short message leaves after a while, but not while the person is on it.
@@ -458,11 +482,14 @@ const follow = () => { if (job.running && !polling) { polling = true; setTimeout
 const have = () => `number=${job.number ?? -1}&known=${job.end || 0}`;
 export const getJob = () => call(`/api/job?${have()}`);
 // True if it worked. Only the newest answer counts: an older one may arrive after it.
-async function load() {
+let acting = 0; // Changes that groovedex has not taken yet: a list from before them would bring back what the person took off. Another one follows each.
+let brings = null; // What the answer on its way brings, for its draw. A newer one brings it too.
+async function load(taken) {
   const mine = ++loads;
+  if (taken) brings = {...brings, ...taken};
   try {
     const now = await call(`/api/state?${have()}`);
-    if (mine !== loads) return true;
+    if (mine !== loads || acting) return true;
     now.looking ??= []; // An older groovedex does not send them.
     if (state?.setup && !now.setup) { // It has a library now, from here or from a terminal.
       Object.keys(form).filter(name => name.startsWith('set-')).forEach(name => { delete form[name]; edited.delete(name); delete mistakes[name]; });
@@ -476,9 +503,11 @@ async function load() {
     for (const one of Object.values(answers)) one.old = true;
     if (first && !state.setup) loadRecent();
     for (const w of state.waiting) w.folders?.forEach((folder, i) => { const songs = w.parts?.[folder]; names[folder] = songs ? [by(list(songs), w.artist), w.joins ? w.joins.split(' – ').slice(1).join(' – ') : w.album] : [i ? folder.split('/').pop() : by(w.album || w.name, w.artist)]; });
-    takeJob(state.job); draw(); loadDownloads(); follow();
+    taken = brings; brings = null;
+    takeJob(state.job); draw(taken); loadDownloads(); follow();
     return true;
   } catch (error) {
+    if (mine === loads) brings = null;
     if (state || away) fail(`Cannot read the library: ${error.message}`);
     else if (unread !== error.message) { $('alarm').textContent = `The library cannot be read: ${unread = error.message}`; draw(); }
     return false;
@@ -523,8 +552,15 @@ async function look() {
   if (job.running || ++idle >= 6 || downloads.error || Object.values(downloads).some(d => ['active', 'checking'].includes(d.state))) loadDownloads();
 }
 // Something small, that the page shows before groovedex has answered. If it fails, the page gets the truth.
-async function act(path, body) {
-  try { await call(path, body); load(); return true; } catch (error) { await load(); fail(error.message); return false; }
+// `taken`: it takes a row off a list or back, as for `draw()`.
+async function act(path, body, taken) {
+  let problem = '';
+  acting++;
+  try { await call(path, body); } catch (error) { problem = error.message; }
+  acting--;
+  const loaded = load(problem ? taken && {} : taken);
+  if (problem) { await loaded; fail(problem); }
+  return !problem;
 }
 // A task: the buttons turn grey at once.
 async function start(path, body, refused = fail) {
@@ -545,7 +581,7 @@ async function run(body, who = '', refused = fail) {
 async function askFor(requests) {
   const behind = job.running, mine = requests.filter(r => !like(r, job.request) && !queued().some(w => like(w, r))), refused = [];
   if (!mine.length) return refused;
-  set.sending([...sending, ...mine]); drawJob(job); draw();
+  set.sending([...sending, ...mine]); drawJob(job); draw({});
   let problem = '';
   try { for (const r of (await call('/api/queue', {requests: mine})).refused) { problem = r.error; refused.push(r.request); } } catch (error) { problem = error.message; refused.push(...mine); }
   try { takeJob(await getJob()); } catch {} // The next look tells.
@@ -562,11 +598,11 @@ async function stop(request) {
   if (!request || like(request, job.request)) job.stopping = true;
   job.waiting = request ? job.waiting.filter(w => !like(w, request)) : [];
   if (request) job.stuck = stuck().filter(r => !like(r, request));
-  drawJob(job); draw();
+  drawJob(job); draw(request ? rowGone('stop', JSON.stringify(request)) : {});
   act('/api/stop', request ? {request} : {});
 }
-const mark = (path, ok) => { const s = state.suspects.find(s => s.path === path); if (s) s.ok = ok; draw(); };
-async function hide(path, on, off, name) { if (await act(path, on)) say(`${name} is hidden`, () => act(path, off)); }
+const mark = (path, ok, taken) => { const s = state.suspects.find(s => s.path === path); if (s) s.ok = ok; draw(taken); };
+async function hide(path, on, off, name, back) { if (await act(path, on, {})) say(`${name} is hidden`, () => act(path, off, {back})); }
 async function startMatch(folders, artist, album, library = false) {
   form.also = [];
   Object.assign(form, {'match-artist': artist, 'match-album': album, 'match-release': ''});
@@ -593,10 +629,10 @@ async function startImport(folders, more = {}) {
   if (refused.length) { setImport(chosen); draw(); } else if (chosen['dry-run'] && direct) openLog();
 }
 async function loadRecent() { try { set.recent(await call('/api/recent')); } catch { set.recent(recent || []); } draw(); } // Only a shortcut.
-let musics = 0;
-async function loadMusic() {
+let musics = 0, hidings = 0; // `hidings`: as `acting`, for these lists.
+async function loadMusic(taken) {
   const mine = ++musics;
-  try { const now = await call('/api/discover'); if (mine === musics) { set.music(now); draw(); } } catch (error) { if (mine === musics) fail(`Cannot read what is new: ${error.message}`); }
+  try { const now = await call('/api/discover'); if (mine === musics && !hidings) { set.music(now); draw(taken); } } catch (error) { if (mine === musics) fail(`Cannot read what is new: ${error.message}`); }
 }
 // "Look now" and "Find artists": the lists show what is known, also if a service does not answer.
 async function askMusic(path) {
@@ -611,13 +647,15 @@ async function askMusic(path) {
   if (problem) fail(problem); else if (music) $('live').textContent = path === 'new' ? plural(music.releases.length, 'new release') : `${plural(music.artists.length, 'artist')} found`;
 }
 // Also saves an artist for later (kind "saved"): it leaves the suggestions too.
-async function hideMusic(one, off = true) {
+async function hideMusic(one, off = true, taken = {}) {
   const saved = one.kind === 'saved', key = off ? one.kind === 'release' ? 'releases' : 'artists' : saved ? 'saved' : 'hidden';
   music[key] = music[key].filter(x => x.id !== one.id);
-  draw();
+  draw(taken);
   let problem = '';
+  hidings++;
   try { await call('/api/hide-music', {kind: one.kind, id: one.id, hide: off}); } catch (error) { problem = error.message; }
-  await loadMusic();
+  hidings--;
+  await loadMusic({back: off ? null : ['hidemusic', hiding(one.kind, one.id, one.name)]}); // Now it is in its other list, or back.
   if (problem) fail(problem); else if (off || saved) say(`${one.name} is ${!saved ? 'hidden' : off ? 'saved for later' : 'not saved any more'}`, () => hideMusic(one, !off));
 }
 async function loadDiscography(artist, fresh = false) {
@@ -810,14 +848,14 @@ document.addEventListener('click', async event => {
   }
   else if ('retryall' in d) askFor(broken().map(retryOf));
   else if (d.startagain) { const {error, ...request} = JSON.parse(d.startagain); askFor([request]); }
-  else if (d.hide) { takenOff(); delete downloads[d.hide]; state.looking = state.looking.filter(l => l.id !== d.hide); draw(); if (await act('/api/hide-download', {id: d.hide})) say('Removed from the list', () => act('/api/hide-download', {id: d.hide, hide: false})); }
+  else if (d.hide) { delete downloads[d.hide]; state.looking = state.looking.filter(l => l.id !== d.hide); draw(rowGone('hide', d.hide)); if (await act('/api/hide-download', {id: d.hide}, {})) say('Removed from the list', () => act('/api/hide-download', {id: d.hide, hide: false}, {back: ['hide', d.hide]})); }
   else if (d.spectrum) openSpectrum(state.suspects.find(s => s.path === d.spectrum));
   else if ('checkSlskd' in d) hold(b, checkSlskd);
-  else if (d.ok) { $('spectrum').close(); takenOff(); mark(d.ok, true); hide('/api/ok', {path: d.ok, ok: true}, {path: d.ok, ok: false}, `“${state.suspects.find(s => s.path === d.ok)?.title}”`); }
-  else if (d.sound) { const path = `${state.library}/${d.sound}`; takenOff(); state.results.check.warnings = state.results.check.warnings.filter(w => w.kind !== 'sound changed without groovedex' || w.path !== d.sound); draw(); if (await act('/api/ok', {path, ok: true})) say('It is not reported again'); }
-  else if (d.notok) { takenOff(); mark(d.notok, false); act('/api/ok', {path: d.notok, ok: false}); }
-  else if (d.nohires) { takenOff(); state.noHires.push(d.nohires); draw(); hide('/api/no-hires', {name: d.nohires, recorded: true}, {name: d.nohires, recorded: false}, `“${d.nohires}”`); }
-  else if (d.hires) { takenOff(); state.noHires = state.noHires.filter(name => name !== d.hires); draw(); act('/api/no-hires', {name: d.hires, recorded: false}); }
+  else if (d.ok) { $('spectrum').close(); mark(d.ok, true, rowGone('ok', d.ok)); hide('/api/ok', {path: d.ok, ok: true}, {path: d.ok, ok: false}, `“${state.suspects.find(s => s.path === d.ok)?.title}”`, ['ok', d.ok]); }
+  else if (d.sound) { const path = `${state.library}/${d.sound}`; state.results.check.warnings = state.results.check.warnings.filter(w => w.kind !== 'sound changed without groovedex' || w.path !== d.sound); draw(rowGone('sound', d.sound)); if (await act('/api/ok', {path, ok: true}, {})) say('It is not reported again'); }
+  else if (d.notok) { mark(d.notok, false, rowGone('notok', d.notok, ['ok', d.notok])); act('/api/ok', {path: d.notok, ok: false}, {}); }
+  else if (d.nohires) { state.noHires.push(d.nohires); draw(rowGone('nohires', d.nohires)); hide('/api/no-hires', {name: d.nohires, recorded: true}, {name: d.nohires, recorded: false}, `“${d.nohires}”`, ['nohires', d.nohires]); }
+  else if (d.hires) { state.noHires = state.noHires.filter(name => name !== d.hires); draw(rowGone('hires', d.hires, ['nohires', d.hires])); act('/api/no-hires', {name: d.hires, recorded: false}, {}); }
   else if (d.mark) {
     const {song, album, ...value} = JSON.parse(d.mark), of = album ? state.albums.filter(a => a.id === album) : state.albums.filter(a => a.songs.some(s => s.id === song));
     for (const a of of) { a.songs.filter(s => album || s.id === song).forEach(s => Object.assign(s, value)); a.rating = a.songs.every(s => s.rating === a.songs[0].rating) ? a.songs[0].rating : 0; a.favorite = a.songs.every(s => s.favorite); }
@@ -840,20 +878,19 @@ document.addEventListener('click', async event => {
   else if (d.import) startImport(JSON.parse(d.import));
   else if (d.hidefolders) {
     const folders = JSON.parse(d.hidefolders), body = hide => ({folders, hide});
-    takenOff();
-    state.waiting = state.waiting.filter(w => !w.folders?.some(f => folders.includes(f))); draw();
-    if (await act('/api/hide-folders', body(true))) say('Removed from the list', () => act('/api/hide-folders', body(false)));
+    state.waiting = state.waiting.filter(w => !w.folders?.some(f => folders.includes(f))); draw(rowGone('hidefolders', d.hidefolders));
+    if (await act('/api/hide-folders', body(true), {})) say('Removed from the list', () => act('/api/hide-folders', body(false), {back: ['hidefolders', d.hidefolders]}));
   }
-  else if (d.showdownload) { takenOff(); state.hiddenDownloads = state.hiddenDownloads.filter(h => h.id !== d.showdownload); draw(); act('/api/hide-download', {id: d.showdownload, hide: false}); }
+  else if (d.showdownload) { state.hiddenDownloads = state.hiddenDownloads.filter(h => h.id !== d.showdownload); draw(rowGone('showdownload', d.showdownload)); act('/api/hide-download', {id: d.showdownload, hide: false}, {back: ['hide', d.showdownload]}); }
   else if (d.again) {
     const name = d.again.split('/').pop();
     if (await sure(`Import “${name}” again?`, 'If the album is in your library, these files take its place, also if they are worse. The old ones go to Replaced files.', 'Import again') && !(await askFor([{tool: 'import', ...options('import'), folders: [d.again], force: true, title: name, art: `/cover?folder=${encodeURIComponent(d.again)}`}])).length) { setImport({}); draw(); }
   }
-  else if (d.showfolder) { takenOff(); state.hidden = state.hidden.filter(h => h.folder !== d.showfolder); draw(); act('/api/hide-folders', {folders: [d.showfolder], hide: false}); }
+  else if (d.showfolder) { state.hidden = state.hidden.filter(h => h.folder !== d.showfolder); draw(rowGone('showfolder', d.showfolder)); act('/api/hide-folders', {folders: [d.showfolder], hide: false}, {back: ['hidefolders', JSON.stringify([d.showfolder])]}); }
   else if (d.trash) {
     const folders = JSON.parse(d.trash), names = folders.map(f => f.split('/').pop()).join(', '), w = state.waiting.find(w => w.folders?.includes(folders[0])), many = folders.length > 1;
     if (await sure('Delete the files?', `${w ? `${by(w.album || w.name, w.artist)}: ` : ''}${names}. ${many ? 'These folders go' : 'The folder goes'} to the trash of your computer. Your library stays as it is.`, 'Delete the files', 'danger')
-      && (state.waiting = state.waiting.filter(w => !w.folders?.some(f => folders.includes(f))), draw(), await act('/api/trash', {folders}))) { say('Moved to the trash'); if (done) loadImported(); }
+      && (state.waiting = state.waiting.filter(w => !w.folders?.some(f => folders.includes(f))), draw(rowGone('trash', d.trash)), await act('/api/trash', {folders}, {}))) { say('Moved to the trash'); if (done) loadImported(); }
   }
   else if ('matchagain' in d) loadMatches(match.folders, match.library);
   else if (d.asktoo) { form.also = [...(form.also || []), d.asktoo]; loadMatches(match.folders, match.library); }
@@ -891,8 +928,8 @@ document.addEventListener('click', async event => {
     if (a) (d.at ? plays(songs[d.at]) : player?.key === key) ? closePlayer() : play(key, songs, Number(d.at || 0));
   }
   else if (d.askmusic) askMusic(d.askmusic);
-  else if (d.hidemusic) { takenOff(); hideMusic(JSON.parse(d.hidemusic)); }
-  else if (d.showmusic) { takenOff(); hideMusic(JSON.parse(d.showmusic), false); }
+  else if (d.hidemusic) hideMusic(JSON.parse(d.hidemusic), true, rowGone('hidemusic', d.hidemusic));
+  else if (d.showmusic) hideMusic(JSON.parse(d.showmusic), false, rowGone('showmusic', d.showmusic));
   else if (d.getnew) { const r = music.releases.find(r => r.id === d.getnew); askFor([{tool: 'discography', artist: r.artist_id, albums: [r.id], title: by(r.title, r.artist), art: front(r.id)}]); }
   else if ('fresh' in d) { if (!disco.loading) loadDiscography(disco.artist, true); }
   else if ('artistagain' in d) loadDiscography(disco.artist);
@@ -922,7 +959,7 @@ document.addEventListener('click', async event => {
   else if (d.forget) { const [name, about] = KEYS[d.forget]; if (await sure(`Delete the ${name}?`, about, 'Delete', 'danger')) saveSettings({[d.forget]: ''}); }
   else if ('askserver' in d) { if (await run({tool: 'server'})) openLog(); }
 });
-document.addEventListener('keydown', event => { typed = true; const menu = event.key === 'Escape' && document.querySelector('.menu[open]'); if (menu) { menu.open = false; menu.querySelector('summary').focus(); } });
+document.addEventListener('keydown', event => { if (event.repeat && event.key === 'Enter' && event.target.matches('button,summary')) event.preventDefault(); typed = true; const menu = event.key === 'Escape' && document.querySelector('.menu[open]'); if (menu) { menu.open = false; menu.querySelector('summary').focus(); } });
 document.addEventListener('toggle', event => { const id = event.target.dataset?.fold; if (id) unfolded[event.target.open ? 'add' : 'delete'](id); }, true);
 document.addEventListener('submit', async event => {
   event.preventDefault();
@@ -1022,6 +1059,7 @@ document.addEventListener('error', event => {
 }, true);
 document.addEventListener('error', event => { if (event.target.tagName === 'IMG' && event.target.closest('.art')) { lost.add(event.target.getAttribute('src')); event.target.hidden = true; } }, true);
 addEventListener('hashchange', () => { checkAddress(); hideLyrics(); document.querySelectorAll('dialog[open]').forEach(box => leaveBox(box)); toPage(place, location.hash || '#library'); loadDownloads(); });
+history.scrollRestoration = 'manual'; // `draw` does it. The browser would scroll the page that one leaves, just before.
 addEventListener('beforeunload', event => { if (edited.size) event.preventDefault(); });
 addEventListener('focus', () => { unseen = ''; retitle(); if (state && !busy()) load(); });
 document.addEventListener('keydown', event => {
@@ -1039,10 +1077,12 @@ function measureBars() {
   const high = $('side').offsetHeight, root = document.documentElement, tall = high > innerHeight * .4, box = $('notice'), said = box.offsetHeight;
   root.toggleAttribute('data-tall', tall); root.style.setProperty('--below', `${tall ? 0 : high}px`);
   for (const [name, value] of [['--said', said && said + 32], ['--save', saving?.offsetHeight || 0]]) for (const el of [root, $('view'), $('lyrics'), box]) el.style.setProperty(name, `${value}px`); // Not for all below them: thousands of albums would look at it.
+  const end = box.lastElementChild; // Not `scrollHeight`: what moves in would count.
+  box.toggleAttribute('data-long', !!said && end.offsetTop + end.offsetHeight > said + 1);
   const at = document.activeElement;
   if (!said || !at?.matches(':focus-visible') || box.contains(at)) return;
-  const one = spot(at), over = spot(box);
-  if (one.bottom > over.top && one.top < over.bottom && one.right > over.left && one.left < over.right) (lyrics ? $('lyrics') : window).scrollBy(0, one.bottom - over.top + 8);
+  const one = spot(at), over = spot(box), far = farFrom(at); // Where it will be, not where it glides now.
+  if (one.bottom - far > over.top && one.top - far < over.bottom && one.right > over.left && one.left < over.right) (lyrics ? $('lyrics') : window).scrollBy(0, one.bottom - far - over.top + 8);
 }
 const sizes = new ResizeObserver(measureBars);
 for (const id of ['side', 'notice']) sizes.observe($(id));

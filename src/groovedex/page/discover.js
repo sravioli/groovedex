@@ -49,18 +49,18 @@ function discography(d, tab) {
     }
     const can = get && !onItsWay(g.id), on = picked.has(g.id), now = requested(g.id) || underWay(g.id), bad = !requested(g.id) && failed(downloads[g.id]);
     const words = [year, on ? 'Selected' : now || MARKS[g.mark]].filter(Boolean).join(' · ');
-    return keyed(g.id, html`<div class="release-card"><button type="button" class="album" data-choose="${g.id}" aria-pressed="${can ? String(on) : nothing}" ?disabled=${live(!can)}>${art(front(g.id))}<i class="tick">${icon('check')}</i><span><b>${g.title}</b>${!on && bad ? warning(words) : html`<span class="${!on && !now && g.mark === 'incomplete' ? 'warn' : 'muted'}">${words}</span>`}</span></button>${songs(g)}</div>`);
+    return keyed(g.id, html`<div class="release-card"><button type="button" class="album" data-choose="${g.id}" aria-pressed="${can ? String(on) : nothing}" ?disabled=${live(!can)}>${art(front(g.id))}<i class="tick">${icon('check')}</i><span><b>${g.title}</b>${!on && bad ? warning(words, 'failed') : html`<span class="${!on && !now && g.mark === 'incomplete' ? 'warn' : 'muted'}">${words}</span>`}</span></button>${songs(g)}</div>`);
   };
   const shown = form.which === 'lacking' ? some.filter(g => g.mark !== 'have') : some;
   const actions = get && kind ? html`${lacking.length ? button(every ? 'Select none' : lacking.length === 1 ? 'Select the one you lack' : `Select all ${lacking.length} you lack`, 'outline', {'data-selectall': kind}) : nothing}${button(chosen.length ? `Download ${plural(chosen.length, word)}` : `Choose ${word}s to download`, 'primary', {'data-getmany': true}, {off: !chosen.length})}` : nothing;
-  return html`${artistHead(d, actions, chosen.length > 0)}${d.error ? html`<p class="bad">${d.error}</p><div class="actions">${button('Try again', 'outline', {'data-fresh': true})}</div>` : nothing}
+  return html`${artistHead(d, actions, chosen.length > 0)}${d.error ? html`<p class="bad">${icon('alert')}${d.error}</p><div class="actions">${button('Try again', 'outline', {'data-fresh': true})}</div>` : nothing}
     ${kind ? html`<div class="bar">${tabs('Kinds of releases', kinds.map(name => [name, `#discover/${d.artist.id}/${name}`, name, d.groups.filter(g => g.kind === name).length]), kind)}<select class="select" id="which" aria-label="Which ones"><option value="all">All</option><option value="lacking">Not in library</option></select></div>
       ${shown.length ? html`<div class="covers">${kept(shown.map(card))}</div>` : html`<p class="muted">You have all of these.</p>`}` : html`<p class="muted">MusicBrainz lists no releases of this artist.</p>`}`;
 }
 
 const listenTo = (artist, name) => button(player?.key === `artist ${artist.id}` ? 'Stop' : 'Listen', 'outline', {'data-listen': artist.id, 'aria-busy': awaited(`artist ${artist.id}`) && 'true'}, {name});
 const showAlbums = (id, name, variant = 'outline') => button('Show albums', variant, {'data-artist': id}, {name});
-const hiding = (kind, id, name) => JSON.stringify({kind, id, name});
+export const hiding = (kind, id, name) => JSON.stringify({kind, id, name});
 // Before a search: what is new from the artists of the library, and who fits them.
 function forYou() {
   if (!music) return LOADING;
@@ -68,7 +68,7 @@ function forYou() {
   const part = (title, about, action, rows) => html`<section class="section"><div class="title"><h2>${title}</h2><span class="muted">${about}</span>${action}</div>${rows}</section>`;
   const news = music.releases.map(r => {
     const bad = !requested(r.id) && failed(downloads[r.id]), now = requested(r.id) || underWay(r.id), facts = [r.artist, upper(NOUNS[r.kind]), dated(r.date), r.announced ? 'Not out yet' : bad ? '' : now || (r.mark ? 'Incomplete in library' : '')];
-    return item({key: r.id, src: front(r.id), title: r.title, status: html`${facts.filter(Boolean).join(' · ')}${bad ? html`<br>${warning(now)}` : nothing}`, name: by(r.title, r.artist), actions: name => [hasKey() && !r.announced && (bad || !now) ? button(bad ? 'Try again' : 'Download', music.releases.length > 1 ? 'outline' : 'primary', {'data-getnew': r.id}, {name}) : '',
+    return item({key: r.id, src: front(r.id), title: r.title, status: html`${facts.filter(Boolean).join(' · ')}${bad ? html`<br>${warning(now, 'failed')}` : nothing}`, name: by(r.title, r.artist), actions: name => [hasKey() && !r.announced && (bad || !now) ? button(bad ? 'Try again' : 'Download', music.releases.length > 1 ? 'outline' : 'primary', {'data-getnew': r.id}, {name}) : '',
       showAlbums(r.artist_id, name), button('Hide', 'ghost', {'data-hidemusic': hiding('release', r.id, by(r.title, r.artist))}, {name})]});
   });
   const alike = music.artists.map(a => item({key: a.id, src: '#person', title: a.name, status: [`You have ${list(a.because)}`, a.about].filter(Boolean).join(' · '), actions: name => [listenTo(a, name), showAlbums(a.id, name),
@@ -90,7 +90,7 @@ function lackingAlbums() {
   const r = state.results?.lacking, running = job.running && job.title === 'lacking', rows = (r?.albums || []).filter(g => !albumOf(g.artist, g.title)), words = asTyped(form.lack).trim();
   const [some] = fitting(words, fits => [rows.filter(g => fits(g.artist, g.title))]);
   const row = g => { const bad = !requested(g.id) && failed(downloads[g.id]), now = requested(g.id) || underWay(g.id), facts = [upper(NOUNS[g.kind]), g.date.slice(0, 4), bad ? '' : now].filter(Boolean).join(' · ');
-    return item({key: g.id, src: front(g.id), title: g.title, status: html`${facts}${bad ? html`<br>${warning(now)}` : nothing}`, name: by(g.title, g.artist), actions: name => [
+    return item({key: g.id, src: front(g.id), title: g.title, status: html`${facts}${bad ? html`<br>${warning(now, 'failed')}` : nothing}`, name: by(g.title, g.artist), actions: name => [
       hasKey() && (bad || !now) ? ask({tool: 'discography', artist: g.artist_id, albums: [g.id], title: by(g.title, g.artist), art: front(g.id)}, bad ? 'Try again' : 'Download', 'outline', name) : '']}); };
   const found = () => html`<div class="bar">${finder('lack', 'Search albums you lack')}<p class="muted">${`${moment(r.when)} · ${plural(rows.length, 'release')}`}</p></div>
     ${!some.length ? empty('search', `Nothing fits “${words}”`, 'Check the spelling, or search for the artist at the top.', button('Clear the search', 'outline', {'data-clear': 'lack'}))

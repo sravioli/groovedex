@@ -99,7 +99,7 @@ export const progress = d => ({
   failed: () => `The download failed.${again(d)}`,
   done: () => 'Downloaded, look in the Inbox'})[d.state]();
 export const titles = row => row.songs.length ? row.songs.map(s => s.title + (downloads[s.id] ? ` (${progress(downloads[s.id]).toLowerCase()})` : '')).join(', ')
-  : `Track ${row.holes.join(', ')}. A search finds the titles. It leaves out live songs, and those you have on another album.`;
+  : `${row.holes.length === 1 ? 'Track' : 'Tracks'} ${row.holes.join(', ')}. A search finds the titles. It leaves out live songs, and those you have on another album.`;
 const songBy = id => state.suspects.find(s => s.id === id) || state.wanted.find(s => s.id === id);
 // The automatic import: when it takes a folder, as the lists say it.
 const hour = seconds => new Date(seconds * 1000).toLocaleTimeString('en-GB', {hour: '2-digit', minute: '2-digit'});
@@ -119,7 +119,7 @@ export function shownDownload(id, d) {
 export const broken = () => downloads.error ? [] : Object.entries(downloads).filter(([, d]) => failed(d));
 export const retryOf = ([id, d]) => { const {title, art} = shownDownload(id, d); return {...(d.songs ? {tool: 'repair', albums: [id]} : {tool: 'download', songs: [id]}), title, art}; };
 // The folders to import. groovedex says which ones are ready; those just asked for are not.
-export const arrived = () => state.waiting.filter(w => w.ready && !sending.some(r => r.folders?.some(folder => w.folders.includes(folder))));
+export const arrived = () => { const asked = new Set([job.running && job.request, ...queued()].flatMap(r => r?.folders || [])); return state.waiting.filter(w => w.ready && !w.folders.some(folder => asked.has(folder))); };
 export const hurt = w => w.damaged?.length > 0; // It has damaged songs.
 export const ready = () => arrived().filter(w => !w.skipped && !hurt(w));
 // The import that runs: a bar for each album. The steps take turns, so the bar counts steps, not seconds.

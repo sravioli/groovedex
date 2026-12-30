@@ -20,7 +20,7 @@ function yours() {
   const row = ({name, kind, rule, songs}) => item({key: name, src: kind === 'rule' || kind === 'smart' ? '#smart' : '#playlists', title: name, status: [rule || MADE_BY[kind], plural(songs, 'song')].filter(Boolean).join(' · '), actions: of => [
     rule ? button('Show songs', 'outline', {'data-search': rule}, {name: of}) : '',
     songs ? button(player?.key === `playlist ${name}` ? 'Stop' : 'Play', 'outline', {'data-hearplaylist': name, 'aria-busy': awaited(`playlist ${name}`) && 'true'}, {name: of}) : '']});
-  return section('Your playlists', 'Files in your library folder: delete one there to end it. A search in Library can become a playlist too.', [...firstOf(id, all, 10).map(row), ...(all.length > 10 ? [rest(id, all, 10)] : [])]);
+  return section('Your playlists', 'Files in your library folder: delete one there to end it. A search in Library can become a playlist too', [...firstOf(id, all, 10).map(row), ...(all.length > 10 ? [rest(id, all, 10)] : [])]);
 }
 
 function playlistTools() {
@@ -61,10 +61,10 @@ function songLists(name, missing, found) {
     return a ? item({key: s.id, href: `#album/${a.id}`, src: cover(a), title: song.title, status: about(a, song), actions: row => [hear(songsIn(a)[i], row), more(row)], name: by(song.title, song.artist || a.artist)}) : item({key: s.id, src: '#note', title: s.title, status: 'No longer in your library'});
   };
   return html`${toLists([['Not in your library', lacks.length], ['Similar title', close.length], ['In your library', sure.length]])}${lacks.length ? noKey() : nothing}
-    ${section('Not in your library', plural(lacks.length, 'song'), begin(`lacks ${name}`, lacks, s => item({key: s.id, src: '#note', title: by(s.title, s.artist), status: !downloads[s.id] ? s.album : failed(downloads[s.id]) ? warning(progress(downloads[s.id])) : progress(downloads[s.id]), actions: row => [searchFor(s.search, row), get && !coming(s) ? wantIt([s], by(s.title, s.artist), 'Download', row) : '']})),
+    ${section('Not in your library', plural(lacks.length, 'song'), begin(`lacks ${name}`, lacks, s => item({key: s.id, src: '#note', title: by(s.title, s.artist), status: !downloads[s.id] ? s.album : failed(downloads[s.id]) ? warning(progress(downloads[s.id]), 'failed') : progress(downloads[s.id]), actions: row => [searchFor(s.search, row), get && !coming(s) ? wantIt([s], by(s.title, s.artist), 'Download', row) : '']})),
       get && left.length > 1 ? wantIt(left, `${plural(left.length, 'song')} of ${name}`, `Download all ${left.length}`, '', left.length) : '')}
-    ${section('Similar title', `${plural(close.length, 'song')}. Listen to check that it is the right one.`, begin(`close ${name}`, close, s => have(s, a => `${by(a.album, a.artist)} · the playlist has “${s.title}” by ${s.artist}`, row => get && !coming(s) ? wantIt([s], by(s.title, s.artist), 'Download the right one', row) : '')))}
-    ${section('In your library', plural(sure.length, 'song'), begin(`have ${name}`, sure, s => have(s, (a, song) => html`${`${by(a.album, a.artist)} · ${song.quality}${song.notes.length ? ' · ' : ''}`}${song.notes.length ? html`<span class="warn">Suspect</span>` : nothing}`)))}`;
+    ${section('Similar title', `${plural(close.length, 'song')}. Listen to check that it is the right one`, begin(`close ${name}`, close, s => have(s, a => `${by(a.album, a.artist)} · the playlist has “${s.title}” by ${s.artist}`, row => get && !coming(s) ? wantIt([s], by(s.title, s.artist), 'Download the right one', row) : '')))}
+    ${section('In your library', plural(sure.length, 'song'), begin(`have ${name}`, sure, s => have(s, (a, song) => html`${`${by(a.album, a.artist)} · ${song.quality}${song.notes.length ? ' · ' : ''}`}${song.notes.length ? warning('Suspect') : nothing}`)))}`;
 }
 
 function fromConcert() {

@@ -42,7 +42,7 @@ const lookingRows = fits => {
 export function inboxPage(tab = '') {
   const all = arrived(), coming = onTheWay(), bad = broken(), now = importRows(), halted = stuck().map(r => item({src: r.art || '', title: r.title || 'Task', status: html`${icon('failed')}${r.error}`, actions: name => [...unqueue(r)(name), button('Try again', 'outline', {'data-startagain': JSON.stringify(r)}, {name})], tone: 'warn'}));
   const page = content => html`${head('Inbox', 'New music on its way into your library', tabs('Inbox', [['', '#inbox', 'Now', all.length + coming.length + bad.length + now.length + halted.length], ['replaced', '#inbox/replaced', 'Replaced files', state.replaced.length],
-    ...(state.imports.length ? [['automatic', '#inbox/automatic', 'Past imports', state.imports.length]] : []), ['folders', '#inbox/folders', 'Other folders']], tab))}${content}`;
+    ...(state.imports.length || tab === 'automatic' ? [['automatic', '#inbox/automatic', 'Past imports', state.imports.length]] : []), ['folders', '#inbox/folders', 'Other folders']], tab))}${content}`;
   if (tab === 'automatic') return page(imports());
   if (tab === 'folders') return page(otherFolders());
   if (tab === 'replaced') return page(html`${waitNote()}${replaced()}`);
@@ -50,8 +50,8 @@ export function inboxPage(tab = '') {
   const problem = html`${gone.length ? note(gone.length === 1 ? 'A source folder is not there' : `${gone.length} source folders are not there`, `${gone.join(', ')}. Connect the disk, or change the folder in Settings.`, settings()) : nothing}
     ${downloads.error ? note('slskd does not answer', downloads.error, settings('#settings/services')) : nothing}
     ${state.automatic ? html`<p class="muted">${`Automatic import is on. ${state.automatic.last ? `Last look ${ago(state.automatic.last)}. ` : ''}`}<a class="inline" href="#settings">Change in Settings</a></p>` : nothing}`;
-  const taken = state.hiddenDownloads || [], hidden = fits => [section('Hidden by you', 'Not offered for import. The files are still there.', begin('hidden folders', state.hidden.filter(h => fits(h.name)), h => item({key: h.folder, src: coverOf(h.folder), title: h.name, status: h.folder.slice(0, -h.name.length - 1), actions: name => [button('Show again', 'outline', {'data-showfolder': h.folder}, {name})]}))),
-    section('Downloads that you took off the list', 'groovedex does not look for these', begin('hidden downloads', taken.filter(h => fits(h.title, h.artist)), h => item({key: h.id, src: null, title: by(h.title, h.artist), status: h.id.includes(' / ') ? 'Song' : 'Album', actions: name => [button('Show again', 'outline', {'data-showdownload': h.id}, {name})]})))];
+  const taken = state.hiddenDownloads || [], hidden = fits => [section('Hidden by you', 'Not offered for import. The files are still there', begin('hidden folders', state.hidden.filter(h => fits(h.name)), h => item({key: `hidden ${h.folder}`, src: coverOf(h.folder), title: h.name, status: h.folder.slice(0, -h.name.length - 1), actions: name => [button('Show again', 'outline', {'data-showfolder': h.folder}, {name})]}))),
+    section('Downloads that you took off the list', 'groovedex does not look for these', begin('hidden downloads', taken.filter(h => fits(h.title, h.artist)), h => item({key: `hidden ${h.id}`, src: null, title: by(h.title, h.artist), status: h.id.includes(' / ') ? 'Song' : 'Album', actions: name => [button('Show again', 'outline', {'data-showdownload': h.id}, {name})]})))];
   const refresh = variant => button('Look for new folders', variant, {'data-refresh': true});
   if (!all.length && !coming.length && !bad.length && !now.length && !halted.length && !state.looking.length) return page(html`${problem}${state.sources.length
     ? html`${empty('inbox', 'Everything is imported', 'New downloads and new folders in your source folders show up here.', [refresh('outline'), link('Find an artist', '#discover')])}${hidden(() => true)}`
@@ -105,7 +105,7 @@ function replaced() {
   const more = (files, what, name, rows = []) => menu(dots, [...rows, entry('Delete for good', {'data-tone': 'danger', 'data-delete': paths(files), 'data-what': what}, {alone: true, name})], {side: 'end-side', name});
   if (!all.length) return empty('inbox', 'No replaced files', 'When a better copy replaces a song, or you remove an album, the old files show up here.');
   const [shown] = fitting(words, fits => [all.filter(r => fits(r.album, r.artist, ...r.files.map(f => f.title)))]);
-  return html`<div class="bar">${finder('find-inbox', 'Search the replaced files')}</div>${!shown.length ? nothingFits(form['find-inbox'].trim(), 'find-inbox') : section('Replaced files', `${plural(shown.length, 'album')}, ${size(shown.reduce((n, r) => n + r.size, 0))}. Nothing is deleted until you say so.`, begin('replaced', shown, r => {
+  return html`<div class="bar">${finder('find-inbox', 'Search the replaced files')}</div>${!shown.length ? nothingFits(form['find-inbox'].trim(), 'find-inbox') : section('Replaced files', `${plural(shown.length, 'album')}, ${size(shown.reduce((n, r) => n + r.size, 0))}. Nothing is deleted until you say so`, begin('replaced', shown, r => {
     const open = unfolded.has(r.folder), of = albumOf(r.artist, r.album), several = r.files.length > 1, name = by(r.album, r.artist);
     return keyed(r.folder, html`<div class="item open">${art(of ? cover(of) : '')}<div class="text"><b>${name}</b><span class="muted">${[plural(r.files.length, 'old file'), several ? '' : against(r.files[0]), size(r.size), day(r.when)].filter(Boolean).join(' · ')}</span></div>
       <div class="actions">${several ? button(open ? 'Hide songs' : 'Show songs', 'ghost', {'data-unfold': r.folder, 'aria-expanded': String(open)}, {name}) : hearOld(r.files[0], r, name)}${several ? button(`Restore all ${r.files.length}`, 'outline', restore(r.files), {off: busy(), name}) : nothing}${more(r.files, `${plural(r.files.length, 'old file')} of ${r.album}`, name, several ? [] : [giveBack(r.files, name), html`<hr>`])}</div>
@@ -125,7 +125,8 @@ function otherFolders() {
 }
 
 function imports() {
-  return section('Past imports', 'Newest first. Those that you started here stay until groovedex stops.', state.imports.map(r => {
+  if (!state.imports.length) return empty('inbox', 'No past imports', 'Each import shows up here with what it added.', link('Import another folder', '#inbox/folders'));
+  return section('Past imports', 'Newest first. Those that you started here stay until groovedex stops', state.imports.map(r => {
     const open = r.waiting.map(folder => state.waiting.find(w => w.folders?.includes(folder))).filter(Boolean), n = r.waiting.length;
     const about = [r.here ? '' : 'Automatic', r.added.length ? `${plural(r.added.length, 'album')} added: ${few(r.added)}` : 'Nothing added', n ? `${n} ${open.length ? n === 1 ? 'needs' : 'need' : 'needed'} your choice` : '', r.videos ? `${plural(r.videos, 'video')} left out` : ''].filter(Boolean).join(' · ');
     return item({key: r.when, src: r.failed ? '#alert' : n && open.length ? '#question' : '#done', title: moment(r.when), status: html`${r.failed ? html`<span class="warn">Finished with problems</span> · ` : nothing}${about}`, actions: name => [r.log ? button('Show log', r.failed ? 'outline' : 'ghost', {'data-autolog': r.log}, {name}) : '',

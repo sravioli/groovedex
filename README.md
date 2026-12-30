@@ -65,7 +65,8 @@ the page shows a setup screen.
 
 ## The page
 
-Each button on the page runs a command that you can also type. Only your computer can open the page.
+The buttons on the page run commands that you can also type. Only your computer can open the page. It works with the
+keyboard alone, and Settings has choices for the theme, the contrast, the movement and the text size.
 
 <table>
   <tr>
@@ -84,7 +85,7 @@ Each button on the page runs a command that you can also type. Only your compute
   </tr>
 </table>
 
-[docs/page.md](docs/page.md) describes each section.
+[docs/page.md](docs/page.md) describes each section, the player and the accessibility.
 
 ## Documentation
 
@@ -99,7 +100,7 @@ Each button on the page runs a command that you can also type. Only your compute
 | [Playlists](docs/playlists.md)         | Playlists from Spotify and ListenBrainz, and smart playlists            |
 | [Phone](docs/phone.md)                 | A smaller copy of the library for your phone                            |
 | [Other services](docs/services.md)     | Music servers and other programs, and what groovedex sends to them      |
-| [The page](docs/page.md)               | The sections of the page                                                |
+| [The page](docs/page.md)               | The sections of the page, the player, and accessibility                 |
 
 ## Contributing
 

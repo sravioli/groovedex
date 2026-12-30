@@ -31,7 +31,7 @@ can be put back.
 
 - The page runs in a browser on the same computer as the library. No other computer can open it.
 - Tasks can take minutes or hours. The page can be closed meanwhile, and says what is going on when it is opened again.
-- Each button runs a command that a person can also type.
+- Each button that changes the library runs a command that a person can also type.
 
 ## Capabilities and Constraints
 
@@ -51,8 +51,8 @@ can be put back.
 
 ## Evidence on Hand
 
-- Pictures of each section in light and dark: `.github/assets/`.
-- What the page does: `docs/page.md`.
+- Pictures of Library, an album, the Inbox and the lyrics, in light and dark: `.github/assets/`.
+- What the page does: `docs/page.md`. How it looks, moves and speaks: `DESIGN.md`.
 - There are no user studies, testimonials or usage numbers. Do not make them up.
 
 ## Product Principles
@@ -69,5 +69,5 @@ Everyone must be able to use groovedex. This is a requirement of the maintainer,
 
 - The standard is WCAG 2.2: all of level A and AA, and AAA wherever it can be met.
 - The page follows the settings of the computer for theme, contrast, forced colors, motion and text size, and offers its own
-  options for them.
+  options for all of them but forced colors.
 - The rules, and what is not met yet, are in `UI.md` under "Everyone can use it".

@@ -9,7 +9,7 @@ const COVERS = {filesystem: 'A file beside the songs', coverart: 'Cover Art Arch
 // The number of a song in a table: over it, a button that plays the album from there.
 export const hearFrom = (a, song, at, number) => html`<button type="button" class="number" data-playalbum="${a.id}" data-at="${at}" ?data-plays=${plays(song)} aria-label="${`${plays(song) ? 'Stop' : 'Play'}${number ? ` ${number}` : ''}: ${song.title}`}"><span>${plays(song) ? html`<span class="bars"><i></i><i></i><i></i></span>` : number}</span>${icon(plays(song) ? 'stop' : 'play')}</button>`;
 // Stars and the heart of a song or an album: one menu, so a row stays narrow.
-const marksOf = (x, what, name) => menu(html`${x.rating || !x.favorite ? icon('star', x.rating) : nothing}<span aria-hidden="true">${x.rating || ''}</span>${x.favorite ? icon('heart', true) : nothing}<span class="sr-only">${`${x.rating ? plural(x.rating, 'star') : 'No stars'}${x.favorite ? ', favorite' : ''}`}</span>`,
+const marksOf = (x, what, name) => menu(html`${x.rating || !x.favorite ? icon('star', x.rating) : nothing}${x.rating ? html`<span aria-hidden="true">${x.rating}</span>` : nothing}${x.favorite ? icon('heart', true) : nothing}<span class="sr-only">${`${x.rating ? plural(x.rating, 'star') : 'No stars'}${x.favorite ? ', favorite' : ''}`}</span>`,
   [...[5, 4, 3, 2, 1, 0].filter(n => n !== x.rating).map(n => [n ? plural(n, 'star') : 'No stars', {rating: n}]), [x.favorite ? 'Not a favorite' : 'Favorite', {favorite: !x.favorite}]]
     .map(([label, value]) => entry(label, {'data-mark': JSON.stringify({[what]: x.id, ...value})}, {alone: true, name})), {side: 'end-side marks', arrow: false, name});
 // Who made the album. A name shows all songs of that person.
@@ -76,5 +76,5 @@ function aboutOf(a, known) {
   links.length ? html`<div><dt>Links</dt>${links.map(({name, url}) => html`<dd><a class="inline" target="_blank" rel="noreferrer" href="${url}">${name}</a></dd>`)}</div>` : nothing)}
     ${part('Your copy', [['Added', a.added ? day(a.added) : ''], ['Played', a.plays === null ? '' : a.plays ? plural(a.plays, 'time') : 'Never'], ['Folder', a.folder.startsWith(`${state.library}/`) ? a.folder.slice(state.library.length + 1) : a.folder], ['Imported from', more.sources?.join(', ')],
     ['Cover from', COVERS[more.art_source] || more.art_source], ['Files that came along', more.extras?.join(', ')]])}
-    ${more.credits?.length ? html`<h2>Credits</h2><dl>${creditRows(a, more.credits)}</dl>` : nothing}${known?.error ? html`<p class="bad">${known.error}</p>` : nothing}</aside>`;
+    ${more.credits?.length ? html`<h2>Credits</h2><dl>${creditRows(a, more.credits)}</dl>` : nothing}${known?.error ? html`<p class="bad">${icon('alert')}${known.error}</p>` : nothing}</aside>`;
 }

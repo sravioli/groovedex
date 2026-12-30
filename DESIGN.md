@@ -229,9 +229,9 @@ Movement shows what changed: where something came from, or where it went.
 | What                                        | How long      |
 | ------------------------------------------- | ------------- |
 | Under the pointer, small fades              | 120 to 160 ms |
-| Tabs, rows that close, dialogs, the player  | 120 to 200 ms |
+| Tabs, dialogs, the player, notices          | 120 to 200 ms |
 | A switch, fields that come in, "Save"       | 160 to 180 ms |
-| What glides to a new place                  | 250 ms spring |
+| What glides to a new place, or closes a gap | 250 ms spring |
 | A cover that opens its album                | 260 ms        |
 | Progress bars                               | 400 ms        |
 | Endless: the bars of the song, the spinners | While it runs |
