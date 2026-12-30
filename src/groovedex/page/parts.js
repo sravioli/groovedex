@@ -9,7 +9,7 @@ const ACTIONS = [[/^(Play|Listen)\b/, 'play'], [/^Stop looking/, 'hide'], [/^Sto
   [/^(Look for new folders|Look now|Ask again|Check again|Check slskd|Search again)/, 'refresh'], [/^(Looking|Asking|Searching)\b/, 'running'], [/^Queued/, 'queued'], [/^Choose a match/, 'choose'], [/^Copy\b/, 'copy'], [/^Delete\b/, 'trash'], [/^Remove\b/, 'remove'],
   [/^Show again/, 'show'], [/^Hide$/, 'hide'], [/^Save for later/, 'later'], [/^(Undo|Discard)/, 'undo'], [/^Find missing songs/, 'gaps'], [/in Discover$/, 'discover'], [/^Wrong match/, 'disc'], [/^Get tags/, 'tags'],
   [/^Edit$/, 'edit'], [/^Change cover/, 'image'], [/^Show all tags/, 'table'], [/^Show back cover/, 'booklet'], [/^Open in player/, 'player'], [/^Shuffle/, 'mix'], [/^Numbers$/, 'numbers'], [/^Save the list/, 'file'],
-  [/^Ask (Bandcamp|Discogs) too|^Search for\b/, 'search'], [/^Ask it now/, 'refresh'], [/^Take back/, 'undo'], [/^(Translate|Hide the translation)$/, 'translate'], [/^(No stars|\d stars?)$/, 'star'], [/^Favorite$/, 'heart'], [/^Not a favorite$/, 'unheart']];
+  [/^Ask (Bandcamp|Discogs) too|^Search for\b/, 'search'], [/^Ask it now/, 'refresh'], [/^Previous song/, 'before'], [/^Next song/, 'next'], [/^Back$/, 'back'], [/^Take back/, 'undo'], [/^(Translate|Hide the translation)$/, 'translate'], [/^(No stars|\d stars?)$/, 'star'], [/^Favorite$/, 'heart'], [/^Not a favorite$/, 'unheart']];
 export const $ = id => document.getElementById(id);
 export const iconOf = label => ACTIONS.find(([words]) => words.test(label))?.[1];
 export const icon = (name, full = false) => html`<svg class="icon${full ? ' full' : ''}" aria-hidden="true"><use href="#i-${name}"></use></svg>`;

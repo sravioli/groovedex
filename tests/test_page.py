@@ -1321,10 +1321,21 @@ def test_stars_and_changes_in_the_state(songs, person):
 def test_what_an_edit_may_name(songs, person):
     folder = str(person / "lib/Alb")
     with served(songs.site) as ask:
-        for wrong in ({"folder": folder, "values": {"--library": "x"}}, {"folder": folder, "values": {"path": "x"}}, {"folder": folder, "reset": ["comments"]}, {"folder": str(person / "in"), "values": {"album": "x"}}):
+        for wrong in ({"folder": folder, "values": {"--library": "x"}}, {"folder": folder, "values": {"path": "x"}}, {"folder": folder, "reset": ["comments"]}, {"folder": str(person / "in"), "values": {"album": "x"}},
+                      {"folder": folder, "songs": {"1": {"path": "x"}}}, {"folder": folder, "songs": {"--library": {"title": "x"}}}, {"folder": folder, "values": {"year": "soon"}}, {"folder": folder, "songs": {"1": {"title": "x"}, "2": {"track": "0"}}}):
             assert ask("/api/run", {"tool": "edit", **wrong})[0] == 400, wrong
-        assert ask("/api/run", {"tool": "cover", "folder": folder, "take": "../1"})[0] == 400
+        for wrong in ({"take": "../1"}, {"from": str(person / "gone.jpg")}, {"from": "http://example.org/x.jpg"}):
+            assert ask("/api/run", {"tool": "cover", "folder": folder, **wrong})[0] == 400, wrong
         assert ask("/api/covers", {"folder": str(person / "in")})[0] == 400
+
+
+def test_an_edit_of_several_songs_and_the_album_is_one_task(songs, person, monkeypatch):
+    ran, folder = [], str(person / "lib/Alb")
+    monkeypatch.setattr(songs.site, "run_commands", lambda title, *commands, **more: ran.append(commands))
+    songs.site.start_tool({"tool": "edit", "folder": folder, "values": {"album": "New"}, "songs": {"2": {"track": "3"}, "1": {"title": "One", "track": "2"}}})
+    songs.site.start_tool({"tool": "edit", "folder": folder, "values": {}, "songs": {"1": {"title": "One"}}})
+    begin = ["album", "edit", folder, songs.site.named]
+    assert ran == [([*begin, "--song=#2", "track=3"], [*begin, "--song=#1", "title=One", "track=2"], [*begin, "album=New"]), ([*begin, "--song=#1", "title=One"],)]
 
 
 def test_the_pictures_to_choose_from(songs, person):
@@ -1338,6 +1349,22 @@ def test_the_pictures_to_choose_from(songs, person):
         assert (status, headers["Content-Type"], found[:2]) == (200, "image/jpeg", b"\xff\xd8")
         for wrong in ("2", "3", "x", "", "../1", "https://example.org/x.jpg"):
             assert fetch(ask, f"/cover?candidate={wrong}")[0] == 404, wrong
+        # Large only when it is asked for.
+        assert [Image.open(io.BytesIO(fetch(ask, f"/cover?candidate=1{more}")[1])).size for more in ("", "&large=1")] == [(360, 360), (900, 900)]
+
+
+def test_the_present_cover_and_its_size(songs, person):
+    with served(songs.site) as ask:
+        size = lambda: json.loads(ask("/api/album?id=1")[1])["album"]["cover"]  # noqa: E731
+        assert size() is None
+        Image.new("RGB", (800, 790), "blue").save(person / "lib/Alb/cover.png")
+        library = open_library(songs.site.library, songs.site.library_db)
+        album = library.get_album(1)
+        album.artpath = os.fsencode(person / "lib/Alb/cover.png")
+        album.store()
+        assert size() == [800, 790] and Image.open(io.BytesIO(fetch(ask, "/cover?id=1&large=1")[1])).size == (800, 790)
+        (person / "lib/Alb/cover.png").write_bytes(b"no picture")
+        assert size() is None
 
 
 def test_replaced_covers_are_listed(songs, person):

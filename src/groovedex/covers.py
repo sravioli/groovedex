@@ -57,9 +57,16 @@ def prepare(source: Path, target: Path) -> tuple[Path, int, int]:
         raise ValueError(f"not a picture that can be read: {source.name}") from exc
 
 
+def check_given(given: str) -> None:
+    """ValueError if this can be neither a file nor a link of a picture."""
+    if "://" in given:
+        if urlsplit(given).scheme != "https":
+            raise ValueError(f"only links with https: {given}")
+    elif not Path(given).expanduser().is_file():
+        raise ValueError(f"no such file: {given}")
+
+
 def download(link: str, target: Path) -> Path:
-    if urlsplit(link).scheme != "https":
-        raise ValueError(f"only links with https: {link}")
     size = 0
     try:
         with requests.get(link, timeout=20, stream=True, headers={"User-Agent": "groovedex"}) as answer, target.open("wb") as file:
@@ -118,7 +125,7 @@ def candidates(root: Path, library_db: Path, folder: Path, plugin=None) -> list[
     return covers
 
 
-def _current(album: Album) -> bytes | None:
+def current(album: Album) -> bytes | None:
     """The cover that an album has: the file, or the one in its first song."""
     path = album.art_filepath
     if path and path.is_file():
@@ -138,7 +145,7 @@ def take(library: Library, root: Path, library_db: Path, album: Album, picture: 
         old = album.art_filepath
         if old is None or not old.is_file():
             old = None
-            if data := _current(album):  # Only in the songs: keep that one.
+            if data := current(album):  # Only in the songs: keep that one.
                 old = folder / ("cover.png" if data.startswith(b"\x89PNG") else "cover.jpg")
                 if old.exists():
                     raise Failed(f"there is a file that groovedex does not know: {old}")
@@ -185,9 +192,8 @@ def run(root: Path, library_db: Path, data_dir: Path, folder: Path, number: int 
     album = album_in(library, folder)
     with tempfile.TemporaryDirectory(prefix="groovedex-cover-") as temp:
         if given is not None:
+            check_given(given)
             picture = download(given, Path(temp) / "download") if "://" in given else Path(given).expanduser()
-            if not picture.is_file():
-                raise ValueError(f"no such file: {given}")
             source = "yours"
         else:
             found = read_found(library_db)
@@ -207,7 +213,7 @@ def missing(root: Path, library_db: Path, data_dir: Path, plugin=None) -> int:
     library = open_library(root, library_db)
 
     def small(album: Album) -> bool:
-        size = image_size(data) if (data := _current(album)) else None
+        size = image_size(data) if (data := current(album)) else None
         return size is None or min(size) < MIN_COVER_PX
     albums = [album for album in library.albums() if album.items() and small(album)]
     if albums:

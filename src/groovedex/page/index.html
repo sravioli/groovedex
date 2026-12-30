@@ -145,14 +145,15 @@
 <dialog id="edit" class="box middle" aria-labelledby="edit-heading" aria-describedby="edit-about"></dialog>
 <dialog id="covers" tabindex="-1" class="box middle" aria-labelledby="covers-title" aria-describedby="covers-about"></dialog>
 <dialog id="tags" class="box" aria-labelledby="tags-title" aria-describedby="tags-about"></dialog>
-<dialog id="problems" class="box middle" aria-labelledby="problems-title" aria-describedby="problems-about"></dialog>
-<dialog id="scans" class="box middle" aria-labelledby="scans-title" aria-describedby="scans-about"></dialog>
-<dialog id="words" class="box middle" aria-labelledby="words-title" aria-describedby="words-about"></dialog>
-<dialog id="spectrum" class="box" aria-labelledby="spectrum-title" aria-describedby="spectrum-about"></dialog>
+<dialog id="problems" tabindex="-1" class="box middle" aria-labelledby="problems-title" aria-describedby="problems-about"></dialog>
+<dialog id="scans" tabindex="-1" class="box middle" aria-labelledby="scans-title" aria-describedby="scans-about"></dialog>
+<dialog id="words" tabindex="-1" class="box middle" aria-labelledby="words-title" aria-describedby="words-about"></dialog>
+<dialog id="spectrum" tabindex="-1" class="box" aria-labelledby="spectrum-title" aria-describedby="spectrum-about"></dialog>
 <dialog id="log" aria-labelledby="log-title" aria-describedby="log-about">
   <header><div><h2 id="log-title">Log</h2><p class="muted" id="log-about"></p></div><button class="btn" data-variant="ghost" data-close>Close</button></header>
   <pre id="lines" tabindex="0"></pre>
-  <footer><button class="btn" data-variant="outline" data-stop></button></footer>
+  <div class="told" aria-live="assertive"></div>
+  <footer><button class="btn" data-variant="outline" data-stop></button><button class="btn" data-variant="outline" data-copylog data-said="Log copied"><svg class="icon" aria-hidden="true"><use href="#i-copy"></use></svg>Copy the log</button></footer>
 </dialog>
 <script src="/page.js" type="module"></script>
 </body>

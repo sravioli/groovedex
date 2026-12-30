@@ -568,7 +568,7 @@ def edit_command(
     folder: AlbumFolder,
     values: Annotated[list[str], typer.Argument(metavar="NAME=VALUE", show_default=False, help=CHANGES)] = [],  # noqa: B006
     library: LibraryOption = None,
-    song: Annotated[str, typer.Option("--song", metavar="N", show_default=False, help="Only song N, or DISC-N: 5, or 2-5")] = "",
+    song: Annotated[str, typer.Option("--song", metavar="N", show_default=False, help="Only song N, or DISC-N: 5, or 2-5. #ID: by its ID in the library")] = "",
     reset: Annotated[list[str], typer.Option("--reset", metavar="NAME", help="Take the change of this one back (repeatable)")] = [],  # noqa: B006
     dry_run: OnlySay = False,
 ) -> int:

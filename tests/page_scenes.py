@@ -1,8 +1,10 @@
 """Every section, dialog and state of the page, with made-up answers: for pictures, and for tests that look at all of them."""
 
-from urllib.parse import quote
+import io
+from urllib.parse import parse_qs, quote
 
 import test_accessibility as made
+from PIL import Image
 
 IDLE = made.STATE["job"] | {"running": False, "waiting": [], "request": None, "stuck": [], "title": ""}
 VALUES = made.STATE["settings"]["values"] | {"slskd_key": True, "source": "/in", "server": "plex", "server_key": True, "listenbrainz_user": "me", "setlist_key": True, "translator_key": True, "translate_to": "it"}
@@ -122,3 +124,43 @@ SCENES = {
     "lyrics away": ["sung", "#album/1", LYRICS + SEEK + SCROLL], "no lyrics": ["no lyrics", "#album/1", LYRICS], "lyrics not read": ["not read", "#album/1", LYRICS],
     "unsaved during a task": ["busy", "#settings/services", write("set-slskd_url", "http://nas:5030")], "wrong setting": ["refused", "#settings", write("set-slskd_url", "nas").replace("await until", "location.hash = '#settings/services'; await until", 1) + "location.hash = '#settings'; await wait(200);" + press(".save .btn:last-child") + "await wait(300);"],
     "missing programs": ["refused", "#settings", ""], "setup": ["new", "#library", ""], "setup ready": ["ready", "#library", ""], "setup typed": ["ready", "#library", write("set-library", "/home/you/Music")], "setup open": ["ready", "#library", "document.querySelectorAll('.part').forEach(part => { part.open = true; }); await wait(300);"], "setup accessibility": ["ready", "#settings/accessibility", ""], "cannot be read": ["broken", "#library", ""], "not running": ["idle", "#library", "fetch = async () => { throw Error(); }; dispatchEvent(new Event('focus')); await wait(200);"]}
+
+# Dialogs with much in them, and those where something went wrong. The present cover of the album is small.
+BOXED = made.album(77, WORDS[1], artist=SOMEBODY["name"], tracks=34, quality="24/96", fakes=2, holes=[], songs=[
+    made.song(f"{TITLES[at % 3]} {at + 1}", at % 17 + 1, ["stops at 16.0 kHz"] if at in (3, 9) else []) | {"id": 900 + at, "disc": at // 17 + 1, "quality": "24/96", "edited": ["title", "year", "genres"] if at == 0 else []} for at in range(34)])
+IDS = "7e9f1380-2516-4fc9-a3e6-f9f61941d090"
+MANY_TAGS = [{"name": name, "file": file, "database": database, "differs": file != database} for name, file, database in (
+    ("album", WORDS[1], WORDS[1]), ("lyrics", "In the middle of the night I go walking in my sleep " * 20, "In the middle of the night I go walking in my sleep " * 20), ("musicbrainz_releasegroupid", IDS, IDS), ("musicbrainz_releasetrackid", "", IDS), ("year", "1959", "1997"),
+    *((f"tag_{at}", f"Value {at}", f"Value {at}") for at in range(30)))]
+FOUND_COVERS = [{"number": at, "source": source, "width": width, "height": height} for at, (source, width, height) in enumerate((
+    ("iTunes", 3000, 3000), ("Cover Art Archive", 1400, 1400), ("Cover Art Archive", 600, 592), ("Deezer", 1000, 1000), ("Discogs", 500, 500), ("Bandcamp", 1200, 1200)), 1)]
+
+
+def painted(query: str, _=None) -> bytes:
+    """A cover as large as it says."""
+    asked = parse_qs(query)
+    number = int(asked.get("candidate", ["0"])[0])
+    cover, output = next((cover for cover in FOUND_COVERS if cover["number"] == number), {"width": 500, "height": 500}), io.BytesIO()
+    colors = [value * (number + 2) // 8 for value in range(256)] + list(range(256)) + [255 - value for value in range(256)]
+    Image.radial_gradient("L").convert("RGB").resize((cover["width"] // 2, cover["height"] // 2) if "large" in asked else (300, 300)).point(colors).save(output, "PNG")
+    return output.getvalue()
+
+
+BOXES = ANSWERS | {
+    "/cover": painted,
+    "/api/state": STATE | {"albums": [*STATE["albums"], BOXED], "suspects": [*STATE["suspects"], made.suspect(903, BOXED["album"]) | {"album_id": 77, "item": 903, "title": BOXED["songs"][3]["title"], "path": "/lib/3.flac", "artist": BOXED["artist"]}], "job": IDLE | {"title": "check", "failed": True, "lines": [f"\x1b[1;34m[{at}/300]\x1b[0m Somebody/The Album/01-{at:02} - A song with a rather long name that wraps.flac: no loudness value" for at in range(300)], "problems": {
+        "decode errors": [{"path": f"{BOXED['folder'].removeprefix('/lib/')}/01-0{at} - Uno.flac", "text": f"invalid residual, at 1:0{at}"} for at in range(1, 4)], "no cover": [{"path": f"Somebody/The Album {at // 12}/01-{at % 12 + 1:02} - Song {at}.flac", "text": ""} for at in range(60)],
+        "service": [{"path": None, "text": "ListenBrainz does not answer"}], "not imported": [{"path": "/in/One", "text": "MusicBrainz did not answer"}]}}},
+    "/api/album": made.KNOWN | {"album": made.KNOWN["album"] | {"cover": [500, 500]}, "songs": [{"id": song["id"], "number": song["number"], "title": song["title"], "tags": MANY_TAGS, "versions": []} for song in BOXED["songs"]]},
+    "/api/lyrics": {"lines": [{"at": at * 4, "parts": [[at * 4, "In the middle of the night "], [at * 4 + 2, "I go walking in my sleep" if at % 5 else "through the valley of fear to a river so deep"]]} for at in range(40)], "language": "eng"},
+    "/api/covers": FOUND_COVERS, "/api/scans": {"scans": [{"what": what, "note": note, "small": "/cover?id=1", "large": "/cover?id=1"} for what, note in (("Back", ""), ("Booklet", "Pages 2 and 3, with the words of all songs"), ("Booklet", ""), ("Medium", "Disc 1"), ("Tray", ""))]}}
+NO_BOXES = BOXES | {"/api/lyrics": "the file is gone", "/api/covers": "iTunes does not answer", "/api/scans": "The Cover Art Archive does not answer", "/spectrum": "It cannot be drawn", "/api/run": lambda _, sent: "no such file: /music/cover.jpg" if sent["tool"] == "cover" else "Another task is running. Wait until it has finished.", "/api/editions": "MusicBrainz does not answer"}
+SERVERS |= {"boxes": BOXES, "no boxes": NO_BOXES}
+EDITED = press("[data-edit]") + write("edit-album", "Another name")
+SCENES |= {f"{name}{suffix}": [server, "#album/77", steps] for server, suffix, steps_of in (("boxes", "", {
+    "box edit": EDITED + write("edit-song", "900"), "box edit changed": EDITED + write("edit-song", "900") + write("edit-title", "Uno"), "box discard": EDITED + press("#edit [data-close]"), "box tags": "await wait(200);" + press("[data-alltags]"), "box whole tag": "await wait(200);" + press("[data-alltags]") + press("#tags [data-wholetag=\"lyrics in the file\"]"),
+    "box covers": press("[data-covers]"), "box large cover": press("[data-covers]") + press("[data-large=\"1\"]"), "box scans": press("[data-scans]"), "box lyrics": press("[data-words]"), "box spectrum": press("[data-seesong=\"903\"]"),
+    "box buy": press("[data-seesong=\"903\"]") + press("#spectrum .menu summary"), "box problems": press("[data-problems]"), "box log": press("[data-log]"), "box log copied": press("[data-log]") + "navigator.clipboard.writeText = async () => {};" + press("[data-copylog]")}), ("no boxes", " refused", {
+    "box edit": EDITED + press("#edit [form]"), "box covers": press("[data-covers]"), "box own cover": press("[data-covers]") + write("cover-from", "/music/cover.jpg") + press("#covers [form]"), "box scans": press("[data-scans]"), "box lyrics": press("[data-words]"), "box spectrum": press("[data-seesong=\"900\"]")}))
+    for name, steps in steps_of.items()}
+SCENES |= {"box songs refused": ["no boxes", f"#discover/{made.ID.format(9)}/Albums", press("[data-group]")], "box songs copied": ["idle", f"#discover/{made.ID.format(9)}/Albums", press("[data-group]") + "navigator.clipboard.writeText = async () => { throw Error(); };" + press("#songs [data-copy]")]}

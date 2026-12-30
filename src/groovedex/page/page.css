@@ -179,24 +179,33 @@ a.album:hover b,button.album:enabled:hover b{text-decoration:underline;text-unde
 .empty>header>p{text-wrap:pretty;line-height:1.25rem}.empty>.actions{flex-direction:row;justify-content:center;width:auto}.empty figure{margin:0 0 10px}.empty figure svg.icon{width:1.25rem;height:1.25rem}
 
 dialog{color:var(--foreground);background:var(--background);border:1px solid var(--border)}
-#problems section{display:grid;gap:4px}#problems h3{font-weight:500}#problems ul{display:grid;gap:6px;margin-top:6px}#problems li{overflow-wrap:anywhere}#problems b{font-weight:400}
+#problems section{display:grid;gap:4px}#problems h3{font-weight:500}#problems ul{display:grid;gap:6px;margin-top:6px}#problems li{overflow-wrap:anywhere}#problems b{font-weight:400}@media(pointer:coarse){#problems .linked{display:grid;justify-items:start}}
 #activity div:last-child{flex-wrap:wrap}
-#tags{max-height:calc(100dvh - 32px);overflow:auto}#tags h3{font-weight:500}#tags table{width:100%;table-layout:fixed;border-collapse:collapse}
-#tags :is(th,td){padding:8px;text-align:start;vertical-align:top;overflow-wrap:anywhere;border-bottom:1px solid var(--border)}#tags th{font-weight:500}
+#tags h3{font-weight:500}#tags table{width:100%;table-layout:fixed;border-collapse:collapse}
+#tags :is(th,td){padding:8px;text-align:start;vertical-align:top;overflow-wrap:anywhere;border-bottom:1px solid var(--border)}#tags th{font-weight:500}#tags th:first-child{width:24%}
+.short-value{display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:3;overflow:hidden}#tags .inline[hidden]{display:none}
 dialog::backdrop{background:rgb(0 0 0/.65)}
-.box{margin:auto;width:820px;max-width:calc(100vw - 24px);padding:24px;border-radius:10px}
-.box[open]{display:grid;gap:16px}.box header{display:grid;gap:4px}
+/* Only the middle scrolls, with a line where there is more. The box itself does so only if its title and buttons leave no room for the middle, as with large text on a phone. */
+.box{margin:auto;width:820px;max-width:calc(100vw - 24px);max-height:calc(100dvh - 32px);overflow:auto;padding:24px;border-radius:10px}
+.box[open]{display:flex;flex-direction:column;gap:16px}.box>:not(.inside){flex:none}
+.inside{min-height:min(var(--whole,0px) + 10px,8rem);overflow:auto;margin:-5px -24px;padding:5px 24px}.inside>div{display:grid;grid-template-columns:minmax(0,1fr);gap:16px}.inside>div:empty{display:none}.inside:focus-visible{outline-offset:-3px}
+.inside[data-above]{border-top:1px solid var(--muted-foreground);padding-top:4px}.inside[data-below]{border-bottom:1px solid var(--muted-foreground);padding-bottom:4px}
+.told{display:flex;flex-wrap:wrap;gap:8px;align-items:center;overflow-wrap:anywhere}.told>span{flex:1 1 min(10rem,70%);min-width:0}.told:empty{margin-top:-16px}:is(.told,.plot) .btn{color:var(--foreground)}
+.steps,.own-line{display:flex;flex-wrap:wrap;gap:8px;margin-inline-end:auto}.own-line{flex:1 1 100%}.btn[aria-disabled=true]{opacity:.5;cursor:default}
+@media(min-width:768px){.box footer .menu>div{top:auto;bottom:calc(100% + 6px)}}
+.box header{display:grid;gap:4px}
 .box form{display:grid;gap:14px}.box footer{display:flex;flex-wrap:wrap;gap:8px;justify-content:flex-end}
-/* A long list of songs: what one can do stays in view. */
-#songs{overflow-wrap:anywhere;scroll-padding-bottom:6rem}#songs footer{position:sticky;bottom:-24px;margin:0 -24px -24px;padding:16px 24px;background:var(--background);border-top:1px solid var(--border)}#songs select{max-width:100%}
-.words{display:grid;gap:6px;max-height:60vh;overflow-y:auto;border-radius:6px}.words p{display:flex;gap:16px}.words .muted{flex:none;min-width:2.5rem;font-variant-numeric:tabular-nums}
-.plot{display:grid;grid-template-columns:3rem 1fr;gap:12px}
+#edit .field>p:has(.btn){display:flex;flex-wrap:wrap;gap:4px 8px;align-items:center}#edit .field>p>.btn{margin-inline-start:auto}
+#songs{overflow-wrap:anywhere}#songs select{max-width:100%}
+/* As high for each song: "Next song" stays under the pointer. */
+#words .inside{height:60vh}.words{display:grid;gap:6px}.words p{display:flex;gap:16px}.words .muted{flex:none;min-width:2.5rem;font-variant-numeric:tabular-nums}
+.plot{display:grid;grid-template-columns:3rem minmax(0,1fr);gap:12px}
 .plot div{display:flex;flex-direction:column;justify-content:space-between;text-align:end;font-size:.75rem;line-height:1rem;color:var(--muted-foreground)}
-.plot>:is(p,img){grid-area:1/2;width:100%;aspect-ratio:71/28;border-radius:6px}.plot>p{display:grid;place-items:center;background:#000;color:#a3a3a3}
-#log{margin:0 0 0 auto;width:560px;max-width:100vw;height:100dvh;max-height:none;padding:24px;border-width:0 0 0 1px}
+.plot>:is(p,img){grid-area:1/2;width:100%;aspect-ratio:71/28;border-radius:6px}#spectrum{width:max(820px,min(1530px,(100dvh - 20rem)*2.536 + 110px))}.plot>p{display:grid;place-content:center;justify-items:center;gap:12px;background:#000;color:#a3a3a3}
+#log{margin:0 0 0 auto;width:max(560px,min(900px,50vw));max-width:100vw;height:100dvh;max-height:none;padding:24px;border-width:0 0 0 1px}
 #log[open]{display:flex;flex-direction:column;gap:16px}
 #log header{display:flex;justify-content:space-between;gap:16px;align-items:flex-start}#log header div{display:grid;gap:4px}
-#log pre{flex:1;overflow:auto;padding:16px;background:var(--card);border:1px solid var(--border);border-radius:10px;font:400 .8125rem/1.25rem var(--font-mono);white-space:pre-wrap;overflow-wrap:anywhere}
+#log footer{display:flex;flex-wrap:wrap;gap:8px;justify-content:flex-end}#log pre{flex:1;overflow:auto;padding:16px;background:var(--card);border:1px solid var(--border);border-radius:10px;font:400 .8125rem/1.25rem var(--font-mono);white-space:pre-wrap;overflow-wrap:anywhere}
 .a1{font-weight:600}.a2,.a37,.a90{color:var(--muted-foreground)}.a31{color:var(--destructive)}.a32{color:light-dark(#176226,#7fd68b)}.a33{color:var(--warning)}
 .a34{color:light-dark(#1c4fa9,#8ab4ff)}.a35{color:light-dark(#8a2a8f,#e39be8)}.a36{color:light-dark(#005c6b,#6fd3e0)}
 :root{color-scheme:light}.dark{color-scheme:dark}
@@ -217,7 +226,7 @@ input[type=checkbox]{border-color:var(--muted-foreground)}
 .wrong{display:flex;gap:6px}.field>.wrong{margin-top:0}.wrong>.icon{margin-top:2px}
 #skip{position:fixed;z-index:10;top:8px;left:8px}#skip:not(:focus){clip-path:inset(50%);pointer-events:none}
 .sr-only{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
-.box.small{width:480px}.box.middle{width:560px;max-height:calc(100dvh - 32px);overflow:auto}
+.box.small{width:480px}.box.middle{width:560px}#covers[data-large]{width:860px}.large{justify-self:center;max-width:100%;max-height:max(12rem,100dvh - 17rem);border-radius:6px}.large+p{text-align:center}
 .checks{display:grid;gap:14px}.checks label{display:grid;grid-template-columns:1rem 1fr;gap:2px 10px;align-items:start;cursor:pointer}
 .checks input{margin-top:2px}.checks b{font-weight:500}.checks span{grid-column:2}
 .face{width:56px;border-radius:50%;flex:none}.face svg{width:24px;height:24px}.head.artist>.who{flex:1 1 320px;display:flex;flex-wrap:wrap;gap:16px;align-items:center}.who>div{flex:1 1 9rem;min-width:0;display:grid;gap:4px;overflow-wrap:anywhere}
@@ -238,7 +247,7 @@ input[type=checkbox]{border-color:var(--muted-foreground)}
 .pair{display:flex;flex-wrap:wrap;gap:14px;padding-top:12px}.pair>.field{flex:1 1 200px}
 .sub{display:flex;flex-wrap:wrap;gap:8px;align-items:center;padding-top:4px}.sub h3{font-weight:500;flex:1;min-width:0;overflow-wrap:anywhere}
 .marks>summary{gap:4px;padding:0 8px;height:1.75rem;color:var(--muted-foreground)}.songs .marks{display:inline-block;margin:-4px 0}.songs .marks>div{white-space:normal}.songs .marks+.marks{margin-inline-start:4px}
-.choices{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:14px}.choices>div{display:grid;gap:6px;justify-items:start}.choices .ghosted{width:100%}.choices img{width:100%;aspect-ratio:1;object-fit:contain;background:var(--muted);border-radius:6px}
+.choices{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:14px}.choices>div{display:grid;grid-template-rows:auto 1fr auto;gap:6px;justify-items:start}.choices .art{width:100%}.see{display:block;width:100%;border-radius:6px;cursor:pointer}.choices .ghosted{width:100%}.choices img{width:100%;aspect-ratio:1;object-fit:contain;background:var(--muted);border-radius:6px}
 .songs.plain td:nth-child(2){width:100%}.songs.heard td:nth-child(5){text-align:end}.songs.plain td:nth-child(2):last-child{text-align:start}
 /* The number becomes the play button under the pointer and with the keyboard. Without a pointer both show. */
 .number{display:inline-grid;place-items:center end;min-width:1.75rem;margin:-6px 0;padding:6px 0;border-radius:6px;cursor:pointer;color:inherit}.number>*{grid-area:1/1}.number .icon{fill:currentColor;color:var(--foreground);opacity:0}
@@ -264,6 +273,7 @@ input[type=checkbox]{border-color:var(--muted-foreground)}
   .picker[data-set]{background:var(--foreground);color:var(--background);border-color:var(--foreground)}
 }
 @media(max-width:767px){
+  #tags th:first-child{width:28%}#tags :is(th,td){padding-inline:4px}
   html{scroll-padding-bottom:10rem} /* What gets the focus is not behind the bar. */
   body{display:block}
   main{padding:20px 16px 10rem;gap:16px}.albums{gap:16px}#grid[data-empty]{margin-top:-16px}
@@ -319,7 +329,7 @@ input[type=checkbox]{border-color:var(--muted-foreground)}
    Canvas and CanvasText only: the colors for buttons may come from another place, and then do not fit. */
 @media(forced-colors:active){
   :focus-visible,.btn:focus-visible,nav.tabs>a:focus-visible{outline:3px solid Highlight}
-  .btn{background:Canvas!important;color:CanvasText;border-color:CanvasText}.btn:disabled{color:GrayText;border-color:GrayText;opacity:1}
+  .btn{background:Canvas!important;color:CanvasText;border-color:CanvasText}.btn:is(:disabled,[aria-disabled=true]){color:GrayText;border-color:GrayText;opacity:1}
   .btn:not([data-variant]),.btn[data-variant=primary]{border:2px solid Highlight}.btn[aria-pressed=true]{border:3px double Highlight}
   /* Firefox gives a button without a box the color for one with a box, which can be that of the page. */
   button:not(.btn,:disabled){color:CanvasText}

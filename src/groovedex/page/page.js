@@ -10,7 +10,7 @@ import {matchPage, othersToChoose, rematchPage} from './matches.js';
 import {found, libraryPage, takeAlbums, ticked} from './library.js';
 import {afterFrame, discard, groupsShown, orderShown, showGrid} from './grid.js';
 import {albumPage} from './album.js';
-import {choosingCover, drawEdit, drawSongs, drawTags, editing, openCovers, openEdit, openOptions, openProblems, openScans, openSongs, openSpectrum, openTags, openWords, setImport, sure, troubled} from './boxes.js';
+import {answerInBox, choosingCover, drawCovers, drawEdit, drawSongs, drawSpectrum, drawTags, editChanges, editing, leaveBox, noSpectrum, openCovers, openEdit, openOptions, openProblems, openScans, openSongs, openSpectrum, openTags, openWords, setImport, showCover, sure, tellBox, troubled, wholeTag} from './boxes.js';
 import {backToLine, closePlayer, hearFolder, hearPlaylist, hideLyrics, keptVolume, listen, lyrics, nextSong, play, showLyrics, singFrom, songBefore, switchFile, togglePlay, translateLyrics} from './player.js';
 // The rules: DESIGN.md for look, icons, buttons and motion, UI.md for code, speed and accessibility.
 
@@ -233,6 +233,7 @@ export function draw() {
     return;
   }
   if (!state) return;
+  if ($('spectrum').open) drawSpectrum(); // Its song may have begun or ended.
   followRematch();
   const [page, rest] = route(), here = {album: 'library', rematch: 'library', match: 'inbox'}[page] || page, moved = place !== (location.hash || '#library');
   const inbox = state.setup ? 0 : arrived().length + onTheWay().length + broken().length + importRows().length + stuck().length;
@@ -366,25 +367,43 @@ function openLog() { if (!$('log').open) $('log').showModal(); drawLog(); $('lin
 async function openPlayer(id) { try { await call('/api/open', {album: id}); say('The player has started'); } catch (error) { fail(error.message); } }
 
 // ---- Correct by hand
-async function sendEdit(change) {
-  const a = state.albums.find(a => a.id === editing.id), s = a?.songs.find(s => String(s.id) === editing.song);
-  $('edit').close();
-  if (a) await run({tool: 'edit', folder: a.folder, ...(s ? {song: `${s.disc}-${s.number}`} : {}), ...change}, by(s ? s.title : a.album, a.artist));
+// Both dialogs close once groovedex has taken it. Else they say why not, and what was typed stays.
+async function sendEdit(change, song) {
+  const mine = editing, box = $('edit'), a = state.albums.find(a => a.id === mine.id), s = a?.songs.find(s => String(s.id) === song);
+  if (!a) return box.close();
+  tellBox(box, ''); mine.sent = true;
+  const taken = await run({tool: 'edit', folder: a.folder, ...change}, by(s ? s.title : a.album, a.artist), answerInBox(box));
+  mine.sent = false;
+  if (taken && editing === mine) box.close();
 }
-function takeCover(choice) {
-  const a = state.albums.find(a => a.id === choosingCover.id);
-  $('covers').close();
-  if (a) run({tool: 'cover', folder: a.folder, ...choice}, by(a.album, a.artist));
+async function saveEdit() {
+  const {'': values = {}, ...songs} = editChanges(), ids = Object.keys(songs), some = Object.keys(values).length;
+  if (some || ids.length) await sendEdit({values, songs}, !some && ids.length === 1 && ids[0]); else $('edit').close();
+}
+async function takeBack(name) {
+  const s = state.albums.find(a => a.id === editing.id)?.songs.find(s => String(s.id) === editing.song);
+  if (!Object.keys(editChanges()).length || await sure('Discard your changes?', 'What you typed is not saved yet.', 'Discard', 'danger')) await sendEdit({reset: [name], ...(s ? {song: `${s.disc}-${s.number}`} : {})}, editing.song);
+}
+async function takeCover(choice) {
+  const mine = choosingCover, box = $('covers'), a = state.albums.find(a => a.id === mine.id);
+  if (!a) return box.close();
+  tellBox(box, '');
+  if (await run({tool: 'cover', folder: a.folder, ...choice}, by(a.album, a.artist), answerInBox(box)) && choosingCover === mine) box.close(); else if (choosingCover === mine) drawCovers(); // They may have come meanwhile, with buttons that are off.
 }
 
 // ---- Talking to the server
-let hush, undoing;
+let hush, undoing, heldMessage = null;
 export function say(message, undo, bad = false) {
+  if (document.querySelectorAll('dialog[open]').length) { // Over a dialog nobody can use it, so it waits. Only a song that does not play is said where one pressed "Play".
+    if (bad && player && $('spectrum').open) tellBox($('spectrum'), message);
+    else if (bad || !heldMessage?.[2]) heldMessage = [message, undo, bad];
+    return;
+  }
   const box = $('notice');
   undoing = undo;
   $(bad ? 'alarm' : 'live').textContent = ''; $(bad ? 'alarm' : 'live').textContent = message;
   render(html`${icon(bad ? 'alert' : 'done')}<span id="said" class="${bad ? 'bad' : ''}">${message}</span>${undo ? button('Undo', 'outline', {'data-undo': true}) : nothing}${bad || undo ? button('Close', 'ghost', {'data-hush': true}) : nothing}`, box);
-  box.hidePopover(); box.showPopover(); // On top, also of an open dialog.
+  box.hidePopover(); box.showPopover();
   move(box, [{opacity: 0, transform: 'translateY(8px)'}, {opacity: 1, transform: 'none'}], 180);
   lasting = bad || !!undo; box.toggleAttribute('data-stays', lasting); quiet(); // Not `:has(button)` in the CSS: Firefox would look again at each button of the page.
   // What was pressed is gone: Undo would be far away for the keyboard.
@@ -476,18 +495,19 @@ async function act(path, body) {
   try { await call(path, body); load(); return true; } catch (error) { await load(); fail(error.message); return false; }
 }
 // A task: the buttons turn grey at once.
-async function start(path, body) {
+async function start(path, body, refused = fail) {
   if (starting) return false;
   set.starting(true); drawJob(job); draw();
   let problem = '';
   try { await call(path, body); takeJob(await getJob()); } catch (error) { problem = error.message; }
   set.starting(false); drawJob(job); draw(); follow(); load();
-  if (problem) fail(problem);
+  if (problem) refused(problem);
   return !problem;
 }
-async function run(body, who = '') {
+// `refused`: who gets the reason if groovedex does not take it.
+async function run(body, who = '', refused = fail) {
   if (who) doing = {title: body.tool, who};
-  return start('/api/run', body);
+  return start('/api/run', body, refused);
 }
 // Imports and downloads. They show as queued at once. Returns those that groovedex refused.
 async function askFor(requests) {
@@ -653,6 +673,15 @@ document.addEventListener('pointerdown', event => {
   downOutside = event.target.tagName === 'DIALOG' && outside(event.target, event);
   if (event.target.tagName === 'SELECT') choosing = Date.now() + 15000;
 }, true);
+document.addEventListener('mousedown', event => { if (downOutside) event.preventDefault(); }); // The focus stays in the dialog, which may ask before it closes.
+// Not only `cancel`: Chromium lets a dialog refuse only once, and closes one together with the question that Escape opened.
+function escapeBox(event) {
+  const box = ['ask', 'edit', 'covers'].map($).find(box => box.open);
+  if (box?.id === 'covers' && choosingCover.large) { event.preventDefault(); showCover(''); }
+  else if (box && box.id !== 'covers') { event.preventDefault(); leaveBox(box); }
+}
+document.addEventListener('cancel', escapeBox, true);
+document.addEventListener('keydown', event => { if (event.key === 'Escape' && !event.isComposing) escapeBox(event); });
 for (const name of ['pointerup', 'pointercancel']) document.addEventListener(name, () => setTimeout(() => { pressed = false; release(); }), true); // After the click.
 addEventListener('blur', () => { pressed = false; release(); });
 document.addEventListener('toggle', event => {
@@ -675,10 +704,10 @@ $('notice').addEventListener('pointerleave', () => quiet());
 document.addEventListener('invalid', event => { const fold = event.target.closest('details'); if (fold) fold.open = true; }, true);
 // A closed dialog gives the focus back by itself, unless a redraw replaced the button that opened it.
 let opener = '', typed = false;  // `typed`: the last action came from the keyboard.
-document.addEventListener('close', () => setTimeout(() => { if (document.activeElement === document.body || document.activeElement.closest('dialog:not([open])')) { const back = twin('button', opener), menu = back?.closest('.menu:not([open])'); (menu?.querySelector('summary') || back || $('view')).focus({preventScroll: true}); } }), true); // A button in a menu that is closed cannot have it.
+document.addEventListener('close', () => setTimeout(() => { if (document.activeElement === document.body || document.activeElement.closest('dialog:not([open])')) { const back = twin('button', opener), menu = back?.closest('.menu:not([open])'); (menu?.querySelector('summary') || back || $('view')).focus({preventScroll: true}); } if (heldMessage && !document.querySelector('dialog[open]')) { const held = heldMessage; heldMessage = null; say(...held); } }), true); // A button in a menu that is closed cannot have it.
 document.addEventListener('click', async event => {
   pressed = false; choosing = 0; // What the click does is drawn at once.
-  if (event.target.tagName === 'DIALOG') { if (downOutside && outside(event.target, event)) event.target.close(); return; }
+  if (event.target.tagName === 'DIALOG') { if (downOutside && outside(event.target, event)) leaveBox(event.target); return; }
   const b = event.target.closest('button');
   for (const menu of document.querySelectorAll('.menu[open]')) if (b || event.target.closest('.menu a') || !menu.contains(event.target)) {
     if (b && menu.contains(document.activeElement)) menu.querySelector('summary').focus({preventScroll: true}); // Its entry is gone with it.
@@ -687,10 +716,12 @@ document.addEventListener('click', async event => {
   if (event.target.closest('a[href="#discover"]') && !disco?.groups) { set.disco(null); draw(); } // Away from a search.
   wantedCard = event.target.closest('a[data-card]')?.dataset.card || '';
   if (event.target.closest('a[href^="#"]')) hideLyrics(); // Also to the page that is under them.
+  const way = event.target.closest('dialog a[href^="#"]');
+  if (way) { way.closest('dialog').close(); if (wantedCard && way.hash === location.hash) { goTo($('view').querySelector(`[data-tool="${wantedCard}"] h3`)); wantedCard = ''; } } // To the page that is behind it, nothing else closes it.
   if (!b) return;
   const d = b.dataset;
   if (!b.closest('dialog')) opener = sign(b);
-  if ('close' in d) return b.closest('dialog').close();
+  if ('close' in d) return leaveBox(b.closest('dialog'));
   if ('yes' in d) b.closest('dialog').close('yes'); // "Import all" in the options goes on below.
   if ('log' in d) openLog();
   else if ('problems' in d) openProblems();
@@ -700,7 +731,13 @@ document.addEventListener('click', async event => {
   else if ('hush' in d) closeNotice();
   else if ('refresh' in d) hold(b, async () => { if (await load()) say(d.refresh !== 'programs' ? 'The list is up to date' : state.programs.length ? `Still missing: ${state.programs.map(({name}) => name).join(', ')}` : 'All programs are installed'); });
   else if ('options' in d) { await openOptions(); draw(); }
-  else if (d.copy) { try { await navigator.clipboard.writeText(d.copy); say(d.said); } catch { fail('The browser did not allow copying'); } }
+  else if (d.copy || 'copylog' in d) {
+    const box = b.closest('dialog'), text = d.copy || (oldLog ?? job.lines.join('\n')).replace(/\x1b\[[\d;]*m/g, '');
+    let bad = false;
+    try { await navigator.clipboard.writeText(text); } catch { bad = true; }
+    const said = bad ? 'The browser did not allow copying' : d.said;
+    if (box) tellBox(box, said, null, bad); else say(said, null, bad);
+  }
   else if (d.clear) { form[d.clear] = ''; draw(); $(d.clear)?.focus(); }
   else if (d.search) {
     form.find = d.search; form.kind = '';
@@ -739,9 +776,12 @@ document.addEventListener('click', async event => {
     draw(); act('/api/mark', JSON.parse(d.mark));
   }
   else if (d.edit) openEdit(Number(d.edit));
-  else if (d.takeback) sendEdit({reset: [d.takeback]});
+  else if (d.takeback) hold(b, () => takeBack(d.takeback));
   else if (d.covers) openCovers(Number(d.covers));
-  else if (d.take) takeCover({take: Number(d.take)});
+  else if (d.take) hold(b, () => takeCover({take: Number(d.take)}));
+  else if (d.large) showCover(d.large);
+  else if ('allcovers' in d) showCover('');
+  else if (d.wholetag) { wholeTag(d.wholetag); b.scrollIntoView({block: 'nearest'}); }
   else if (d.tags) await run({tool: 'tags', folder: d.tags}, d.what);
   else if (d.remove) { if (await sure('Remove this album?', `${d.what}. Its files go to Replaced files in the Inbox, so you can restore them.`, 'Remove album') && await run({tool: 'remove', folder: d.remove}, d.what)) location.hash = '#library'; }
   else if ('dedupe' in d) {
@@ -840,11 +880,8 @@ document.addEventListener('submit', async event => {
   event.preventDefault();
   const f = event.target;
   if (f.id === 'artist') { if ((form['artist-name'] || '').trim()) loadDiscography(); }
-  else if (f.id === 'editor') {
-    const values = Object.fromEntries(Object.entries(editing.before).filter(([name, was]) => form[`edit-${name}`].trim() !== was).map(([name]) => [name, form[`edit-${name}`].trim()]));
-    if (Object.keys(values).length) sendEdit({values}); else $('edit').close();
-  }
-  else if (f.id === 'own-cover') takeCover({from: form['cover-from'].trim()});
+  else if (f.id === 'editor') hold(event.submitter, saveEdit);
+  else if (f.id === 'own-cover') hold(event.submitter, () => takeCover({from: form['cover-from'].trim()}));
   else if (f.id === 'research') loadMatches(match.folders, match.library);
   else if (f.id === 'settings') {
     const values = options('set');
@@ -916,7 +953,7 @@ document.addEventListener('input', event => {
   if (input.id === 'player-at') { $('audio').currentTime = Number(input.value); return; }
   if (input.id === 'player-volume') { $('audio').muted = false; $('audio').volume = input.value / 100; keptVolume(input.value / 100); return; }
   if (input.id === 'edition') { drawSongs(Number(input.value)); return $('edition').focus(); }
-  if (input.id === 'edit-song') { editing.song = input.value; drawEdit(); return $('edit-song').focus(); }
+  if (input.id === 'edit-song') { const to = input.value; input.value = editing.song; if (!$('editor').reportValidity()) return; editChanges(); editing.song = to; drawEdit(); return $('edit-song').focus(); }
   if (input.id === 'tag-song') { drawTags(Number(input.value)); return $('tag-song').focus(); }
   if (input.id.startsWith('look-')) return looks.set(input.id.slice(5), input.value);
   form[input.id] = input.type === 'checkbox' ? input.checked : input.value;
@@ -932,10 +969,11 @@ document.addEventListener('input', event => {
 const drawn = new Set(); // Pictures that were there once: they do not fade in again.
 document.addEventListener('load', event => { const {tagName, src} = event.target; if (tagName === 'IMG' && !drawn.has(src)) { drawn.add(src); move(event.target, [{opacity: 0}, {opacity: 1}], 200); } }, true);
 document.addEventListener('error', event => {
-  if (event.target.tagName === 'IMG' && event.target.closest('.plot')) { event.target.previousElementSibling.textContent = 'The spectrum could not be drawn'; event.target.remove(); }
+  if (event.target.tagName === 'IMG' && event.target.closest('.plot')) noSpectrum();
+  else if (event.target.matches?.('img.large')) tellBox($('covers'), 'This picture cannot be shown');
 }, true);
 document.addEventListener('error', event => { if (event.target.tagName === 'IMG' && event.target.closest('.art')) { lost.add(event.target.getAttribute('src')); event.target.hidden = true; } }, true);
-addEventListener('hashchange', () => { hideLyrics(); document.querySelectorAll('dialog[open]').forEach(box => box.close()); go(place, location.hash || '#library'); loadDownloads(); });
+addEventListener('hashchange', () => { hideLyrics(); document.querySelectorAll('dialog[open]').forEach(box => leaveBox(box)); go(place, location.hash || '#library'); loadDownloads(); });
 addEventListener('beforeunload', event => { if (edited.size) event.preventDefault(); });
 addEventListener('focus', () => { if (state && !busy()) load(); });
 document.addEventListener('keydown', event => {
@@ -945,7 +983,7 @@ document.addEventListener('keydown', event => {
 });
 // The address stays: it chooses the section.
 $('skip').addEventListener('click', event => { event.preventDefault(); if (lyrics) $('lyrics').focus(); else { scrollTo(0, 0); land(); } });
-$('log').addEventListener('close', () => { oldLog = null; drawJob(job); });
+$('log').addEventListener('close', () => { oldLog = null; tellBox($('log'), ''); drawJob(job); });
 // On a phone, "Save" stays above the bars. Where they would cover too much of a small window, or with large text, they stand at the top instead.
 const measureBars = () => { const high = $('side').offsetHeight, root = document.documentElement, tall = high > innerHeight * .4; root.toggleAttribute('data-tall', tall); root.style.setProperty('--below', `${tall ? 0 : high}px`); };
 new ResizeObserver(measureBars).observe($('side'));

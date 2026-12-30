@@ -135,6 +135,10 @@ def _write(root: Path, library_db: Path, album_id: int, touched: set[int]) -> bo
 
 
 def _song(items: list[Item], song: str) -> Item:
+    if song.startswith("#"):
+        if not (found := next((item for item in items if str(item.id) == song[1:]), None)):
+            raise ValueError(f"no song {song} in this album")
+        return found
     if not (found := re.fullmatch(r"(?:(\d+)-)?(\d+)", song)):
         raise ValueError(f"not the number of a song: {song!r}. Give 5, or 2-5 for song 5 of disc 2")
     fits = [item for item in items if item.track == int(found[2]) and (not found[1] or (item.disc or 1) == int(found[1]))]

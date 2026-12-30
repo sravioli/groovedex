@@ -99,7 +99,7 @@ def test_a_place_that_is_taken(world):
 
 @pytest.mark.parametrize(("words", "said"), [
     (("title=X",), "--song"), (("album=X", "--song", 1), "leave --song out"), (("colour=red",), "cannot be changed"), (("year=soon",), "not a number"),
-    (("title=", "--song", 1), "not a value"), (("title=A\nB", "--song", 1), "not a value"), (("title=X", "--song", 9), "no song 9"), ((), "nothing to change"), (("title",), "NAME=VALUE")])
+    (("title=", "--song", 1), "not a value"), (("title=A\nB", "--song", 1), "not a value"), (("title=X", "--song", 9), "no song 9"), (("title=X", "--song", "#99"), "no song #99"), ((), "nothing to change"), (("title",), "NAME=VALUE")])
 def test_wrong_values(world, words, said):
     assert said in world.groovedex("album", "edit", world.folder, *words, code=2)["error"]
 

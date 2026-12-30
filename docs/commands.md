@@ -205,10 +205,10 @@ Tags, names and moves the album in FOLDER again, as the MusicBrainz release that
 Changes tags of the album in FOLDER by hand, for example `groovedex album edit FOLDER year=1999 "genres=Rock; Metal"`. See
 [Correct by hand](library.md#correct-by-hand).
 
-| Option         | Effect                                                                                  |
-| -------------- | --------------------------------------------------------------------------------------- |
-| `--song N`     | Change only song N, or `2-5` for song 5 of disc 2. `title`, `track` and `disc` need it. |
-| `--reset NAME` | Take the change of this tag back. You can repeat it.                                    |
+| Option         | Effect                                                                                                                                |
+| -------------- | ------------------------------------------------------------------------------------------------------------------------------------- |
+| `--song N`     | Change only song N, or `2-5` for song 5 of disc 2, or `#123` for the song with this ID. `title`, `track` and `disc` need this option. |
+| `--reset NAME` | Take the change of this tag back. You can repeat it.                                                                                  |
 
 The names are `title`, `artist`, `albumartist`, `album`, `year`, `genres`, `track` and `disc`.
 

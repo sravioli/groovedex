@@ -41,12 +41,13 @@ albums" there makes a CSV file of the same albums.
 Press a cover to see the songs and the edition of the album. There you can play the songs, get a better copy, correct a
 wrong match, or remove the album. Press the name of the artist to see all their albums.
 
-The menu at the end of each song shows its lyrics, its spectrum and its tags. The song does not have to play. Several
-suspect songs share one box: "Show the songs" lists them, and "Get copies of all" asks you first.
+The menu at the end of each song shows its lyrics, its spectrum and its tags. The song does not have to play. "Previous
+song" and "Next song" lead through the album, and you can play the song while you see its spectrum. Several suspect songs
+share one box: "Show the songs" lists them, and "Get copies of all" asks you first.
 
 Beside the songs are facts about the edition, the [files that came along](import.md#booklets-logs-and-cue-sheets), links to
-other services, and the credits. Press a name to see all songs of that person. "Show all tags" in the "More" menu lists the tags of each song, in the file and in the database, marks the
-differences, and names the other versions of the song in your library. In the same menu, "Open in player" starts
+other services, and the credits. Press a name to see all songs of that person. "Show all tags" in the "More" menu lists the tags of each song, in the file and in the database, shows the
+differences first, and names the other versions of the song in your library. In the same menu, "Open in player" starts
 [your own player](services.md#your-own-player), and "Show back cover and booklet" shows the
 [other pictures](services.md#pictures) of the release.
 
@@ -81,8 +82,11 @@ The first tools look for problems, the next ones repair and fetch. Here you can:
 - see the tags that another program changed in your files, and take them over
 
 The page of an album lets you [correct it by hand](library.md#correct-by-hand). In its "More" menu, "Edit" changes its
-tags or those of a song, and "Change cover" shows other covers. The menu with the stars, at the title and at each song,
-also has the heart. "Most stars first" sorts the albums.
+tags or those of several songs, and "Change cover" shows the present cover and others. Press a cover to see it large. The
+menu with the stars, at the title and at each song, also has the heart. "Most stars first" sorts the albums.
+
+After a task, "Show problems" lists what went wrong, with links to the albums and to the tool that helps. "Copy the log" in
+the log copies all of it, for example to ask for help.
 
 ## Inbox
 

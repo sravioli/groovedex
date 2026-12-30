@@ -292,7 +292,7 @@ await until('the first album', () => $('#view [data-edit]'));
 press('data-edit'); await until('the dialog', () => $('#edit').open); const first = heading(), name = $('#edit-album').value;
 $('#edit-album').value = 'Typed'; $('#edit-album').dispatchEvent(new Event('input', {bubbles: true}));
 $('#edit-song').value = $('#edit-song').options[1].value; $('#edit-song').dispatchEvent(new Event('input', {bubbles: true})); await until('the song', () => $('#edit-heading') && $('#edit-track'));
-found.song = $('#edit-song').selectedIndex === 1 && document.activeElement === $('#edit-song'); $('#edit [data-close]').click(); found.closed = !$('#edit').open;
+found.song = $('#edit-song').selectedIndex === 1 && document.activeElement === $('#edit-song'); $('#edit [data-close]').click(); found.asked = $('#edit').open && $('#ask').open; $('#ask [data-yes]').click(); await until('that it closes', () => !$('#edit').open);
 location.hash = '#album/2'; await until('the second album', () => $('#view [data-edit="2"]')); press('data-edit'); await until('the dialog again', () => $('#edit').open);
 found.second = heading() !== first && $('#edit-album').value !== 'Typed' && $('#edit-album').value !== name && heading().includes($('#edit-album').value) && $('#edit-song').selectedIndex === 0; $('#edit [data-close]').click();
 
@@ -304,7 +304,7 @@ press('data-covers'); await until('the covers again', () => $('#covers').open); 
 // "Cancel" does nothing, and neither does Escape. Only the button does.
 for (const no of [() => $('#ask [data-close]').click(), () => $('#ask').close()]) { press('data-remove'); await until('the question', () => $('#ask').open); no(); await new Promise(go => setTimeout(go, 50)); }
 found.nothing = (await (await fetch('/ran')).json()).length === 0 && location.hash === '#album/2';
-press('data-remove'); await until('the question', () => $('#ask').open); $('#ask [data-yes]').click(); await until('the task', () => location.hash !== '#album/2'); found.removed = (await (await fetch('/ran')).json())[0].tool === 'remove';
+press('data-remove'); await until('the question', () => $('#ask').open); $('#ask [data-yes]').click(); await until('the task', () => location.hash !== '#album/2' && document.title.startsWith('Library')); found.removed = (await (await fetch('/ran')).json())[0].tool === 'remove';
 document.title = JSON.stringify(found);
 """
 

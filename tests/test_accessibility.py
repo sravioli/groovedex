@@ -344,12 +344,12 @@ def test_the_pictures_of_artists_come_one_after_another():
 def test_the_back_cover_and_the_player_of_an_album():
     code = SERVER + """answers['/api/scans'] = {scans: [{what: 'Back', note: '<i>', small: 'https://coverartarchive.org/1.jpg', large: 'https://coverartarchive.org/2.jpg'}, {what: 'Booklet', note: '', small: 'x', large: 'y'}]};
         const box = document.getElementById('scans'), html = pages.album('1'); box.showModal = () => { box.open = true; }; await openScans(1); const some = box.innerHTML;
-        answers['/api/scans'] = {scans: []}; await openScans(1); const none = box.innerHTML; answers['/api/scans'] = 'It is <off>'; await openScans(1);
-        await openPlayer(1); return [html, some, none, box.innerHTML, asked_for];"""
+        answers['/api/scans'] = {scans: []}; await openScans(1); const none = box.innerHTML, told = []; tellBox = (_, ...words) => told.push(words); answers['/api/scans'] = 'It is <off>'; await openScans(1);
+        await openPlayer(1); return [html, some, none, told, asked_for];"""
     html, some, none, off, sent = page(code)
     assert "Open in player" in html and "Show back cover and booklet" in html
     assert 'alt="Back, picture 1"' in some and 'alt="Booklet, picture 2"' in some and "<i>" not in some and "Close" in Names(some).found
-    assert "no such pictures" in none and "It is &#60;off&#62;" in off and ["/api/open", {"album": 1}] in sent
+    assert "no such pictures" in none and off[-1] == ["It is <off>", {"data-scans": 1}] and ["/api/open", {"album": 1}] in sent
     assert "Show back cover" not in page("return pages.album('1');", albums=[album(1, "Showbiz", release="")])
 
 
@@ -1370,12 +1370,23 @@ def test_the_edit_of_an_album_and_a_song():
     code = """job.running = false; const sent = []; run = async body => { sent.push(body); }; $('edit').close = () => {}; $('edit').showModal = () => {};
       openEdit(1); const whole = $('edit').innerHTML;
       openEdit(1); editing.song = '11'; drawEdit(); const one = $('edit').innerHTML;
-      form['edit-title'] = 'Uno'; await sendEdit({values: {title: 'Uno'}}); await sendEdit({reset: ['title']}); return {whole, one, sent, before: editing.before};"""
+      form['edit-title'] = 'Uno'; await saveEdit(); form['edit-title'] = editing.before.title; await takeBack('title'); return {whole, one, sent, before: editing.before};"""
     found = page(code, albums=albums)
     assert "<i>" not in found["whole"] and "<i>" not in found["one"]
     assert "Take back: Year" in Names(found["whole"]).found and "Take back: Title" in Names(found["one"]).found and "Take back: Artist" not in Names(found["one"]).found
-    assert found["sent"] == [{"tool": "edit", "folder": "/lib/Muse/Show<i>biz", "song": "1-1", "values": {"title": "Uno"}},
+    assert found["sent"] == [{"tool": "edit", "folder": "/lib/Muse/Show<i>biz", "values": {}, "songs": {"11": {"title": "Uno"}}},
                              {"tool": "edit", "folder": "/lib/Muse/Show<i>biz", "song": "1-1", "reset": ["title"]}]
+
+
+def test_a_problem_leads_to_its_album_and_to_the_tool_that_helps():
+    job = STATE["job"] | {"running": False, "waiting": [], "request": None, "title": "check", "problems": {"no cover": [{"path": path, "text": ""} for path in ("Muse/Showbiz/01-01 - Uno.flac", "/lib/Muse/Drones/CD 1/2.flac", "Low/Gone/3.flac")],
+                                 "not downloaded": [{"path": "Muse / Absolution / Lost", "text": ""}], "step failed": [{"path": "/lib/Muse/Showbiz", "text": "beets"}, {"path": None, "text": "Only words"}]}}
+    html = page("job.running = false; $('problems').showModal = () => {}; openProblems(); return $('problems').innerHTML;", job=job)
+    assert re.findall(r'href="#album/(\d)">([^<]*)<', html) == [("1", "Uno"), ("2", "2"), ("3", "Lost"), ("1", "Showbiz")]
+    assert 'href="#library/maintenance" data-card="covers">Find covers<' in html and 'href="#inbox">Open the Inbox<' in html and "Only words" in html
+    script = (ui.PAGE / "boxes.js").read_text() + (ui.PAGE / "library.js").read_text()
+    for card in re.findall(r"forProblem\('#library/maintenance', '[^']+', '(\w+)'\)", script):
+        assert f"tool('{card}'" in script, card
 
 
 def test_the_covers_to_choose_from():
@@ -1475,7 +1486,7 @@ def test_what_a_song_has_without_playing_it():
         fetch = async path => ({ok: !!answer, status: answer ? 200 : 500, json: async () => answer || {error: 'the disk'}}); await openWords({id: 12, title: 'Two'}); seen.push(box.innerHTML); }
       return seen;""")
     assert "Lyrics of “Two”" in timed and "With a time for each word" in timed and "Uno &#60;i&#62;two" in timed and ">1:05<" in timed and "♪" in timed and 'lang="it"' in timed
-    assert "With a time for each line" in lined and "Without times" in plain and "0:00" not in plain and "This file has no lyrics." in none and 'data-card="lyrics"' in none and "cannot be read" in wrong
+    assert "With a time for each line" in lined and "Without times" in plain and ">0:00<" not in plain and "This file has no lyrics." in none and 'data-card="lyrics"' in none and "cannot be read" in wrong
     known, lossy = page("""const box = document.getElementById('spectrum'); box.showModal = () => {}; openSpectrum({id: 12, title: 'Two', quality: '16/44.1', notes: []}); const known = box.innerHTML;
       openSpectrum({id: 13, title: 'Two', quality: 'MP3', notes: []}); return [known, box.innerHTML];""")
     assert 'src="/spectrum?id=12"' in known and "22.05 kHz" in known and "It’s fine" not in known and "Get another copy" not in known and "kHz" not in lossy and ">High<" in lossy
@@ -1484,6 +1495,7 @@ def test_what_a_song_has_without_playing_it():
 def test_all_tags_of_a_song():
     code = ANSWERED + "location.hash = '#album/1'; await settle(); const box = document.getElementById('tags'); box.showModal = () => {}; openTags('1'); const first = box.innerHTML; drawTags(1); return [first, box.innerHTML];"
     one, two = page(code)
+    assert "All tags of “Showbiz”" in one and 0 < one.index(">Different<") < one.index("</tr>", one.index("<tbody>"))  # What differs comes first.
     assert one.count(">Different<") == 1 and "&#60;i&#62;Old" in one and "Uno (1 difference)" in one and 'href="#album/2"' in one and "&#60;live&#62;" in one
     assert "The file cannot be read" in two and "Different" not in two and "Other versions" not in two
 

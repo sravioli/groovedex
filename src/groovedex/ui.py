@@ -56,7 +56,7 @@ from .config import (
     verdicts_path,
     write_whole,
 )
-from .covers import found_dir, read_found
+from .covers import MAX_PX, check_given, current, found_dir, read_found
 from .dedupe import quality_of, quality_text
 from .fields import open_library
 from .hires import qobuz_search_url, recorded_no_hires
@@ -953,13 +953,19 @@ class Site:
                 options.append(f"--output={self.outputs / 'missing.m3u8'}")
             return self.run_commands(tool, ["download", "--list", self.named, *options])
         if tool == "edit":
-            values, reset = dict(body.get("values") or {}), list(body.get("reset") or [])
-            if not {*values, *reset} <= set(edit.FIELDS):
-                raise ValueError("not a tag that can be changed")
-            options = [f"--song={body['song']}"] if body.get("song") else []
-            return self.run_commands(tool, ["album", tool, self.library_folder(str(body["folder"])), self.named, *options,
-                                            *(f"--reset={name}" for name in reset), *(f"{name}={value}" for name, value in values.items())])
+            # The songs come first: a new name of the album gives it another folder. By ID, as they may change their numbers among them.
+            changes = [*((f"#{int(song)}", dict(values), []) for song, values in dict(body.get("songs") or {}).items()), (body.get("song"), dict(body.get("values") or {}), list(body.get("reset") or []))]
+            for _, values, reset in changes:
+                if not {*values, *reset} <= set(edit.FIELDS):
+                    raise ValueError("not a tag that can be changed")
+                for name, value in values.items():
+                    edit.parsed(name, str(value))  # Refused now, and not once the task runs: the page still has what was typed.
+            command = ["album", tool, self.library_folder(str(body["folder"])), self.named]
+            return self.run_commands(tool, *([*command, *([f"--song={song}"] if song else []), *(f"--reset={name}" for name in reset), *(f"{name}={value}" for name, value in values.items())]
+                                             for song, values, reset in changes if values or reset or len(changes) == 1))
         if tool == "cover":
+            if body.get("from"):
+                check_given(str(body["from"]))
             option = f"--from={body['from']}" if body.get("from") else f"--take={int(body['take'])}"
             return self.run_commands(tool, ["album", tool, self.library_folder(str(body["folder"])), self.named, option])
         if tool == "changed":
@@ -1193,7 +1199,7 @@ class Site:
                     found.append({"name": path.name, "when": path.stat().st_mtime})
         return sorted(found, key=lambda file: -file["when"])
 
-    def cover(self, album_id: int) -> bytes | None:
+    def cover(self, album_id: int, large: bool = False) -> bytes | None:
         library = self.open_library()
         album = library.get_album(album_id) if library else None
         if album is None:
@@ -1201,18 +1207,18 @@ class Site:
         art = os.fsdecode(album.artpath) if album.artpath else ""
         item = next(iter(album.items()), None)
         source = art if art and Path(art).is_file() else os.fsdecode(item.path) if item else ""
-        return thumbnail(source, Path(source).stat().st_mtime) if source and Path(source).is_file() else None
+        return small_or_large(Path(source), large) if source and Path(source).is_file() else None
 
     def covers(self, folder: str) -> list[dict]:
         """The covers that the sources have for an album, for "Change cover"."""
         with self.matches_lock:
             return call("album", "cover", self.library_folder(folder), self.named)["covers"]
 
-    def candidate(self, number: int) -> bytes | None:
-        """The small picture of one of them, as it was saved. Nothing is fetched."""
+    def candidate(self, number: int, large: bool = False) -> bytes | None:
+        """The picture of one of them, as it was saved. Nothing is fetched."""
         file = next((cover["file"] for cover in read_found(self.library_db)["covers"] if cover["number"] == number), None)
         path = file and found_dir(self.library_db) / file
-        return thumbnail(str(path), path.stat().st_mtime) if path and path.is_file() else None
+        return small_or_large(path, large) if path and path.is_file() else None
 
     def mark(self, body: dict) -> None:
         """Stars or a heart for a song or an album, by its ID."""
@@ -1238,7 +1244,13 @@ class Site:
         """What the page of an album shows beside its songs."""
         library = self.open_library()
         album = library.get_album(int(number)) if library and re.fullmatch("[0-9]{1,18}", number) else None
-        return facts.info(library, album) if album else None
+        if not album:
+            return None
+        found, size = facts.info(library, album), None
+        with suppress(OSError, Image.DecompressionBombError):
+            size = image_size(current(album) or b"")
+        found["album"]["cover"] = size
+        return found
 
     def found(self, text: str, make) -> dict:
         """What `make` returns for the songs that fit a search, or what is wrong with the search."""
@@ -1347,17 +1359,26 @@ def last_change(path: Path) -> tuple[int, int]:
         return 0, 0
 
 
-@lru_cache(maxsize=2000)
-def thumbnail(path: str, mtime: float) -> bytes | None:  # mtime: a new cover is read again.
+def picture(path: str, edge: int, quality: int) -> bytes | None:
     data = Path(path).read_bytes() if path.lower().endswith((".jpg", ".jpeg", ".png")) else embedded_cover(MutagenFile(path))
     if not data:
         return None
     with Image.open(io.BytesIO(data)) as image:
         image = image.convert("RGB")
-        image.thumbnail((360, 360))
+        image.thumbnail((edge, edge))
         output = io.BytesIO()
-        image.save(output, "JPEG", quality=85)
+        image.save(output, "JPEG", quality=quality)
     return output.getvalue()
+
+
+@lru_cache(maxsize=2000)
+def thumbnail(path: str, mtime: float) -> bytes | None:  # mtime: a new cover is read again.
+    return picture(path, 360, 85)
+
+
+def small_or_large(path: Path, large: bool) -> bytes | None:
+    """Only the small ones are kept in memory. A large one has the size of the largest cover that groovedex takes."""
+    return picture(str(path), MAX_PX, 95) if large else thumbnail(str(path), path.stat().st_mtime)
 
 
 def handler(site: Site, port: int) -> type[BaseHTTPRequestHandler]:
@@ -1469,9 +1490,9 @@ def handler(site: Site, port: int) -> type[BaseHTTPRequestHandler]:
                         return self.audio(path)
                 image = None
                 if url.path == "/cover" and query.get("id", "").isdecimal():
-                    image, kind = site.cover(int(query["id"])), "image/jpeg"
+                    image, kind = site.cover(int(query["id"]), "large" in query), "image/jpeg"
                 elif url.path == "/cover" and query.get("candidate", "").isdecimal():
-                    image, kind = site.candidate(int(query["candidate"])), "image/jpeg"
+                    image, kind = site.candidate(int(query["candidate"]), "large" in query), "image/jpeg"
                 elif url.path == "/cover" and query.get("folder"):
                     image, kind = site.folder_cover(query["folder"]), "image/jpeg"
                 elif url.path == "/spectrum":

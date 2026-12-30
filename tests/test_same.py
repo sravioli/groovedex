@@ -69,6 +69,7 @@ ACTIONS = {
     "run changed, yes": ({"yes": True}, ["tags", "--from-files", "--yes"]),
     "run edit": ({"folder": "{lib}/Art/Alb", "values": {"year": "1999", "genres": "Rock; Metal"}}, ["album", "edit", "{lib}/Art/Alb", "year=1999", "genres=Rock; Metal"]),
     "run edit, song": ({"folder": "{lib}/Art/Deluxe", "song": "1-2", "values": {"title": "New"}}, ["album", "edit", "{lib}/Art/Deluxe", "--song", "1-2", "title=New"]),
+    "run edit, song by ID": ({"folder": "{lib}/Art/Deluxe", "songs": {"3": {"title": "New"}}}, ["album", "edit", "{lib}/Art/Deluxe", "--song", "#3", "title=New"]),
     "run cover": ({"folder": "{lib}/Art/Alb", "from": "{files}/mine.png"}, ["album", "cover", "{lib}/Art/Alb", "--from", "{files}/mine.png"]),
     "covers": ({"folder": "{lib}/Art/Alb"}, ["album", "cover", "{lib}/Art/Alb"]),
     "mark": ({"album": 1, "rating": 4}, ["mark", "{lib}/Art/Alb", "--rating", "4"]),
