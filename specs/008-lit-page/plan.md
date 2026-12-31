@@ -66,5 +66,5 @@ A new file also joins `PAGE_FILES` in `ui.py`, `MODULES` in `page_script.py` and
 A module imports from `lit.js`, `parts.js`, `state.js` and other sections, never from `page.js`, which starts the page when it
 is read.
 
-After each section: all tests, and pictures of before and after. After steps 2 and 4 the maintainer tries it.
+After each section: all tests, and pictures of before and after. After steps 2 and 4 it is tried by hand.
 Decisions are in [research.md](research.md), the parts in [contracts/parts.md](contracts/parts.md).

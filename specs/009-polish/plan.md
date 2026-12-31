@@ -4,7 +4,7 @@
 
 ## Summary
 
-Four parts, each one ending with the maintainer: accessibility, the design rules, the review of each section, motion. The first is
+Four parts, each one ending with an approval: accessibility, the design rules, the review of each section, motion. The first is
 planned in full here. What the third fixes, and which animations the fourth has, is chosen on the way, so their tasks
 are added then.
 
@@ -49,7 +49,7 @@ tests/
 DESIGN.md         # new, in the root: look, motion, icons, feel
 specs/009-polish/
 ├── wcag.md       # each criterion, and how it is met
-├── findings.md   # for each section: what was found, and what the maintainer chose
+├── findings.md   # for each section: what was found, and what was chosen
 └── motion.md     # for each animation: what it explains, and when it was approved
 ```
 
@@ -59,29 +59,29 @@ specs/009-polish/
 
 1. **Measure**: `test_everyone.py` goes through the sections and dialogs and finds what research 1 lists. What fails is
    marked as expected, with the task that repairs it.
-2. **Colors**: text at 7:1 in both themes (research 2). The maintainer has seen pictures of before and after.
+2. **Colors**: text at 7:1 in both themes (research 2). Pictures of before and after are approved.
 3. **Sizes**: text in `rem`, targets of 44 px on touch screens, the album page and the Inbox at 320 px. Forced colors and less
    transparency.
 4. **Keyboard and screen reader**: "Skip to the content", the order of headings, what is said, then each main task with the keyboard. Each
    criterion of WCAG 2.2, one by one. Then each main task with Orca.
 5. **Options**: `looks.js`, the tab "Accessibility", also in the setup. More contrast.
-6. *The maintainer tries it.*
+6. *It is tried by hand.*
 
 ### B. The rules
 
-`DESIGN.md` is written from the page as it is then, with the rules of `UI.md` for look, motion and icons moved into it. *The
-maintainer decides on each ban.*
+`DESIGN.md` is written from the page as it is then, with the rules of `UI.md` for look, motion and icons moved into it. *Each
+ban is decided on by itself.*
 
 ### C. Each section
 
 In this order: Library, album, Inbox, matches, Discover, Playlists, Settings and setup, player and lyrics, dialogs, what is around the
-page. For each: look at it with the rules of `DESIGN.md` and the review of Impeccable, write the findings with pictures, *the maintainer
-chooses*, build, pictures of before and after, *the maintainer approves*.
+page. For each: look at it with the rules of `DESIGN.md` and the review of Impeccable, write the findings with pictures, *a choice
+is made*, build, pictures of before and after, *approval*.
 
 ### D. Motion
 
 1. `moves.js` takes over what `page.js` has, with no change that is seen ([contracts/moves.md](contracts/moves.md)).
-2. The album glide, until *the maintainer approves it*.
+2. The album glide, until *it is approved*.
 3. Each other animation in the same way, one at a time. The candidates are in research 7.
 
 ### The end

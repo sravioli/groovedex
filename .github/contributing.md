@@ -25,7 +25,7 @@ Do not use issues to share, request, or link to copyrighted files.
    that nobody suggested your idea before.
 2. Open a
    [feature request](https://github.com/sravioli/groovedex/issues/new?template=feature_request.yml).
-3. Wait for feedback from the maintainer before you start work.
+3. Wait for feedback before you start work.
 
 ## Environment setup
 
@@ -136,7 +136,7 @@ docs: explain how to add a Genius token
 
 ## Releases
 
-The maintainer runs `cog bump --auto`. Cocogitto takes the next version from the commit messages, writes it to
+`cog bump --auto` makes a release. Cocogitto takes the next version from the commit messages, writes it to
 `pyproject.toml` and `uv.lock`, adds the commits to `CHANGELOG.md`, and pushes a tag. A workflow then publishes the
 GitHub release. Do not edit `CHANGELOG.md` by hand.
 

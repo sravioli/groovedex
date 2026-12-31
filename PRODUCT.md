@@ -46,7 +46,7 @@ can be put back.
   for what the page says.
 - **Wanted of the interface:** snappy, responsive and polished. Animations and effects that are a pleasure, but no slop:
   every detail is thought out.
-- **Open to change:** the look, the wording and the sections, but the maintainer takes part in most decisions. Ask before
+- **Open to change:** the look, the wording and the sections, but most decisions are not for an agent alone. Ask before
   you change them.
 
 ## Evidence on Hand
@@ -65,7 +65,7 @@ can be put back.
 
 ## Accessibility & Inclusion
 
-Everyone must be able to use groovedex. This is a requirement of the maintainer, not a wish, and comes before looks.
+Everyone must be able to use groovedex. This is a requirement, not a wish, and comes before looks.
 
 - The standard is WCAG 2.2: all of level A and AA, and AAA wherever it can be met.
 - The page follows the settings of the computer for theme, contrast, forced colors, motion and text size, and offers its own

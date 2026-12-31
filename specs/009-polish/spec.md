@@ -4,14 +4,14 @@
 
 **Created**: 2026-12-26
 
-**Status**: Built. The maintainer tried the whole page on 2026-12-31 and accepted it. Merged into `main` on the same day
+**Status**: Built. The whole page was tried and accepted on 2026-12-31. Merged into `main` on the same day
 
 **Input**: "maximum accessibility [...] literally everyone must be able to use the product"; "ui must feel snappy, responsive and
 polished. cool animations and effect NO slop. everything must feel thought out, every detail"
 
 The page is built in one way since 008. Now it may change. The order is fixed, as each part decides things for the next:
 accessibility sets colors and sizes, the design rules write them down, the review of each section uses those rules, and motion
-comes last. The maintainer decides on the look, on what is fixed and on each animation.
+comes last. The look, what is fixed and each animation need an approval.
 
 ## User Scenarios & Testing
 
@@ -65,23 +65,23 @@ accessibility in `UI.md`.
 
 **Acceptance Scenarios**:
 
-1. **Given** both files, **Then** no rule is in both, and none of today is lost unless the maintainer dropped it.
-2. **Given** the list of what is banned (blur, glows, covers that tilt and so on), **Then** the maintainer has decided for each
+1. **Given** both files, **Then** no rule is in both, and none of today is lost unless it was dropped on purpose.
+2. **Given** the list of what is banned (blur, glows, covers that tilt and so on), **Then** it is decided for each
    whether it stays.
 
 ---
 
 ### User Story 4 - Each section is reviewed and put right (Priority: P2)
 
-Library, album, Inbox, matches, Discover, Playlists, Settings, the player and the dialogs are looked at one by one. The maintainer
-gets the findings, with a picture and a suggestion for each, and chooses what is fixed.
+Library, album, Inbox, matches, Discover, Playlists, Settings, the player and the dialogs are looked at one by one. The
+findings are shown, with a picture and a suggestion for each, and what is fixed is chosen from them.
 
 **Independent Test**: for one section, compare the list of what was chosen with the page.
 
 **Acceptance Scenarios**:
 
-1. **Given** the findings of a section, **Then** nothing of it is built before the maintainer has chosen.
-2. **Given** a finding that is chosen, **Then** pictures of before and after are shown to the maintainer.
+1. **Given** the findings of a section, **Then** nothing of it is built before it is chosen.
+2. **Given** a finding that is chosen, **Then** pictures of before and after are shown for approval.
 3. **Given** a finding that is not chosen, **Then** it is written down with the reason, and not brought up again.
 
 ---
@@ -98,7 +98,7 @@ feels the same everywhere.
 **Acceptance Scenarios**:
 
 1. **Given** the album grid, **When** a search or another grouping changes it, **Then** the albums glide. This one is polished first,
-   until the maintainer approves it, and is the model for the others.
+   until it is approved, and is the model for the others.
 2. **Given** a row that is taken off a list, **Then** it goes at once and the others glide into its place. The press never waits
    for it.
 3. **Given** an animation that runs, **When** something changes again, **Then** it goes on from where things are at that moment.
@@ -113,7 +113,7 @@ feels the same everywhere.
 - The page is open in two tabs, and an option is changed in one of them.
 - The browser keeps nothing for the page (private window): the options work until it is closed.
 - 3000 albums, with more contrast and large text.
-- A rule of AAA that cannot be met: it is written down with the reason, and the maintainer knows of it.
+- A rule of AAA that cannot be met: it is written down with the reason, and reported.
 
 ## Requirements
 
@@ -127,12 +127,12 @@ feels the same everywhere.
   text size.
 - **FR-006**: `DESIGN.md` MUST hold the rules for look, motion, icons, words and feel, and `UI.md` those for code, tests, speed and
   accessibility, which tests check.
-- **FR-007**: The maintainer MUST choose what is fixed in each section, and approve each animation, before the next one begins.
+- **FR-007**: What is fixed in each section MUST be chosen, and each animation approved, before the next one begins.
 - **FR-008**: Each animation MUST have one line that says what it explains. Without an answer it is not built.
 - **FR-009**: Only what is on the screen moves, nothing waits for an animation, and an animation MUST NOT make the page stutter.
 - **FR-010**: The page MUST stay as fast as at the end of 008, with 3000 albums, in Chromium and Firefox.
-- **FR-011**: The security policy, the offline use and the privacy of the page MUST stay as they are. No new library, but for the search: the maintainer asked for one (uFuzzy).
-- **FR-012**: No function may go or move to another section, unless the maintainer chose so in the review.
+- **FR-011**: The security policy, the offline use and the privacy of the page MUST stay as they are. No new library, but for the search: one was asked for (uFuzzy).
+- **FR-012**: No function may go or move to another section, unless that was chosen in the review.
 
 ## Out of scope
 
@@ -148,7 +148,7 @@ feels the same everywhere.
 - **SC-002**: No text and no edge in any section, dialog and state is below its contrast, in both themes, with and without more contrast.
 - **SC-003**: At 320 px and at 200% text size, nothing is cut off or lost in any section or dialog.
 - **SC-004**: Each step is within its limit in the timings of 008: 110 ms for a search, 330 ms for others.
-- **SC-005**: The maintainer has approved each section and each animation.
+- **SC-005**: Each section and each animation is approved.
 - **SC-006**: All tests pass, and each repair of accessibility has a test that fails without it, wherever a test can see it.
 
 ## Assumptions

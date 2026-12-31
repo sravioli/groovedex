@@ -1,6 +1,6 @@
 # What moves, and what it explains
 
-One line for each, as DESIGN.md asks. The maintainer approves each one.
+One line for each, as DESIGN.md asks. Each one is approved by itself.
 
 ## Albums that glide (T036)
 

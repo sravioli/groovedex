@@ -9,7 +9,7 @@ one commit on `lit`; one that touches `draw()`, `page/grid.js`, `page/library.js
 `specs/008-lit-page/speed.py` (FR-010). A task that changes a rule changes it in `UI.md` or `DESIGN.md` too. A task that changes what is seen says so; any other difference in the pictures of
 `specs/008-lit-page/pictures.py` is a mistake.
 
-**Gates**: a task in bold waits for the maintainer. Nothing after it begins before the answer, unless the task says so.
+**Gates**: a task in bold waits for a decision. Nothing after it begins before the answer, unless the task says so.
 
 ## Phase 1: Setup
 
@@ -62,7 +62,7 @@ one commit on `lit`; one that touches `draw()`, `page/grid.js`, `page/library.js
 - [X] T018 [US2] Add the tab "Accessibility" to `page/settings.js`, with the four options, each beginning with "As on the computer", and one line on what it does. They apply at once and are no part of "Save". `document` tells by `looks` when one changes, also by the button for the theme. The setup shows them too. Tests of names in `tests/test_accessibility.py`, and in `tests/test_everyone.py` that each works, stays after a reload and does not make "Save" appear
 - [X] T019 [US2] Describe the options in `docs/page.md`, and `page/looks.js` in "Where things are" of `UI.md`. Empty "Not met yet" in `UI.md`, or say there why something cannot be met, and change "Settings of the computer" and "Options of the page" to what is true
 - [X] T020 [US2] Run axe from outside the project over all scenes, the timings of `specs/008-lit-page/speed.py`, and quickstart 2 and 3 in Chromium and Firefox. Repair what they find
-- [X] T021 [US2] **The maintainer tries the page** with the options, the keyboard and, if they wish, Orca. What they find becomes tasks here, before going on
+- [X] T021 [US2] **Try the page by hand** with the options, the keyboard and, if possible, Orca. What is found becomes tasks here, before going on
 
 **Checkpoint**: accessibility is done. From here on no change may take from it: `tests/test_everyone.py` runs with all tests.
 
@@ -75,13 +75,13 @@ one commit on `lit`; one that touches `draw()`, `page/grid.js`, `page/library.js
 **Independent test**: quickstart 4.
 
 - [X] T022 [US3] Write `DESIGN.md` in the root with `/impeccable document`, from the page as it is: colors, sizes, distances, parts, icons, motion, feel. Move the sections "Icons", "Buttons and lists", "Motion", "Words" and the list of bans out of `UI.md` into it, and lead from one to the other. The rules of "Everyone can use it" stay in `UI.md`, as they are tested; `DESIGN.md` only leads there
-- [X] T023 [US3] **The maintainer decides on each ban** (zoom and tilt, rows that lift, glows, gradients, blur, a bounce that one can count, cards one after another, numbers that count up, colors from covers, sparkles), and approves `DESIGN.md`. Write the decisions into it
+- [X] T023 [US3] **Decide on each ban** (zoom and tilt, rows that lift, glows, gradients, blur, a bounce that one can count, cards one after another, numbers that count up, colors from covers, sparkles), and approve `DESIGN.md`. Write the decisions into it
 
 ---
 
 ## Phase 6: User Story 4 - Each section is reviewed and put right (P2)
 
-**Goal**: each section as good as it can be, in the eyes of the maintainer.
+**Goal**: each section as good as it can be, and approved.
 
 **Independent test**: for one section, compare what was chosen in `specs/009-polish/findings.md` with the page.
 
@@ -89,9 +89,9 @@ Each task is one section, in these steps:
 
 1. Look at it with `/impeccable critique` and `/impeccable audit` and the rules of `DESIGN.md`: both themes, 1440, 850 and 390 px, empty, loading, full, with an error, with long names.
 2. Write the findings to `specs/009-polish/findings.md`, each with a picture, a suggestion and how much it matters.
-3. **The maintainer chooses.** What is not chosen stays there with the reason, and is not brought up again.
+3. **Choose.** What is not chosen stays there with the reason, and is not brought up again.
 4. Build what was chosen, in the module of the section, with tests for each change of behavior.
-5. **The maintainer approves** the pictures of before and after.
+5. **Approve** the pictures of before and after.
 
 No function goes or moves to another section unless it was chosen in step 3 (FR-012).
 
@@ -116,21 +116,21 @@ No function goes or moves to another section unless it was chosen in step 3 (FR-
 
 - [X] T034 [US5] Create `page/moves.js` as in [contracts/moves.md](contracts/moves.md) from `still`, `move`, `spot`, `glide`, `onScreen`, `places`, `settle` and `go` of `page/page.js`. It imports nothing from there. Add it to "Where things are" of `UI.md`, `PAGE_FILES` of `ui.py`, `MODULES` of `tests/page_script.py` and `tests/test_groovedex.py`. Albums and their titles get `data-moves` in `page/library.js`. Tests of each rule of the contract in `tests/test_lit.py`. Seen: nothing new
 - [X] T035 [US5] Take `close()` out of `page/page.js`: a row that is taken off a list goes at once and the others glide up, by `page/moves.js`. The press waits for nothing. Tests in `tests/test_lit.py`
-- [X] T036 [US5] Polish the album glide in `page/moves.js` with `/impeccable animate`: frames of the start, middle and end, with and without less movement; typing fast, pressing twice, scrolling, keyboard, 390 px, both themes, both browsers, 3000 albums. The motion reviewer of Impeccable judges the frames, two rounds at most; where it and `DESIGN.md` differ, `DESIGN.md` wins. Write to `specs/009-polish/motion.md` what it explains. **The maintainer approves it.** Its springs and times become the rule in `DESIGN.md`
-- [X] T037 [US5] Polish the rows that go, of T035, in the same way in `page/moves.js`. **The maintainer approves it**
-- [X] T038 [US5] Polish the cover that opens an album and the way back in `page/moves.js`, with its time of 260 ms, in the same way. **The maintainer approves it**
-- [X] T039 [US5] Polish the marks of tabs and sections, and notices, in `page/moves.js`, in the same way. **The maintainer approves it**
-- [X] T040 [US5] **The maintainer chooses** which candidates of research 7 are built: Inbox rows between their groups, the queue, Needs attention and duplicates, Discover. Each one becomes a task here, with what it explains, and is polished and approved like T036 before the next begins
+- [X] T036 [US5] Polish the album glide in `page/moves.js` with `/impeccable animate`: frames of the start, middle and end, with and without less movement; typing fast, pressing twice, scrolling, keyboard, 390 px, both themes, both browsers, 3000 albums. The motion reviewer of Impeccable judges the frames, two rounds at most; where it and `DESIGN.md` differ, `DESIGN.md` wins. Write to `specs/009-polish/motion.md` what it explains. **Approve it.** Its springs and times become the rule in `DESIGN.md`
+- [X] T037 [US5] Polish the rows that go, of T035, in the same way in `page/moves.js`. **It is approved**
+- [X] T038 [US5] Polish the cover that opens an album and the way back in `page/moves.js`, with its time of 260 ms, in the same way. **It is approved**
+- [X] T039 [US5] Polish the marks of tabs and sections, and notices, in `page/moves.js`, in the same way. **It is approved**
+- [X] T040 [US5] **Choose** which candidates of research 7 are built: Inbox rows between their groups, the queue, Needs attention and duplicates, Discover. Each one becomes a task here, with what it explains, and is polished and approved like T036 before the next begins
 
 ---
 
 ## Phase 8: The end
 
-- [X] T041 Look at the whole page once more with `/impeccable polish` and the rules of `DESIGN.md`. **The maintainer chooses** from what it finds, as in Phase 6
+- [X] T041 Look at the whole page once more with `/impeccable polish` and the rules of `DESIGN.md`. **Choose** from what it finds, as in Phase 6
 - [ ] T042 Go through all of `specs/009-polish/quickstart.md` in Chromium and Firefox, with axe from outside, and write the last times to it. Compare `POLICY` in `ui.py` and the files in `page/vendor/` with `main`: no wider policy, no new library, no request to another server (FR-011). Open: Orca, a real phone and a real touch screen, by hand
 - [X] T043 Bring `docs/page.md`, `README.md`, `PRODUCT.md`, `CHANGELOG.md` and the pictures in `.github/assets/` up to date
-- [X] T044 **The maintainer tries the whole page.** Write the result to `specs/009-polish/spec.md` as its status
-- [X] T045 **After the word of the maintainer**: merge `lit` into `main` once, with all tests before and after. Impeccable is not in git, so ask whether it is to be installed in the main folder too
+- [X] T044 **Try the whole page by hand.** Write the result to `specs/009-polish/spec.md` as its status
+- [X] T045 **After an approval**: merge `lit` into `main` once, with all tests before and after. Impeccable is not in git, so ask whether it is to be installed in the main folder too
 
 ---
 
@@ -140,14 +140,14 @@ No function goes or moves to another section unless it was chosen in step 3 (FR-
   (7) needs their final layout.
 - In Phase 3: T004, then T005 before T006 to T008, as they build on `rem`. T011 and T012 before T013 and T014.
 - In Phase 4: T015 before all others.
-- In Phase 6 and from T036 on: one at a time, as each waits for the maintainer.
+- In Phase 6 and from T036 on: one at a time, as each waits for an approval.
 
 ## In parallel
 
-Almost nothing: most tasks change `page/page.css` or wait for an answer. While the maintainer looks at one section, the findings of the
+Almost nothing: most tasks change `page/page.css` or wait for an answer. While one section is looked at, the findings of the
 next one can be written (steps 1 and 2), but not built.
 
 ## What comes first
 
-Phases 1 to 4 are of use by themselves: a page that everyone can use. Nothing is merged before T045, though, as the maintainer wants
+Phases 1 to 4 are of use by themselves: a page that everyone can use. Nothing is merged before T045
 one merge.

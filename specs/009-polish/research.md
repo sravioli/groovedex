@@ -73,6 +73,6 @@ A screen reader cannot be tested by a script in a way that says how it is to use
 - What exists: the album glide, the cover that opens an album, the marks of tabs and sections, a row that closes, notices.
 - `close()` makes the press wait 180 ms for the row to go. It is replaced: the row goes at once and the others glide up.
 - Candidates, each with what it explains: Inbox rows between their groups (where it went), the queue (what is next), Needs attention
-  and duplicates (what is done), Discover (hidden or saved for later). The maintainer may drop or add some.
+  and duplicates (what is done), Discover (hidden or saved for later). Some may be dropped or added.
 - Rejected: View Transitions for lists. They take a picture of the page, block it meanwhile, and cannot be interrupted.
 - The lists of albums are drawn in parts (`grid.js`) and only what is on the screen is measured. A new animation must not change that.

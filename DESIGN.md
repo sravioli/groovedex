@@ -242,8 +242,8 @@ Movement shows what changed: where something came from, or where it went.
 **The Quiet Page Rule.** What one does many times a day only fades or slides a little. A few moments are highlights, such as albums that
 glide to a new place and a cover that opens its album.
 
-**The One Line Rule.** Each animation has one line that says what it explains. Without an answer it is not built. The maintainer approves
-each one, and it stays only once it is polished.
+**The One Line Rule.** Each animation has one line that says what it explains. Without an answer it is not built. Each one
+needs an approval, and stays only once it is polished.
 
 - Things leave faster than they come, and use the curve `--ease`. Only what goes to a new place has a spring, from
   [Motion](https://motion.dev), as in `settle()`: it looks done after 250 ms, does not go too far, and keeps its speed when the place
@@ -261,7 +261,7 @@ be read" and "Try again", not an error code alone. A heading has a capital only 
 
 ## Do's and Don'ts
 
-Decided by the maintainer on 2026-12-27.
+Decided on 2026-12-27.
 
 ### Do
 

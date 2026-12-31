@@ -46,12 +46,12 @@ Tried in Firefox 162 with real forced colors, light and dark, and with axe in Ch
 
 ## Library (T024)
 
-Looked at on 2026-12-27 with critique and audit, on made-up music, in both themes at 1440, 850 and 390 px. The pictures are on the maintainer's computer,
+Looked at on 2026-12-27 with critique and audit, on made-up music, in both themes at 1440, 850 and 390 px. The pictures are not in git,
 in `~/.cache/groovedex-009/library-review`: A is `review-a`, B is `review-b`, L is `review-library`. Nearly every made-up album has a fault, so F1 and F10
 look worse there than with real music. Not tried: a real phone, real covers. Found while building, and repaired: with
 forced colors the tabs had the color for links, which can be dark blue on black.
 
-P1 matters most, P3 least. "Chosen" is filled in by the maintainer.
+P1 matters most, P3 least. "Chosen" is filled in after the review.
 
 | No. | How much | What was found                                                                                                       | Suggestion                                                                     | Picture                                      | Chosen |
 | --- | -------- | -------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------ | -------------------------------------------- | ------ |

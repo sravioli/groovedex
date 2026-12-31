@@ -26,7 +26,7 @@ broken before goes to `specs/008-lit-page/found.md` (FR-008).
 
 ## Phase 2: Foundation
 
-**Purpose**: what every section needs. No section moves before this is done. It begins when the maintainer has approved the spec
+**Purpose**: what every section needs. No section moves before this is done. It begins when the spec is approved
 and the plan.
 
 - [x] T003 Rename the functions for text in `page/page.js` that have the name of a shared part, such as `button` to `buttonText`, and `nothing` to `nothingFits`, with their callers there and in `tests/test_accessibility.py` (FR-005, research 7)
@@ -80,10 +80,10 @@ With the first section that needs it, a part that several sections use goes to `
 
 **Independent test**: `quickstart.md`, part 4, steps 1, 4 and 6.
 
-- [x] T018 [US1] **The maintainer tries all sections.** Add what they find to `specs/008-lit-page/tasks.md` as new tasks, before going on
-- [x] T018a [US2] Found by the maintainer: opening an album, the way back and the tabs of Library are slow, in Firefox above all. The albums stay in their place, hidden, while another page is shown (`draw`); the play button needs no container; long lists begin with 40 rows (`firstOf`); no rule of `page.css` or `basecoat.css` searches the whole page. Tests in `tests/test_lit.py`
-- [x] T018b [US2] Found by the maintainer: after a search, an album from further down the list only fades in, and does not glide. Chosen: it glides in over 64 px from the side where it was, and fades in (`settle`). Tests in `tests/test_lit.py`
-- [x] T018d [US2] Found by the maintainer: closing an album is still not snappy. `page/grid.js`: the list of the whole library stays, folded, and a search, a filter or another tab gets a list of its own; what nobody waits for is done in small parts, one for each frame. Tests in `tests/test_lit.py`
+- [x] T018 [US1] **Try all sections by hand.** Add what is found to `specs/008-lit-page/tasks.md` as new tasks, before going on
+- [x] T018a [US2] Found by hand: opening an album, the way back and the tabs of Library are slow, in Firefox above all. The albums stay in their place, hidden, while another page is shown (`draw`); the play button needs no container; long lists begin with 40 rows (`firstOf`); no rule of `page.css` or `basecoat.css` searches the whole page. Tests in `tests/test_lit.py`
+- [x] T018b [US2] Found by hand: after a search, an album from further down the list only fades in, and does not glide. Chosen: it glides in over 64 px from the side where it was, and fades in (`settle`). Tests in `tests/test_lit.py`
+- [x] T018d [US2] Found by hand: closing an album is still not snappy. `page/grid.js`: the list of the whole library stays, folded, and a search, a filter or another tab gets a list of its own; what nobody waits for is done in small parts, one for each frame. Tests in `tests/test_lit.py`
 - [x] T018c [US2] Let `specs/008-lit-page/speed.py` time Firefox too, with covers, and with the time until an album has opened
 - [x] T019 [US1] Draw in `page/page.js` with Lit: the navigation, the task box of `drawJob`, the notice of `say`, "groovedex is not running" in `draw`, "The library cannot be read" in `load`, and what is there before the first answer. Test in `tests/test_lit.py` that groovedex goes away and comes back, and that a first load that fails can be tried again
 - [x] T020 [US1] Move the dialogs to `page/boxes.js`: `openProblems`, `openSpectrum`, `openScans`, `sure`, `drawEdit`, `drawCovers`, `openOptions`, `drawTags`, `drawSongs`. The lines of the log stay as they are (FR-001). Test in `tests/test_lit.py` that a dialog opened twice shows the second thing, and that "Cancel" of `sure` does nothing
@@ -110,7 +110,7 @@ what this phase says may stay.
 
 - [x] T025 Go through all of `specs/008-lit-page/quickstart.md`, by eye in Chromium and Firefox. Add the last times to it
 - [x] T026 Look for what is no longer true in `docs/page.md`, `README.md` and `PRODUCT.md`. They describe what a person sees, so little should change
-- [x] T027 **The maintainer tries the page.** Write the result to `specs/008-lit-page/spec.md` as its status
+- [x] T027 **Try the page by hand.** Write the result to `specs/008-lit-page/spec.md` as its status
 
 ---
 

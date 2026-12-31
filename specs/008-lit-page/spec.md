@@ -4,7 +4,7 @@
 
 **Created**: 2026-12-26
 
-**Status**: Done. The maintainer tried all sections on 2026-12-26 and accepted them. It is merged together with 009
+**Status**: Done. All sections were tried and accepted on 2026-12-26. It is merged together with 009
 
 **Input**: "plan the full migration of the ui to lit [...] migrate first the whole ui to lit and then fix it"
 
@@ -119,4 +119,4 @@ Today most steps are over the limits, so this story makes the page faster than i
   other.
 - **SC-003**: `e()`, `named()`, `renew()`, `merge()`, `change()`, `subject()` and the parts for text are gone.
 - **SC-004**: The pictures and what a screen reader gets are the same before and after, but for FR-008 and FR-009.
-- **SC-005**: The maintainer has used the page and found nothing that worked before and does not now.
+- **SC-005**: The page has been used by hand, and nothing was found that worked before and does not now.
