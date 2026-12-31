@@ -3,6 +3,7 @@
 import contextlib
 import http.server
 import json
+import os
 import re
 import shutil
 import subprocess
@@ -87,13 +88,14 @@ def checked(tmp_path, address, checks, answers, motion=False):
     if isinstance(state := answers.get("/api/state"), dict) and "job" in state:
         answers = {"/api/job": state["job"]} | answers
     # Motion needs the real time, as nothing is drawn in the virtual one: a picture that comes last keeps Chromium waiting.
+    patience = 110 if os.environ.get("CI") else 50  # The computers of GitHub are slower, and run four tests at a time.
     over, time = threading.Event(), [] if motion else ["--force-prefers-reduced-motion", "--virtual-time-budget=8000"]
     if motion:
-        answers = answers | {"/over": lambda *_: over.set() or {}, "/last": lambda *_: over.wait(50) and {}}
-        checks = "document.body.append(Object.assign(new Image(), {src: '/last'})); new MutationObserver(() => { if (document.title[0] === '{' || document.title.includes('Error')) fetch('/over'); }).observe(document.querySelector('title'), {childList: true});\n" + checks
+        answers = answers | {"/over": lambda *_: over.set() or {}, "/last": lambda *_: over.wait(patience) and {}}
+        checks = "document.body.append(Object.assign(new Image(), {src: '/last'})); new MutationObserver(() => { if (document.title[0] === '{' || document.title.includes('Error')) { const said = document.title; Object.defineProperty(document, 'title', {get: () => said, set() {}}); fetch('/over'); } }).observe(document.querySelector('title'), {childList: true});\n" + checks
     with serve(answers, SAY + checks) as url:
         shown = subprocess.run([BROWSER, "--headless=new", "--no-sandbox", "--disable-gpu", "--autoplay-policy=no-user-gesture-required", "--mute-audio", *time, f"--user-data-dir={tmp_path / 'profile'}", "--dump-dom", url + address],
-                               capture_output=True, text=True, timeout=60, check=True).stdout
+                               capture_output=True, text=True, timeout=patience + 10, check=True).stdout
     title = unescape(re.search("<title>(.*?)</title>", shown, re.DOTALL)[1])
     assert title.startswith("{"), title  # Else the checks did not come to their end.
     return json.loads(title)
@@ -102,7 +104,7 @@ def checked(tmp_path, address, checks, answers, motion=False):
 # Opens scenes of page_scenes.py, six at once, and does in each what `visit` says. `look` sets the width, the theme, touch, and what the computer asks for, such as {"forced-colors": "active"}.
 DRIVER = r"""
 import {writeFileSync} from 'node:fs';
-const [, port, scenes, servers, out, code, more] = process.argv, wait = ms => new Promise(go => setTimeout(go, ms)), left = Object.entries(JSON.parse(scenes)), urls = JSON.parse(servers), wrong = [], tried = {}, told = {}, visit = Object.getPrototypeOf(async () => {}).constructor('{scene, send, js, look, wait, writeFileSync, more}', code);
+const [, port, scenes, servers, out, code, more, tabs] = process.argv, wait = ms => new Promise(go => setTimeout(go, ms)), left = Object.entries(JSON.parse(scenes)), urls = JSON.parse(servers), wrong = [], tried = {}, told = {}, visit = Object.getPrototypeOf(async () => {}).constructor('{scene, send, js, look, wait, writeFileSync, more}', code);
 // The clock stands still at one moment, but time goes on for the timers. Sound neither loads nor fails.
 const FIRST = `{ const Real = Date, now = 1766750400000; Date = class extends Real { constructor(...all) { super(...(all.length ? all : [now])); } static now() { return now; } };
   HTMLMediaElement.prototype.play = async () => {}; Object.defineProperty(HTMLMediaElement.prototype, 'src', {set() {}}); }`;
@@ -120,7 +122,7 @@ async function worker() {
   let id = 0, name = '';
   await new Promise(go => ws.onopen = go);
   ws.onmessage = ({data}) => { const answer = JSON.parse(data); if (answer.method === 'Runtime.exceptionThrown') wrong.push(`${name}: ${answer.params.exceptionDetails.exception?.description || answer.params.exceptionDetails.text}`); open[answer.id]?.(answer); };
-  const send = (method, params = {}) => new Promise((go, stop) => { setTimeout(() => stop(Error(`${method}: no answer`)), 10000); open[++id] = answer => answer.error ? stop(Error(`${method}: ${answer.error.message}`)) : go(answer.result); ws.send(JSON.stringify({id, method, params})); });
+  const send = (method, params = {}) => new Promise((go, stop) => { setTimeout(() => stop(Error(`${method}: no answer`)), process.env.CI ? 60000 : 10000); open[++id] = answer => answer.error ? stop(Error(`${method}: ${answer.error.message}`)) : go(answer.result); ws.send(JSON.stringify({id, method, params})); });
   const js = async code => { const {result, exceptionDetails: bad} = await send('Runtime.evaluate', {expression: `(async () => {${LATER}${code}})()`, awaitPromise: true, returnByValue: true}); if (bad) throw Error(`${name}: ${bad.exception?.description}`); return result.value; };
   for (const domain of ['Page', 'Runtime', 'Accessibility']) await send(`${domain}.enable`);
   await send('Page.addScriptToEvaluateOnNewDocument', {source: FIRST});
@@ -139,7 +141,7 @@ async function worker() {
     } catch (error) { if (/no answer/.test(error.message) && tried[scene] < 3) { left.push([scene, [server, address, steps]]); return worker(); } wrong.push(`${scene}: ${error.message}`); } // Chromium now and then forgets to answer: once more, in a new tab.
   }
 }
-await Promise.all(Array.from({length: Math.min(6, left.length)}, worker));
+await Promise.all(Array.from({length: Math.min(6, Number(tabs), left.length)}, worker));
 writeFileSync(out, JSON.stringify([told, [...new Set(wrong)]]));
 process.exit(0);
 """
@@ -147,11 +149,12 @@ process.exit(0);
 
 def tour(scenes: dict, servers: dict, visit: str, more: str = "") -> tuple[dict, list[str]]:
     """What the script `visit` gives back for each scene, and the errors. It gets `scene`, `send`, `js`, `look`, `wait`, `writeFileSync` and `more`."""
+    cores = len(os.sched_getaffinity(0)) if hasattr(os, "sched_getaffinity") else os.cpu_count() or 1
     with contextlib.ExitStack() as stack:
         urls = {name: stack.enter_context(serve(answers)) for name, answers in servers.items() if any(scene[0] == name for scene in scenes.values())}
-        ports = [stack.enter_context(chromium(BROWSER, "--window-size=1440,1000", "--hide-scrollbars")) for _ in range(min(3, -(-len(scenes) // 6)))]  # One alone draws all pictures one after another.
+        ports = [stack.enter_context(chromium(BROWSER, "--window-size=1440,1000", "--hide-scrollbars")) for _ in range(min(3, cores // 4 or 1, -(-len(scenes) // 6)))]  # One alone draws all pictures one after another. More than the computer can take answer too late.
         folder = Path(stack.enter_context(tempfile.TemporaryDirectory()))
-        drivers = [subprocess.Popen(["node", "--input-type=module", "-e", DRIVER, port, json.dumps(dict(list(scenes.items())[at::len(ports)])), json.dumps(urls), str(folder / port), visit, more]) for at, port in enumerate(ports)]
+        drivers = [subprocess.Popen(["node", "--input-type=module", "-e", DRIVER, port, json.dumps(dict(list(scenes.items())[at::len(ports)])), json.dumps(urls), str(folder / port), visit, more, str(cores)]) for at, port in enumerate(ports)]
         if any([driver.wait(timeout=600) for driver in drivers]):
             raise RuntimeError("Node stopped with an error.")
         parts = [json.loads((folder / port).read_text()) for port in ports]

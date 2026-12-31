@@ -337,7 +337,7 @@ input[type=checkbox]{border-color:var(--muted-foreground)}
 }
 @media(min-width:768px) and (max-width:1000px){.top>.art{width:176px}.top>div{flex-basis:260px}}
 /* ---- Forced colors: the person chose a few colors, and backgrounds and shadows are gone. What only they said gets an edge or a system color.
-   Canvas and CanvasText only: the colors for buttons may come from another place, and then do not fit. */
+  Canvas and CanvasText only: the colors for buttons may come from another place, and then do not fit. */
 @media(forced-colors:active){
   :focus-visible,.btn:focus-visible,nav.tabs>a:focus-visible{outline:3px solid Highlight}
   .btn{background:Canvas!important;color:CanvasText;border-color:CanvasText}.btn:is(:disabled,[aria-disabled=true]){color:GrayText;border-color:GrayText;opacity:1}

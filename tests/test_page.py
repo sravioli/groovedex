@@ -323,7 +323,7 @@ def test_small_things_do_not_wait_for_a_long_task(person):
         start = time.monotonic()
         assert asks(site, "/api/no-hires", {"name": "-Art - Alb", "recorded": True})[0] == 200
         assert asks(site, "/api/hide-folders", {"folders": [str(person / "in/A")], "hide": True})[0] == 200
-        assert time.monotonic() - start < 10 and site.job.running
+        assert time.monotonic() - start < (30 if os.environ.get("CI") else 10) and site.job.running  # Much less than the task takes.
         assert site.state()["noHires"] == ["-Art - Alb"] and [row["name"] for row in site.state()["waiting"]] == ["B"]
         status, answer, _ = asks(site, "/api/no-hires", {"name": "Nobody - x", "recorded": True})
         assert status == 400 and "not an album of the library" in answer
@@ -727,7 +727,7 @@ def test_the_first_view_of_a_large_library(person):
     start = time.monotonic()
     state = ui.Site(person / "lib", [person / "in"], person / "old").state()
     assert len(state["albums"]) == len(state["left"]) == 1000 and len(state["albums"][0]["songs"]) == 12
-    assert time.monotonic() - start < 2
+    assert time.monotonic() - start < (10 if os.environ.get("CI") else 2)  # The computers of GitHub are slower, and run four tests at a time.
 
 
 def test_what_the_browser_may_keep(person):

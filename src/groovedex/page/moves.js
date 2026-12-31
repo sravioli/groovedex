@@ -27,7 +27,7 @@ const springOf = speed => springs[speed] ??= (() => { const path = spring({keyfr
 function fly(el, x, y, was = [0, 0]) {
   const speed = Math.round(Math.min(12, Math.max(-3, -(was[0] * x + was[1] * y) / (x * x + y * y)))) || 0, {path, timing} = springOf(speed);
   const run = el.animate({transform: [`translate(${x}px, ${y}px)`, 'none']}, timing);
-  if (speed) run.startTime = document.timeline.currentTime; // Else it stands still until the next frame.
+  if (speed) requestAnimationFrame(() => { if (run.playState === 'running' && run.currentTime < 16) run.currentTime = 16; }); // Else it stands still for a frame. Not from the time of the last frame: after a slow draw the glide would be over before it is seen.
   return {el, run, now: () => { const at = run.currentTime, part = at === null ? 0 : (path.next(at + 5).value - path.next(at).value) * 200; return [-x * part, -y * part]; }};
 }
 // `list` goes down the page. Each place that is asked for costs time, so of 3000 albums only those on the screen are, and `beyond` pixels further.

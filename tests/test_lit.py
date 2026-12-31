@@ -377,7 +377,8 @@ found.there = tiles().length > 9 && tiles().every(el => el.textContent.includes(
 search(''); await wait(500); search('album 1'); await until('that it glides', () => !nothingMoves());
 for (const one of document.getAnimations().filter(one => one.effect.target?.dataset.moves)) { one.pause(); one.currentTime = 80; } // On a busy computer a wait of 80 ms can outlast the glide.
 const flights = () => document.getAnimations().filter(one => one.effect.target?.dataset.moves && one.effect.getTiming().duration > 200), fresh = flights()[0].effect.getTiming().easing;
-const before = spots(); search('album 10'); await new Promise(go => requestAnimationFrame(go));
+const before = spots(); search('album 10'); for (const end = performance.now() + 500; performance.now() < end;); // A slow computer: the glide may not be over before it is drawn.
+await new Promise(go => requestAnimationFrame(go));
 const away = (el, at) => { const now = el.getBoundingClientRect(), {m41, m42} = new DOMMatrix(getComputedStyle(el).transform); return Math.hypot(at.left - now.left + m41, at.top - now.top + m42); }; // How far a place is from where the album ends.
 const goOn = all().slice(0, 40).map(el => [before.get(el.dataset.moves), el]).filter(([at]) => at && at.bottom > 0 && at.top < innerHeight);
 found.goesOn = !nothingMoves() && goOn.length > 0 && goOn.every(([at, el]) => away(el, el.getBoundingClientRect()) <= away(el, at) + 2);
