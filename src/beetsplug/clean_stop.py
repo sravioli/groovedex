@@ -4,13 +4,18 @@ The replaygain plugin sets its own handler for Ctrl+C, which swallows it: beets 
 imports all other albums and never exits, and groovedex waits for it with the import lock.
 Its thread also keeps beets alive after an error, such as a full disk.
 SIGTERM (systemd, a shutdown) and SIGHUP would kill beets in the middle of a file.
+
+It also lets the plugin measure the songs of an album at the same time: beets does so only with whole albums.
 """
 
 from __future__ import annotations
 
+import contextvars
+import copy
 import os
 import signal
 from contextlib import suppress
+from multiprocessing.pool import ThreadPool
 
 from beets import plugins, util
 from beets.plugins import BeetsPlugin
@@ -43,6 +48,19 @@ class Watcher(replaygain.ExceptionWatcher):
         self.daemon = True
 
 
+def measure_together(backend, songs: ThreadPool) -> None:
+    """Measure the songs of an album in this pool, one for all albums: so there are never more ffmpeg than threads."""
+    def album_gain(task):
+        def analyse(item):
+            # The context has the folder of the library, for the path of the song.
+            return context.copy().run(backend._analyse_item, item, task.target_level, task.peak_method, count_blocks=True)
+        context, found = contextvars.copy_context(), songs.imap(analyse, task.items)
+        in_order = copy.copy(backend)
+        in_order._analyse_item = lambda *_, **__: next(found)  # beets asks for one song after another.
+        return type(backend).compute_album_gain(in_order, task)
+    backend.compute_album_gain = album_gain
+
+
 class CleanStopPlugin(BeetsPlugin):
     def __init__(self) -> None:
         super().__init__()
@@ -69,4 +87,5 @@ class CleanStopPlugin(BeetsPlugin):
         def opened(threads: int) -> None:
             open_pool(threads)
             signal.signal(signal.SIGINT, stop)
+            measure_together(gain.backend_instance, ThreadPool(threads))
         gain.open_pool = opened

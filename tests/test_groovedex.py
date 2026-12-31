@@ -1780,17 +1780,32 @@ def test_apple_id_is_of_the_same_song(monkeypatch):
     assert itunes(("Money", 190), title="Money (Clean)", trackExplicitness="cleaned") == "1"
 
 
-def test_lyrics_sync_touches_only_changed_files(tmp_path, monkeypatch):
+def test_lyrics_sync_touches_only_changed_files(tmp_path, monkeypatch, capsys):
+    from beets.library import Item, Library
+    from mediafile import MediaFile
+
     from groovedex import lyrics
-    calls = []
-    monkeypatch.setattr(lyrics, "run_beets", lambda command, **options: calls.append(command) or 0)
+    monkeypatch.setenv("XDG_DATA_HOME", str(tmp_path / "data"))
+    db, root = config.organizer_library_db(tmp_path), tmp_path / "lib"
+    songs = [root / f"{name}.mp3" for name in "ab"]
+    root.mkdir()
+    library = Library(str(db), directory=str(root))
+    for path in songs:
+        path.write_bytes((b"\xff\xfb\x90\x64" + bytes(413)) * 4)
+        media = MediaFile(path)
+        media.title, media.lyrics = "in the file", "in the file"
+        media.save()
+        library.add(Item(path=os.fsencode(path), title="here", lyrics="here"))
+    settings = config.write_config(root, db)
     monkeypatch.setattr(lyrics, "upgrade_track_lyrics", lambda path, *rest: ("word" if path.stem == "a" else "none", []))
-    for name in "ab":
-        (tmp_path / f"{name}.flac").touch()
-    assert lyrics.lyrics_pass(tmp_path / "c.yaml", [tmp_path / "a.flac", tmp_path / "b.flac"], 1, False)
-    assert [command[-1] for command in calls] == [f"path:{tmp_path}/a.flac"]
-    monkeypatch.setattr(lyrics, "upgrade_track_lyrics", lambda *args: ("none", []))
-    assert lyrics.lyrics_pass(tmp_path / "c.yaml", [tmp_path / "a.flac"], 1, False) and len(calls) == 1  # Never the whole library.
+    assert lyrics.lyrics_pass(settings, songs, 1, False)
+    rows = lambda: [(item.title, item.lyrics) for item in Library(str(db), directory=str(root)).items("path+")]  # noqa: E731
+    assert rows() == [("here", "in the file"), ("here", "here")]  # Only the lyrics, and never the whole library.
+    songs[0].write_bytes(b"")  # Cannot be read: the others still get theirs.
+    monkeypatch.setattr(lyrics, "upgrade_track_lyrics", lambda *args: ("word", []))
+    assert not lyrics.lyrics_pass(settings, songs, 1, False) and str(songs[0]) in capsys.readouterr().err
+    assert rows() == [("here", "in the file")] * 2
+    assert not lyrics.lyrics_pass(tmp_path / "none.yaml", songs[1:], 1, False)
 
 
 def test_other_recordings_are_not_editions():
@@ -1825,6 +1840,22 @@ def test_verdict_needs_a_working_ffmpeg_and_follows_the_audio(tmp_path, monkeypa
     assert verdicts.notes(track) == ["fake"] and len(results) == 1
     noise(2)  # As long as the first.
     assert verdicts.notes(track) == [] and not results
+
+
+def test_a_verdict_that_comes_while_the_others_are_written_is_kept(tmp_path, monkeypatch):
+    from groovedex import spectrum
+    record, write = tmp_path / "v.json", spectrum.write_whole
+    verdicts = spectrum.Verdicts(record)
+    verdicts.put(tmp_path / "1.flac", {"stamp": "1", "notes": [], "ok": False})
+
+    def slow(*args):
+        monkeypatch.setattr(spectrum, "write_whole", write)
+        verdicts.put(tmp_path / "2.flac", {"stamp": "2", "notes": ["fake"], "ok": False})  # As another thread does.
+        write(*args)
+    monkeypatch.setattr(spectrum, "write_whole", slow)
+    verdicts.save()
+    verdicts.save()
+    assert spectrum.Verdicts(record).entries == verdicts.entries and len(verdicts.entries) == 2
 
 
 def test_check_survives_an_odd_file(tmp_path, monkeypatch, capsys):
@@ -1917,6 +1948,24 @@ def test_import_goes_on_after_a_failed_copy(tmp_path):
 
 
 @pytest.mark.skipif(not shutil.which("ffmpeg"), reason="needs ffmpeg")
+def test_the_history_of_beets_is_read_as_beets_reads_it(tmp_path):
+    import pickle
+
+    from beets.importer.state import ImportState
+    statefile = tmp_path / "state.pickle"
+
+    def by_beets():
+        return ImportState(readonly=True, path=os.fsencode(statefile)).taghistory
+    strays.remember(statefile, [folder := tmp_path / "A"])  # No song in it.
+    assert importer.imported_before(statefile) == by_beets() == set()
+    (folder.mkdir(), (folder / "1.flac").touch())
+    strays.remember(statefile, [folder])
+    assert importer.imported_before(statefile) == by_beets() == {(os.fsencode(folder),)}
+    for broken in (b"", b"no pickle", pickle.dumps(["another", "form"]), pickle.dumps({"tagprogress": {}})):
+        statefile.write_bytes(broken)
+        assert importer.imported_before(statefile) == by_beets() == set()
+
+
 def test_stop_ends_an_import_that_measures_the_loudness(tmp_path):
     import signal
     for number in range(32):
@@ -2227,10 +2276,11 @@ def test_lyrics_pass_keeps_the_entries_of_missing_files(tmp_path, monkeypatch):
     db.parent.mkdir(parents=True, exist_ok=True)
     shutil.copy(tmp_path / "b.db", db)
     songs = sorted(library.rglob("*.flac"))
+    known = next(item for item in Library(str(db), directory=str(library)).items() if item.filepath == songs[0])
 
     def worker(paths, jobs, force, upgraded, dry_run):
         tags.write_embedded_lyrics(songs[0], "[00:01.00]New", "Test")
-        os.utime(songs[0], (time.time() + 5,) * 2)  # beets compares whole seconds.
+        os.utime(songs[0], (known.mtime,) * 2)  # In the second of the import: `beet update` passes over it.
         songs[1].unlink()
         upgraded.extend(songs)
     monkeypatch.setattr(lyrics, "lyrics_worker", worker)

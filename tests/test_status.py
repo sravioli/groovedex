@@ -103,7 +103,7 @@ def test_nothing_to_do(status, tmp_path):
 
 
 def test_the_automatic_import(status, tmp_path, monkeypatch):
-    monkeypatch.setattr(cli.auto, "is_on", lambda: True)
+    monkeypatch.setattr("groovedex.auto.is_on", lambda: True)
     code, data, text = status()
     assert code == 0 and data["auto"] is True and "groovedex auto --off" in text
 

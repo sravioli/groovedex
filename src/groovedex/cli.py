@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import copy
 import dataclasses
 import functools
 import inspect
@@ -10,47 +11,14 @@ import shlex
 import signal
 import sqlite3
 import sys
-from contextlib import contextmanager, suppress
-from importlib.metadata import version
+from contextlib import contextmanager, nullcontext, suppress
 from pathlib import Path
 from typing import Annotated, Literal
 
 import typer
-from beets.dbcore.db import DBAccessError
-from beets.library import Library
 from typer.core import TyperGroup
 
-from . import albums as album_commands
-from . import (
-    ask,
-    auto,
-    backup,
-    care,
-    config,
-    covers,
-    dedupe,
-    diff,
-    discography,
-    discover,
-    edit,
-    facts,
-    hires,
-    importer,
-    inbox,
-    listens,
-    matches,
-    missing,
-    moved,
-    others,
-    phone,
-    playlist,
-    records,
-    setup,
-    soulseek,
-    status,
-    ui,
-)
-from .check import analyze_new, mark_fine, run_check
+from . import ask, config, moved, records
 from .config import (
     CHOICES,
     CONFIG_PATH,
@@ -67,14 +35,43 @@ from .config import (
     verdicts_path,
     write_config,
 )
-from .importer import not_imported, skipped_albums
-from .lyrics import lyrics_pass
-from .notify import import_and_notify
+from .later import Later
 from .scan import albums_of, audio_files, check_paths, need_sources
-from .spectrum import Verdicts
-from .text import VERSIONS
+from .text import EDITABLE, VERSIONS
+
+# Each command loads only what it uses. All of them together take longer than many commands.
+album_commands = Later("groovedex.albums")
+auto = Later("groovedex.auto")
+backup = Later("groovedex.backup")
+care = Later("groovedex.care")
+check = Later("groovedex.check")
+covers = Later("groovedex.covers")
+database = Later("beets.dbcore.db")
+dedupe = Later("groovedex.dedupe")
+diff = Later("groovedex.diff")
+discography = Later("groovedex.discography")
+discover = Later("groovedex.discover")
+edit = Later("groovedex.edit")
+facts = Later("groovedex.facts")
+hires = Later("groovedex.hires")
+importer = Later("groovedex.importer")
+inbox = Later("groovedex.inbox")
+listens = Later("groovedex.listens")
+lyrics = Later("groovedex.lyrics")
+matches = Later("groovedex.matches")
+missing = Later("groovedex.missing")
+others = Later("groovedex.others")
+phone = Later("groovedex.phone")
+playlist = Later("groovedex.playlist")
+setup = Later("groovedex.setup")
+soulseek = Later("groovedex.soulseek")
+spectrum = Later("groovedex.spectrum")
+status = Later("groovedex.status")
+ui = Later("groovedex.ui")
 
 SYSTEM_STOPS = (signal.SIGTERM, signal.SIGHUP)
+# These commands leave the files as they are, or are about the music server themselves.
+NO_NEWS = ("ui", "setup", "config", "mark", "listens", "server")
 
 
 class WrongUse(typer.TyperException):
@@ -104,7 +101,7 @@ def main() -> int:
     for name in SYSTEM_STOPS:
         if signal.getsignal(name) != signal.SIG_IGN:  # nohup
             signal.signal(name, stop)
-    commands = typer.main.get_command(app)
+    commands = typer.main.get_command(only(sys.argv[1:2]))
     if new := moved.new_form(sys.argv[1:], {name: {option: not getattr(param, "is_flag", False) for param in one.params for option in param.opts}
                                             for name, one in commands.commands.items()}):
         print(f"groovedex: this command has a new form: {shlex.join(['groovedex', *new])}", file=sys.stderr)
@@ -122,12 +119,20 @@ def main() -> int:
         return exc.exit_code
 
 
+def only(name: list[str]) -> typer.Typer:
+    """`app` with only this command, or this group. With all of them if there is none of that name: Typer takes time to build each."""
+    one = copy.copy(app)
+    one.registered_commands = [command for command in app.registered_commands if command.name in name]
+    one.registered_groups = [group for group in app.registered_groups if group.name in name]
+    return one if one.registered_commands or one.registered_groups else app
+
+
 def alone() -> list[str]:
     """What `groovedex` runs without a command, also from a menu: the page. In a terminal it offers the setup there first."""
     with suppress(OSError, ValueError, EOFError):  # Settings that cannot be read: the page says so.
         if ask.possible() and not configured_library() and ask.yes("No library is set yet. Set up groovedex now?", default=True):
             return ["setup"]
-    return ["ui", f"--port={ui.PORT}"]
+    return ["ui", f"--port={config.PORT}"]
 
 
 # The commands in the order of the help.
@@ -153,6 +158,7 @@ app.add_typer(album_app, name="album", rich_help_panel="One album", help="Work w
 
 def show_version(wanted: bool) -> None:
     if wanted:
+        from importlib.metadata import version  # Loads the reader of mails.
         print(f"groovedex {version('groovedex')}")
         raise typer.Exit
 
@@ -178,7 +184,7 @@ def command(name: str, summary: str, form=None):
             with records.recording(form(options) if callable(form) else form or name, json):
                 try:
                     prepare(check=name not in ("config", "setup"))  # Those correct a wrong value.
-                    with others.news_for_the_server(name, options.get("library")):
+                    with others.news_for_the_server(options.get("library")) if name not in NO_NEWS and user_setting("server") else nullcontext():
                         code = function(**options) or 0
                     return records.result(code)
                 except KeyboardInterrupt:  # Here, or Typer would take it.
@@ -194,7 +200,7 @@ def command(name: str, summary: str, form=None):
                     raise WrongUse(str(exc)) from exc
                 except WrongUse:  # Nothing was done: no record.
                     raise
-                except (OSError, sqlite3.Error, DBAccessError) as exc:  # A full disk, a folder that may not be written to.
+                except (OSError, sqlite3.Error, database.DBAccessError) as exc:  # A full disk, a folder that may not be written to.
                     text = f"{exc.strerror}: {exc.filename}" if isinstance(exc, OSError) and exc.filename else str(exc)
                     print(f"groovedex: {text}", file=sys.stderr)
                     return records.result(1, text)
@@ -259,7 +265,7 @@ def one_of(**options) -> None:
 AlbumFolder = Annotated[Path, typer.Argument(metavar="FOLDER", help="The album's folder in the library")]
 LibraryOption = Annotated[Path | None, typer.Option("--library", metavar="DIR", help="The library (default: `library` in the settings)")]
 Yes = Annotated[bool, typer.Option("--yes", "-y", help="Do not ask")]
-CHANGES = f"What to change: {', '.join(edit.FIELDS)}. Several genres: genres='Rock; Metal'"
+CHANGES = f"What to change: {', '.join(EDITABLE)}. Several genres: genres='Rock; Metal'"
 OnlySay = Annotated[bool, typer.Option("--dry-run", "-n", help="Only say what would change")]
 Version = Literal[VERSIONS]
 # The services limit how often one may ask (iTunes Search: about 20 requests a minute), so few.
@@ -349,15 +355,18 @@ def import_command(
         config.source_of(release)  # Discogs without a token.
     if release and len(albums) > 1 and not only:
         raise WrongUse("--release needs one album: choose its folder with --only.")
-    run = import_and_notify if notify and not dry_run else importer.run
+    if notify and not dry_run:
+        from .notify import import_and_notify as run  # `notify` is the option here.
+    else:
+        run = importer.run
     return run(sources, root, albums, options, organizer_data_dir())
 
 
 def import_skipped(root: Path, options: importer.Options, only_list: bool) -> int:
     library_db = organizer_library_db(root)
     import_log = library_db.with_suffix(".import.log")
-    albums = not_imported(skipped_albums(import_log.read_text(encoding="utf-8", errors="replace") if import_log.exists() else ""),
-                          library_db.with_suffix(".state.pickle"))
+    albums = importer.not_imported(importer.skipped_albums(import_log.read_text(encoding="utf-8", errors="replace") if import_log.exists() else ""),
+                                   library_db.with_suffix(".state.pickle"))
     if not albums:
         print("No skipped album is left.")
         return 0
@@ -393,10 +402,10 @@ def check_command(
         return care.clean(*imported_library(library), organizer_data_dir(), yes=yes, dry_run=dry_run)
     if fine or not_fine:
         with wrong_use():
-            return mark_fine(*imported_library(library), fine or not_fine, bool(fine))
+            return check.mark_fine(*imported_library(library), fine or not_fine, bool(fine))
     if new_audio:
-        return analyze_new(*imported_library(library))
-    return run_check(organizer_data_dir(), library_folder(library), decode=not fast)
+        return check.analyze_new(*imported_library(library))
+    return check.run_check(organizer_data_dir(), library_folder(library), decode=not fast)
 
 
 @command("download", "Find the missing songs, and download them from Soulseek",
@@ -457,10 +466,13 @@ def download_command(
             return code
     elif not from_file and not suspects and not listed.exists():
         raise WrongUse("nobody has looked for missing songs yet: run `groovedex download --list` first.")
-    items = Library(str(library_db), directory=str(root)).items()
+    from beets.library import Library  # Takes long to load.
+
+    from . import fields
+    items = fields.songs(Library(str(library_db), directory=str(root)), *discography.WANTED)
     with wrong_use():
         try:
-            songs = (soulseek.suspects_of(items, Verdicts(verdicts_path(library_db)).entries) if suspects
+            songs = (soulseek.suspects_of(items, spectrum.Verdicts(verdicts_path(library_db)).entries) if suspects
                      else soulseek.songs_of((from_file or listed).expanduser(), items))
         except OSError as exc:
             raise ValueError(str(exc)) from exc
@@ -667,7 +679,7 @@ def lyrics_command(
     lock = importer.lock_library(root, library_db, organizer_data_dir())  # noqa: F841 (held until the end)
     records.data(dry_run=dry_run)
     config_path = library_db.with_suffix(".yaml") if dry_run else write_config(root, library_db)
-    return int(not lyrics_pass(config_path, sorted(audio_files(root)), lyrics_jobs, force, sync_db=sync_db, dry_run=dry_run))
+    return int(not lyrics.lyrics_pass(config_path, sorted(audio_files(root)), lyrics_jobs, force, sync_db=sync_db, dry_run=dry_run))
 
 
 @command("tags", "Get the tags of the library from MusicBrainz again", form=marked("tags", "from_files"))
@@ -986,7 +998,7 @@ def ui_command(
     library: LibraryOption = None,
     source: Annotated[list[Path], typer.Option("--source", metavar="DIR", help="Folder of album folders to import from (repeatable)")] = [],  # noqa: B006
     old: Annotated[Path | None, typer.Option("--old", metavar="DIR", help="An old library that this one replaces, to see what is left")] = None,
-    port: Annotated[int, typer.Option("--port", "-p", help="Port of the page (0: any free one)")] = ui.PORT,
+    port: Annotated[int, typer.Option("--port", "-p", help="Port of the page (0: any free one)")] = config.PORT,
     no_browser: Annotated[bool, typer.Option("--no-browser", help="Do not open the browser")] = False,
 ) -> int:
     """Open a local web page with the albums of the library, what they miss, the folders of a source to import, the tracks of suspect

@@ -26,12 +26,12 @@ from pathlib import Path, PurePosixPath
 from mediafile import Image as Picture
 from mediafile import ImageType, MediaFile, UnreadableFileError
 from mutagen import File as MutagenFile
-from PIL import Image
 
-from . import ask, playlist, query, records
+from . import ask, fields, playlist, query, records
 from .check import embedded_cover, need_drive
 from .config import BEET, Failed, check_phone, locks, make_config, phone_mount, run_beets, user_setting, write_whole
 from .fields import open_library
+from .later import Image
 
 # tunedex: the name up to 0.5. It stays in these three, in backups and in playlists, so that older ones still work.
 RECORD = ".tunedex-phone.json"
@@ -147,7 +147,8 @@ def remove(folder: Path, name: str) -> None:
 def songs_of(library: Path, library_db: Path, quality: str) -> tuple[list[Song], list[str]]:
     """The songs of the library, and those whose file is not there."""
     found, gone = [], []
-    for item in sorted(open_library(library, library_db).items(), key=lambda item: item.path):
+    songs = fields.songs(open_library(library, library_db), "length", "format", "samplerate", "bitdepth", "filepath")
+    for item in sorted(songs, key=lambda item: os.fsencode(item.filepath)):
         path = item.filepath
         if not path.is_relative_to(library):  # An import was cut off.
             continue
@@ -334,12 +335,12 @@ def left_out(library: Path, library_db: Path) -> set[str]:
         return set()
     known = open_library(library, library_db)
     try:
-        fitting = {item.id for item in query.songs(known, rule)}
+        fitting = {song.id for song in query.songs(known, rule, "id")}
     except query.WrongQuery as exc:
         raise Failed(f"phone_rule in the settings: {exc} The copy stays as it is.") from exc
     if not fitting:
         raise Failed(f"no song fits phone_rule in the settings ({rule}), so the copy stays as it is")
-    return {os.path.relpath(item.filepath, library) for item in known.items() if item.id not in fitting}
+    return {os.path.relpath(item.filepath, library) for item in fields.songs(known, "filepath") if item.id not in fitting}
 
 
 def for_copy(text: str, library: Path, record: dict) -> str:

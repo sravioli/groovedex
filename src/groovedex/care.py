@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import os
 import subprocess
+from collections import defaultdict
 from pathlib import Path
 
 from beets.library import Library
@@ -13,6 +14,7 @@ from send2trash import send2trash
 from . import ask, records
 from .config import CONFIG_PATH, organizer_data_dir, user_sources
 from .fields import extras as extras_of
+from .fields import songs
 from .playlist import is_missing_list
 from .scan import AUDIO_EXTENSIONS, INCOMPLETE_SUFFIXES
 from .spectrum import Verdicts
@@ -41,26 +43,29 @@ def leftovers(library: Path, library_db: Path) -> list[Path]:
         return []
     used, unsure = set(), set()
     known = Library(str(library_db), directory=str(library))
-    homes = {item.filepath.parent for item in known.items()}
+    folders_of = defaultdict(set)
+    for song in songs(known, "filepath"):
+        folders_of[song.album_id].add(song.filepath.parent)
+    homes = set().union(*folders_of.values())
     for album in known.albums():
         cover, extras = album.art_filepath and _mark(album.art_filepath), extras_of(album)
         used.add(cover)
         if extras or not cover:
-            folders = {item.filepath.parent for item in album.items()}
+            folders = folders_of[album.id]
             used |= {_mark(folder / name) for folder in folders for name in extras}
             unsure |= folders if not cover else set()  # A player may show the picture that lies there.
     own, found, strange = (organizer_data_dir(), CONFIG_PATH.parent, *user_sources()), [], set()
     for place, folders, names in os.walk(library):
         folder = Path(place)
         folders[:] = [name for name in folders if not name.startswith(".") and name.casefold() not in OF_THE_SYSTEM and folder / name not in own]
-        songs = {Path(name).stem for name in names if not name.startswith(".") and Path(name).suffix.lower() in AUDIO_EXTENSIONS | OTHER_SONGS}
-        if songs and folder not in homes:
+        here = {Path(name).stem for name in names if not name.startswith(".") and Path(name).suffix.lower() in AUDIO_EXTENSIONS | OTHER_SONGS}
+        if here and folder not in homes:
             strange.add(folder)
         for name in names:
             path = folder / name
             kind = path.suffix.lower()
             if not (name.startswith(".") or name.casefold() in OF_THE_SYSTEM or kind in AUDIO_EXTENSIONS | OTHER_SONGS | PLAYLISTS | INCOMPLETE_SUFFIXES
-                    or path.stem in songs  # "Song.lrc" belongs to "Song.flac".
+                    or path.stem in here  # "Song.lrc" belongs to "Song.flac".
                     or folder in unsure and kind in PICTURES and path.stem.lower() in ("cover", "folder", "front")
                     or (mark := _mark(path)) is None or mark in used or kind == ".csv" and is_missing_list(path)):
                 found.append(path)

@@ -24,7 +24,7 @@ from beets.util import prune_dirs
 from .care import Sums, sums_path
 from .config import write_whole
 from .fields import extras as extras_of
-from .fields import marks, original
+from .fields import marks, original, songs
 from .playlist import title_key
 from .scan import audio_files
 from .spectrum import Verdicts
@@ -74,8 +74,19 @@ def _move(source: Path, target: Path) -> None:
         raise
 
 
-def keep(source: Path, library: Path, folder: Path, item: Item | None = None, **more) -> Path:
-    """Move a library file to `folder`, and return where it is now. `item`: its song, if it is one. `more`: for the record."""
+def _sound(folder: Path) -> tuple[Verdicts, Sums]:
+    """What is known about the sound of the library's songs."""
+    return _verdicts(folder), Sums(sums_path(folder))  # As `_verdicts`.
+
+
+def _forget(sound: tuple[Verdicts, Sums]) -> None:
+    for known in sound:
+        known.save()
+
+
+def keep(source: Path, library: Path, folder: Path, item: Item | None = None, sound: tuple[Verdicts, Sums] | None = None, **more) -> Path:
+    """Move a library file to `folder`, and return where it is now. `item`: its song, if it is one. `more`: for the record.
+    `sound`: for many songs, their `_sound`, which the caller gives to `_forget`: each time that writes all songs of the library."""
     relative = source.relative_to(library) if source.is_relative_to(library) else Path(source.name)
     target = folder / relative
     stem, number = target.stem, 1
@@ -85,14 +96,11 @@ def keep(source: Path, library: Path, folder: Path, item: Item | None = None, **
     target.parent.mkdir(parents=True, exist_ok=True)
     _move(source, target)
     try:
-        verdicts = _verdicts(folder)
         # Out of the library's record: another file takes this path, perhaps of the same length and rate.
-        entry = verdicts.take(source)
-        verdicts.save()
-        sums = Sums(sums_path(folder))  # As `_verdicts`.
-        if str(source) in sums.entries:
-            sums.take(source)
-            sums.save()
+        here = sound or _sound(folder)
+        entry, _ = (known.take(source) if str(source) in known.entries else None for known in here)
+        if not sound:
+            _forget(here)
         write_record(folder, read_record(folder) | {
             str(target.relative_to(folder)): {"path": str(relative), "vinyl": bool(item and item.get("vinyl")), "verdict": entry} | ({"marks": given} if item and (given := marks(item)) else {}) | more})
     except OSError:  # A full disk: the caller does not know yet that the file has moved.
@@ -164,7 +172,7 @@ def set_extras(album: Album, names: list[str]) -> None:
 
 def restore_extras(library: Library, root: Path, folder: Path, paths: list[Path]) -> list[Path]:
     """Bring back what had come along with albums that are here again. Returns the files that stay in `folder`, as their album is not here."""
-    record, tracks, homeless = read_record(folder), Tracks(library.items()), []
+    record, tracks, homeless = read_record(folder), Tracks(songs(library, *Tracks.FIELDS)), []
     for path in paths:
         entry = record[str(path.relative_to(folder))]
         place = (root / original_path(path, folder, record)).parents[len(Path(entry["extra"]).parts) - 1]
@@ -192,6 +200,7 @@ def put_back(folder: Path, kept: Path, target: Path) -> None:
 
 class Tracks:
     """The tracks of a library, to find the one that took the place of a replaced file."""
+    FIELDS = ("title", "disc", "track", "mb_albumid", "edited", "filepath")  # What it needs of a song.
 
     def __init__(self, items: Iterable[Item]) -> None:
         self.by_song: dict[tuple, list[Item]] = {}
@@ -262,11 +271,13 @@ def remove(library: Library, root: Path, folder: Path, album: Album) -> None:
     undo: list[tuple[Path, Path]] = []
     kept: list[tuple[Path, dict | None]] = []
     try:
+        sound = _sound(folder)
         for item in songs:
             if (source := item.filepath).exists():
-                aside = keep(source, root, folder, item)
+                aside = keep(source, root, folder, item, sound)
                 undo.append((aside, source))
                 kept.append((source, read_record(folder)[str(aside.relative_to(folder))]["verdict"]))
+        _forget(sound)
         with _all_or_nothing(library):
             album.remove(delete=False)
     except BaseException:
@@ -289,7 +300,7 @@ def restore(library: Library, root: Path, folder: Path, paths: list[Path], dry_r
     The copy that took the place of a file goes to `folder` in turn. All files are restored or none.
     `dry_run`: only find out whether it can be done.
     """
-    record, tracks = read_record(folder), Tracks(library.items())
+    record, tracks = read_record(folder), Tracks(songs(library, *Tracks.FIELDS))
     moves: list[tuple[Path, Item, Path, Item | None]] = []
     targets: set = set()  # The place, the song there, and the library's copy that each file takes the place of.
     for path in paths:
@@ -298,7 +309,7 @@ def restore(library: Library, root: Path, folder: Path, paths: list[Path], dry_r
         except ReadError as exc:
             raise ValueError(f"cannot be read, so it stays there: {path}") from exc
         target = root / original_path(path, folder, record)
-        now = tracks.now(old, target)
+        now = library.get_item(song.id) if (song := tracks.now(old, target)) else None
         taken = {target, (target.parent, *tracks.song(old)), *([now.id] if now is not None else [])}
         if taken & targets:
             raise ValueError(f"there are several old copies of {old.title}: restore one of them by itself")
@@ -312,15 +323,17 @@ def restore(library: Library, root: Path, folder: Path, paths: list[Path], dry_r
     undo: list[tuple[Path, Path]] = []
     kept: list[tuple[Path, dict | None]] = []
     try:
+        sound = _sound(folder)
         for path, _, target, now in moves:
             if now is not None and now.filepath.exists():
                 source = now.filepath
-                aside = keep(source, root, folder, now)
+                aside = keep(source, root, folder, now, sound)
                 undo.append((aside, source))
                 kept.append((source, read_record(folder)[str(aside.relative_to(folder))]["verdict"]))
             target.parent.mkdir(parents=True, exist_ok=True)
             _move(path, target)
             undo.append((target, path))
+        _forget(sound)
         albums = _update_library(library, moves, record, folder, tracks)
     except BaseException:  # Also Ctrl+C: never leave an album half swapped.
         _undo(folder, record, undo, kept)

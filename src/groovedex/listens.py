@@ -14,14 +14,17 @@ import urllib.parse
 from collections import defaultdict
 from pathlib import Path
 
+from beets.library import Item
+
 from . import discography, discover, playlist, records
 from .config import Failed, organizer_data_dir, user_setting, write_whole
-from .fields import open_library, original
+from .fields import TYPES, open_library
 from .playlist import title_key
 from .text import norm_match
 
 LISTENS = "https://api.listenbrainz.org/1/user/{}/listens"
 MOST = 1000  # Listens in one answer.
+COUNTED = ("plays", "last_played")  # What each song gets.
 
 
 def record_path(library_db: Path) -> Path:
@@ -98,13 +101,17 @@ def count(library: Path, library_db: Path) -> tuple[int, int]:
         return 0, 0
     by_recording, by_name, plays, last = defaultdict(set), defaultdict(set), defaultdict(int), defaultdict(int)
     opened = open_library(library, library_db)
-    items = list(opened.items())
-    for item in items:
-        if item.mb_trackid:
-            by_recording[item.mb_trackid].add(item.id)
-        for artist in {item.artist, item.albumartist, *(item.artists or ()), original(item, "artist")}:
-            for title in {item.title, original(item, "title")}:
-                by_name[norm_match(artist or ""), title_key(title or "")].add(item.id)
+    with opened.transaction() as tx:  # Not the objects of beets: this runs after each import, and they take seconds in a large library.
+        rows = tx.query("SELECT id, mb_trackid, title, artist, albumartist, artists FROM items")
+        edited, *before = ({number: TYPES[name].from_sql(value) for number, value in tx.query("SELECT entity_id, value FROM item_attributes WHERE key = ?", (name,))}
+                           for name in ("edited", *COUNTED))
+    for number, recording, title, artist, albumartist, artists in rows:
+        if recording:
+            by_recording[recording].add(number)
+        was = {field: change["was"] for field, change in json.loads(edited.get(number) or "{}").items() if "was" in change}
+        for name in {artist, albumartist, *(Item._type("artists").from_sql(artists) or ()), was.get("artist", artist)}:
+            for song in {title, was.get("title", title)}:
+                by_name[norm_match(name or ""), title_key(song or "")].add(number)
     lacks = 0
     for key, song in known["songs"].items():
         name = norm_match(song["artist"]), title_key(song["title"])
@@ -114,15 +121,16 @@ def count(library: Path, library_db: Path) -> tuple[int, int]:
             plays[one] += song["plays"]
             last[one] = max(last[one], song["last"])
     whole = known["songs"] and "from" not in known  # Else nobody knows that a song was never played.
+    now = {row["id"]: (plays[row["id"]] if row["id"] in plays else 0 if whole else None, last.get(row["id"])) for row in rows}
+    changed = {number for number, values in now.items() if values != tuple(one.get(number) for one in before)}
     with opened.transaction():
-        for item in items:
-            now = {"plays": plays[item.id] if item.id in plays else 0 if whole else None, "last_played": last.get(item.id)}
-            if all(item.get(name) == value for name, value in now.items()):
+        for item in opened.items() if changed else ():
+            if item.id not in changed:
                 continue
-            for name, value in now.items():
+            for name, value in zip(COUNTED, now[item.id], strict=True):
                 if value is not None:
                     item[name] = value
-                elif item.get(name) is not None:
+                elif item.get(name, with_album=False) is not None:
                     del item[name]
             item.store()
     return len(plays), lacks

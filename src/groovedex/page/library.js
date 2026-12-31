@@ -98,15 +98,15 @@ function songsNamed(words, shown, near) {
   if (words.length < 2) return nothing;
   for (const a of shown) { const lines = textOf(a).split('\n'), first = 1 + a.genres.length; a.songs.forEach((s, i) => { const title = lines[first + 2 * i]; if (near || title.includes(words)) all.push({a, s, i, title}); }); }
   const close = near && closeTo(words, all.map(one => one.title)), rows = near ? all.filter((_, at) => close.has(at)) : all;
-  return rows.length ? songTable(id, rows.map(({a, s, i}) => ({a, s, i, song: songsIn(a)[i]})), FEW) : nothing;
+  return rows.length ? songTable(id, rows, FEW) : nothing;
 }
 function songsThatFit(ids, albums) {
-  const places = new Map(albums.flatMap(a => { const songs = songsIn(a); return a.songs.map((s, i) => [s.id, {a, s, i, song: songs[i]}]); })), rows = ids.filter(id => places.has(id)).map(id => places.get(id));
+  const places = new Map(albums.flatMap(a => a.songs.map((s, i) => [s.id, {a, s, i}]))), rows = ids.filter(id => places.has(id)).map(id => places.get(id));
   return rows.length ? songTable('songs that fit', rows) : nothing;
 }
 function songTable(id, rows, first) {
-  return html`<section class="section"><div class="title"><h2>Songs</h2><span class="muted">${plural(rows.length, 'song')}</span></div><div class="fit"><table class="songs heard">${columns('Play', 'Title', 'Album', 'Quality', 'Length')}<tbody>${kept(firstOf(id, rows, first).map(({a, s, i, song}) => keyed(s.id,
-    html`<tr><td>${hearFrom(a, {...song, title: songName({title: s.title, album: a.album})}, i, s.number || '')}</td><td>${s.title} <span class="muted">${s.artist || a.artist}</span><span class="under"><a class="inline" href="#album/${a.id}">${a.album}</a>${s.quality}</span></td><td><a class="inline" href="#album/${a.id}">${a.album}</a></td><td>${s.quality}</td><td>${clock(s.seconds)}</td></tr>`)))}</tbody></table></div>${rest(id, rows, first)}</section>`;
+  return html`<section class="section"><div class="title"><h2>Songs</h2><span class="muted">${plural(rows.length, 'song')}</span></div><div class="fit"><table class="songs heard">${columns('Play', 'Title', 'Album', 'Quality', 'Length')}<tbody>${kept(firstOf(id, rows, first).map(({a, s, i}) => keyed(s.id,
+    html`<tr><td>${hearFrom(a, {...songsIn(a)[i], title: songName({title: s.title, album: a.album})}, i, s.number || '')}</td><td>${s.title} <span class="muted">${s.artist || a.artist}</span><span class="under"><a class="inline" href="#album/${a.id}">${a.album}</a>${s.quality}</span></td><td><a class="inline" href="#album/${a.id}">${a.album}</a></td><td>${s.quality}</td><td>${clock(s.seconds)}</td></tr>`)))}</tbody></table></div>${rest(id, rows, first)}</section>`;
 }
 
 // ---- What needs a look

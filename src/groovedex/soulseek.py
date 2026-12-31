@@ -7,14 +7,11 @@ groovedex, which imports them from its source folders like any other song.
 from __future__ import annotations
 
 import hashlib
-import http.client
 import json
 import re
 import sys
 import time
-import urllib.error
 import urllib.parse
-import urllib.request
 import uuid
 from collections.abc import Callable
 from datetime import UTC, datetime
@@ -22,13 +19,11 @@ from functools import lru_cache
 from pathlib import Path, PureWindowsPath
 from typing import NamedTuple
 
-from beetsplug.quality_upgrade import VINYL
-
 from . import records
 from .config import Failed, user_setting
 from .playlist import Wanted, read_exportify, search_words, song_id, title_key
 from .strays import LENGTH_GAP
-from .text import LIVE_WORD, is_live, norm_match, strip_edition, version_kind
+from .text import LIVE_WORD, VINYL, is_live, norm_match, strip_edition, version_kind
 
 DEFAULT_URL = "http://127.0.0.1:5030"
 SEARCH_INTERVAL = 8.0  # Seconds: the Soulseek server bans for a while who searches too often.
@@ -66,6 +61,9 @@ class Slskd:
         self.blocked: set[str] = set()  # Artists whose names Soulseek gives nothing for.
 
     def call(self, method: str, path: str, body: dict | None = None, timeout: float = 30):
+        import http.client  # Here: they take long to load.
+        import urllib.error
+        import urllib.request
         request = urllib.request.Request(
             f"{self.url}/api/v0/{path}", method=method, data=None if body is None else json.dumps(body).encode(),
             headers={"X-API-Key": self.key, "Content-Type": "application/json"})
@@ -157,8 +155,17 @@ def copies(responses: list[dict]) -> list[Copy]:
 
 
 def names(song: Wanted, filename: str, live: bool = False) -> bool:
-    """`_names`, remembered: the page asks for every song and transfer every few seconds."""
-    return _names(song.title, song.album, tuple(song.artists), filename, live)
+    """`_names`, remembered: the page asks for every song and transfer every few seconds. These are too many pairs to remember,
+    but most of them already differ in the title."""
+    return (live or _file_key(filename).endswith(_title_key(song.title))) and _names(song.title, song.album, tuple(song.artists), filename, live)
+
+
+_title_key = lru_cache(maxsize=100_000)(title_key)
+
+
+@lru_cache(maxsize=100_000)
+def _file_key(filename: str) -> str:
+    return title_key(PureWindowsPath(filename.replace("/", "\\")).stem)
 
 
 @lru_cache(maxsize=100_000)

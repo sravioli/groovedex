@@ -32,7 +32,9 @@ EDITION_SUFFIX = re.compile(
 )
 
 
+EDITABLE = ("title", "artist", "albumartist", "album", "year", "genres", "track", "disc")  # What a person can change (edit.py).
 VERSIONS = ("explicit", "clean", "radio")
+VINYL = re.compile(r"\bvinyl\b|\bneedle.?drop\b", re.IGNORECASE)
 
 
 # The same versions in a MusicBrainz disambiguation: "clean", "radio edit", "single edit";
@@ -68,6 +70,7 @@ def is_live(title: str, disambiguation: str = "", release_types: str = "") -> bo
     return bool(LIVE_TITLE.search(title) or LIVE_WORD.search(disambiguation) or LIVE_WORD.search(release_types))
 
 
+@lru_cache(maxsize=65536)
 def strip_edition(title: str) -> str:
     while (stripped := EDITION_SUFFIX.sub("", title)) != title:
         title = stripped

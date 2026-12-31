@@ -4,6 +4,7 @@ import json
 import os
 import re
 import shutil
+import sqlite3
 import subprocess
 import sys
 from pathlib import Path
@@ -138,7 +139,9 @@ def test_check_and_lyrics(tmp_path, groovedex, monkeypatch):
     monkeypatch.setattr(lyrics, "upgrade_track_lyrics", lambda path, *_: ("line" if "One" in path.name else "none", []))
     result, problems, steps = groovedex("lyrics")
     assert result["data"] == {"word": 0, "line": 1, "plain": 0, "none": 2, "kept": 0, "dry_run": False} and result["outcome"] == "ok" and len(steps) == 3
-    monkeypatch.setattr(lyrics, "run_beets", lambda *_, **__: 1)
+    def locked(*_, **__):
+        raise sqlite3.OperationalError("database is locked")
+    monkeypatch.setattr(lyrics, "Library", locked)
     result, problems, _ = groovedex("lyrics")
     assert [one["problem"] for one in problems] == ["step failed"] and result["code"] == 1
 
@@ -309,7 +312,7 @@ def test_an_error_nobody_expected_is_a_result_too(tmp_path, groovedex, monkeypat
 
     def broken(*_, **__):
         raise RuntimeError("a bug")
-    monkeypatch.setattr(cli, "run_check", broken)
+    monkeypatch.setattr("groovedex.check.run_check", broken)
     with pytest.raises(RuntimeError):
         groovedex("check")
     [result] = map(json.loads, capfd.readouterr().out.splitlines())

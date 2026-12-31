@@ -160,7 +160,7 @@ def test_a_song_of_another_artist_is_not_the_missing_one(tmp_path):
 def test_acoustid_cannot_hang(monkeypatch, tmp_path):
     asked = {}
     monkeypatch.setattr(fingerprint, "fingerprint", lambda path: (200.0, "x"))
-    monkeypatch.setattr(fingerprint.acoustid, "lookup", lambda *args, **options: asked.update(options) or {"results": []})
+    monkeypatch.setattr("acoustid.lookup", lambda *args, **options: asked.update(options) or {"results": []})
     fingerprint.recordings(tmp_path / "a.flac")
     assert asked["timeout"] == 15
 

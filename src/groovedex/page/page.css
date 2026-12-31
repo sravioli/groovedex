@@ -21,8 +21,13 @@ svg.icon:has(use[href="#i-running"]){animation:turn 1s linear infinite}
 .btn[data-tone=danger]{color:var(--destructive)}
 :focus-visible,.btn:focus-visible,nav.tabs>a:focus-visible{outline:2px solid var(--ring);outline-offset:2px}
 
-/* `--bar`: the height of the player. `--low`: of all that stands at the bottom. `--save`, `--said`: of "Save" and of the messages, from `measureBars()`. They do not go down to the thousands below. */
+/* `--bar`: the height of the player. `--low`: of all that stands at the bottom. `--save`, `--said`: of "Save" and of the messages, from `measureBars()`. They do not go down to the thousands below: Firefox would need 0.3 s for 3000 albums each time one changes. */
 @property --save{syntax:"<length>";inherits:false;initial-value:0px}@property --said{syntax:"<length>";inherits:false;initial-value:0px}
+@property --bar{syntax:"<length>";inherits:false;initial-value:0px}@property --low{syntax:"<length>";inherits:false;initial-value:0px}@property --pad{syntax:"<length>";inherits:false;initial-value:0px}@property --room{syntax:"<length>";inherits:false;initial-value:0px}
+@property --below{syntax:"<length>";inherits:false;initial-value:160px}
+/* What uses them, and all between it and <html>. */
+body,#side,#player,#player>.more-keys,#volume,#lyrics,#notice,main,main>.lit,main>.lit>.lit,#settings-form,.save{--bar:inherit;--low:inherit}
+main>.lit,main>.lit>.lit,#settings-form,.save{--pad:inherit;--room:inherit}
 html{--bar:0px;--low:var(--bar);scroll-padding-bottom:calc(var(--low) + var(--save) + var(--said) + 10px)} /* What gets the focus stays above it. */
 html:has(>body>#side>#player:not([hidden])){--bar:5.5625rem} /* The whole path: else the browser searches all albums at each change. */
 #side{position:sticky;z-index:4;top:0;height:calc(100dvh - var(--bar));overflow:auto;display:flex;flex-direction:column;gap:4px;padding:3.5rem 8px 12px;background:var(--sidebar)}
@@ -266,7 +271,7 @@ input[type=checkbox]{border-color:var(--muted-foreground)}
 /* A button that waits for an answer: a sign in place of its label, but not for the short waits. */
 .btn[aria-busy=true]{position:relative;animation:unlabel 0s .3s forwards}.btn[aria-busy=true]::after{content:"";position:absolute;inset:0;margin:auto;width:14px;height:14px;border:2px solid var(--foreground);border-inline-end-color:transparent;border-radius:50%;opacity:0;animation:turn .8s linear infinite,appear 0s .3s forwards}
 .btn[aria-busy=true]:not([data-variant])::after{border-color:var(--primary-foreground);border-inline-end-color:transparent}
-@keyframes unlabel{to{color:transparent}}@keyframes appear{to{opacity:1}}@keyframes turn{to{rotate:1turn}}
+@keyframes unlabel{to{color:transparent}}@keyframes appear{to{opacity:1}}@keyframes turn{to{transform:rotate(1turn)}} /* Chromium runs `rotate` of an icon on the main thread, and draws the whole page for it 60 times a second. */
 
 @media(min-width:768px){nav.tabs{height:auto;flex-wrap:wrap}} /* With a mouse nobody sees that a line of tabs goes on. A finger pushes it. */
 /* Little room: a list to choose from is its icon, and the list lies over it, unseen. */

@@ -9,7 +9,6 @@ import tempfile
 from pathlib import Path
 from urllib.parse import urlsplit
 
-import requests
 from beets.library import Album, Library
 from mutagen import File as MutagenFile
 from PIL import Image
@@ -18,9 +17,11 @@ from . import records, replaced
 from .albums import album_in
 from .check import MIN_COVER_PX, embedded_cover, image_size
 from .config import BEET, Failed, load_beets, make_config, run_beets, write_config, write_whole
-from .fields import open_library
+from .fields import open_library, songs
 from .importer import lock_library
+from .later import requests
 
+Image.MAX_IMAGE_PIXELS = None  # As in later.py, also for beets, which looks at the covers it finds.
 # As in make_config: a picture block of a FLAC file holds 16 MB at most.
 MAX_PX, MAX_BYTES = 3000, 8_000_000
 MAX_DOWNLOAD = 50_000_000
@@ -166,7 +167,7 @@ def take(library: Library, root: Path, library_db: Path, album: Album, picture: 
 def restore(root: Path, library_db: Path, kept: Path) -> bool:
     """Bring a cover back from `.replaced`. The one of now goes there. False if its album is not here."""
     folder, library = replaced.replaced_dir(library_db), open_library(root, library_db)
-    record, tracks = replaced.read_record(folder), replaced.Tracks(library.items())
+    record, tracks = replaced.read_record(folder), replaced.Tracks(songs(library, *replaced.Tracks.FIELDS))
     place = (root / replaced.original_path(kept, folder, record)).parent
     number = tracks.album_at.get(place) or tracks.album_of.get(record.get(str(kept.relative_to(folder)), {}).get("album"))
     if number is None:

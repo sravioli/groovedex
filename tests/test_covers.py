@@ -113,7 +113,7 @@ def test_your_own_cover(world, monkeypatch):
         def iter_content(self, size):
             yield from iter(lambda: self.read(size), b"")
     red = picture(world.tmp / "red.jpg", 1100, "red").read_bytes()
-    monkeypatch.setattr(covers.requests, "get", lambda link, **_: Answer(red))
+    monkeypatch.setattr("requests.get", lambda link, **_: Answer(red))
     assert covers.run(world.root, world.db, world.data, world.folder, None, "https://x/red.jpg") == 0 and embedded(world) == "red"
     monkeypatch.setattr(covers, "MAX_DOWNLOAD", 100)
     with pytest.raises(config.Failed, match="larger than"):

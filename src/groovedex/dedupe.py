@@ -5,17 +5,17 @@ from __future__ import annotations
 
 import os
 import sys
-from collections import Counter
+from collections import Counter, defaultdict
 from pathlib import Path
 
 from beets.library import Library
-
-from beetsplug.quality_upgrade import quality
 
 from . import ask, fingerprint, records
 from .albums import remove_albums
 from .check import largest_overlaps
 from .config import Failed
+from .diff import quality
+from .fields import songs as some_fields
 from .importer import lock_library
 from .playlist import title_key
 from .replaced import replaced_dir
@@ -136,11 +136,15 @@ def run(library: Path, library_db: Path, data_dir: Path, *, dry_run: bool, force
         ask.need("use --yes, or --dry-run to only list the albums")
     lock = lock_library(library, library_db, data_dir)  # noqa: F841 (held until this process exits)
     beets_library = Library(str(library_db), directory=str(library))
-    albums = {album.id: (f"{album.albumartist} - {album.album}", album.albumartist, list(album.items()))
-              for album in beets_library.albums()}
+    songs = defaultdict(list)
+    for song in some_fields(beets_library, "title", "trackdisambig", "disc", "track", "tracktotal", "format", "bitdepth", "samplerate", "bitrate", "filepath"):
+        songs[song.album_id].append(song)
+        song.path, song.albumtotal = song.filepath, songs[song.album_id][0].tracktotal  # As beets counts them.
+    albums = {album.id: (f"{album.albumartist} - {album.album}", album.albumartist, songs[album.id]) for album in beets_library.albums()}
     remove, refused = [], []
     chosen = {folder.expanduser().resolve() for folder in only or []}
-    keys = {key: folders for key, (_, _, items) in albums.items() if (folders := {item.filepath.parent.resolve() for item in items} & chosen)}
+    keys = {key: folders for key, (_, _, items) in albums.items()
+            if chosen and (folders := {folder.resolve() for folder in {item.filepath.parent for item in items}} & chosen)}
     rows = redundant_albums(albums, keep, prefer, fingerprint.similarity if fingerprints else None,
                             lambda key, done, total: records.progress("album", albums[key][2][0].filepath.parent, done, total),
                             set(keys) if only else None)

@@ -11,10 +11,10 @@ import urllib.parse
 from collections.abc import Mapping
 from importlib.metadata import version
 
-import requests
 from beets import config as beets_config
 from beets import logging
 
+from ..later import requests
 from .formats import format_lrc_time, qrc_to_enhanced_lrc, ttml_to_enhanced_lrc
 from .proof import INSTRUMENTAL, Found, Song, names_song, same_length
 

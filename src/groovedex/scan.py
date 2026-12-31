@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import json
+import os
 import re
 import subprocess
 import sys
@@ -189,8 +190,21 @@ def audio_files(directory: Path) -> set[Path]:
     """The songs in a folder. A loose song or a zip that waits is its own only file."""
     if directory.is_file():
         return {directory.resolve()}
-    return {
-        path.resolve() for path in directory.rglob("*")
-        if path.is_file() and path.suffix.lower() in AUDIO_EXTENSIONS
-    }
-
+    found, folders = set(), [directory.resolve()] if directory.is_dir() else []
+    while folders:  # Only links are resolved one by one: to do so for each song takes most of the time in a large library.
+        folder = folders.pop()
+        try:
+            with os.scandir(folder) as entries:
+                for entry in entries:
+                    path = folder / entry.name
+                    if entry.is_dir(follow_symlinks=False):
+                        folders.append(path)
+                    elif path.suffix.lower() not in AUDIO_EXTENSIONS:
+                        continue
+                    elif not entry.is_symlink():
+                        found.update([path] if entry.is_file() else [])
+                    elif os.path.isfile(path):
+                        found.add(path.resolve())
+        except OSError:  # No right to read it, or it is gone by now: the others count all the same.
+            continue
+    return found

@@ -233,8 +233,8 @@ def with_recordings(place, service, monkeypatch):
     song = library.items().get().filepath
     for at in range(71):
         library.add(Item(title=str(at), length=200.0, mb_trackid=f"{at:08}{RECORDING[8:]}", path=os.fsencode(song if at < 70 else place.root / "gone.flac")))
-    monkeypatch.setattr(others.acoustid, "set_base_url", lambda url: url.startswith("https://") and monkeypatch.setattr(others.acoustid, "API_BASE_URL", service.url + "/"))
-    monkeypatch.setattr(others, "fingerprint", lambda path: (200.4, "AQAA"))
+    monkeypatch.setattr("acoustid.set_base_url", lambda url: url.startswith("https://") and monkeypatch.setattr("acoustid.API_BASE_URL", service.url + "/"))
+    monkeypatch.setattr(others, "fingerprint", lambda path, many: (200.4, "AQAA"))
     service.answer = (200, b'{"status": "ok"}')
     config.save_user_settings({"acoustid_key": KEY})
     return place

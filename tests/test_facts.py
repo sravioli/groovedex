@@ -7,6 +7,7 @@ import pytest
 from beets.library import Item
 from test_groovedex import library_item, noise
 
+from beetsplug import more_tags
 from groovedex import facts, fields
 
 RELEASE = "1c9f1380-2516-4fc9-a3e6-f9f61941d090"
@@ -85,7 +86,7 @@ def test_tags_of_the_file_beside_the_database(library, tmp_path):
     assert tags.pop("producers") == {"file": "", "database": "Rich", "differs": True}
     assert tags["genres"] == {"file": "Rock; Pop", "database": "Rock; Pop", "differs": False} and "rg_track_gain" in tags
     assert not [name for name, tag in tags.items() if tag["differs"]]
-    facts.MEDIA["producers"].__set__(file := facts.MediaFile(path), ["Rich"])
+    more_tags.MEDIA["producers"].__set__(file := facts.MediaFile(path), ["Rich"])
     file.title = "Other"
     file.save()
     assert [(tag["name"], tag["file"]) for tag in facts.tags(item) if tag["differs"]] == [("title", "Other")]

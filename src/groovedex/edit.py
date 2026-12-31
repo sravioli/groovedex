@@ -5,6 +5,7 @@ be set again after new tags from MusicBrainz, a rematch or a better copy."""
 
 from __future__ import annotations
 
+import functools
 import json
 import os
 import re
@@ -19,9 +20,10 @@ from . import follow, playlist, records
 from .albums import album_in
 from .config import Failed, load_beets, make_config
 from .fields import CREDITS, SERVICES, edits, open_library
+from .fields import songs as some_fields
 from .importer import lock_library
+from .text import EDITABLE as FIELDS
 
-FIELDS = ("title", "artist", "albumartist", "album", "year", "genres", "track", "disc")
 OF_THE_ALBUM = ("albumartist", "album", "year")  # The same for all its songs.
 OF_A_SONG = ("title", "track", "disc")
 # Tags that say the same in another way: players read them too. The folder has the original year.
@@ -204,7 +206,7 @@ def restore_edits(library: Library) -> dict[int, set[int]]:
     """In the database, set again what was changed by hand and has another value now. The value of now is then the one that
     "take back" gives. Returns the songs, by their album."""
     albums: dict[int, set[int]] = {}
-    for album_id in {item.album_id for item in library.items() if item.get("edited") and item.album_id}:
+    for album_id in {item.album_id for item in some_fields(library, "edited") if item.edited and item.album_id}:
         album = library.get_album(album_id)
         items = list(album.items())
         # Of the whole album, also for songs that came later.
@@ -233,7 +235,7 @@ def set_again(root: Path, library_db: Path) -> bool:
     """Set the changes by hand again, in the database and the files: after new tags, a rematch, an import or a restore.
     False if something could not be done."""
     library = open_library(root, library_db)
-    if not any(item.get("edited") for item in library.items()):
+    if not any(song.edited for song in some_fields(library, "edited")):
         return True
     load_beets(make_config(root, library_db, rematch=True))
     # A list: every album gets its turn.
@@ -247,13 +249,20 @@ def mark(root: Path, library_db: Path, data_dir: Path, paths: list[Path], rating
     lock = lock_library(root, library_db, data_dir)  # noqa: F841 (held until this process exits)
     library, names = open_library(root, library_db), []
     paths = [path.expanduser().resolve() for path in paths]
-    songs = [(item, item.filepath.resolve()) for item in library.items()]
+    place = functools.cache(Path.resolve)
+    songs = [(song.id, place(song.filepath.parent) / song.filepath.name) for song in some_fields(library, "filepath")]
+    songs = [(number, file.resolve() if file.is_symlink() else file) for number, file in songs]
+    files = {file for _, file in songs}
+    folders = {file.parent for file in files}
+    known = files | folders | {above for folder in folders for above in folder.parents}
     for path in paths:
-        if not any(file == path or path in file.parents for _, file in songs):
+        if path not in known:
             raise ValueError(f"not a song or album of the library: {path}")
+    chosen = {*paths} | {folder for folder in folders if any(path in folder.parents for path in paths)}
     with library.transaction():
-        for item, file in songs:
-            if any(file == path or path in file.parents for path in paths):
+        for number, file in songs:
+            if file in chosen or file.parent in chosen:
+                item = library.get_item(number)
                 for name, value in (("rating", rating), ("favorite", favorite)):
                     if value:
                         item[name] = value
@@ -276,9 +285,10 @@ def from_files(root: Path, library_db: Path, data_dir: Path, yes: bool) -> int:
     # What describes the sound is no tag: it is measured, not written.
     tags = Item._media_tag_fields | set(CREDITS) | {f"{service}_album_id" for service in SERVICES}
     with library.transaction():
-        for item in library.items():
-            if not item.filepath.is_file() or item.current_mtime() <= item.mtime:
+        for song in some_fields(library, "mtime", "filepath"):
+            if not song.filepath.is_file() or int(song.filepath.stat().st_mtime) <= song.mtime:
                 continue
+            item = library.get_item(song.id)
             try:
                 file = Item.from_path(item.path)
             except ReadError as exc:

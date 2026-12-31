@@ -36,7 +36,7 @@ def service(monkeypatch):
             raise state.error
         found = sorted((one for one in state.heard if one["listened_at"] < params.get("max_ts", NOW * 2)), key=lambda one: -one["listened_at"])
         return SimpleNamespace(raise_for_status=lambda: None, json=lambda: {"payload": {"listens": found[:state.size]}})
-    monkeypatch.setattr(discover.requests, "request", request)
+    monkeypatch.setattr("requests.request", request)
     monkeypatch.setattr(discover, "PAUSE", 0)
     return state
 

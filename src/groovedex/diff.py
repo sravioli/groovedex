@@ -15,10 +15,21 @@ LOSSLESS_EXTENSIONS = {".flac", ".wav", ".aif", ".aiff", ".ape", ".wv"}
 
 
 def track_quality(path: Path, info) -> tuple[int, int, int, int]:
-    """Same ranking as beetsplug/quality_upgrade.py: lossless, bit depth, sample rate; bitrate only if lossy."""
+    """The ranking of copies (beetsplug/quality_upgrade.py): lossless, bit depth, sample rate; bitrate only if lossy."""
     if path.suffix.lower() in LOSSLESS_EXTENSIONS or str(getattr(info, "codec", "")).startswith("alac"):
         return (1, getattr(info, "bits_per_sample", 0) or 0, getattr(info, "sample_rate", 0) or 0, 0)
     return (0, 0, 0, getattr(info, "bitrate", 0) or 0)
+
+
+# As beets names them. Here and not in quality_upgrade: a plugin of beets loads requests, for which each command would wait.
+LOSSLESS = {"FLAC", "ALAC", "APE", "WavPack", "AIFF", "WAVE", "DSD Stream File"}
+
+
+def quality(item) -> tuple[int, int, int, int]:
+    """The same ranking, of a song that beets has read."""
+    if item.format in LOSSLESS:
+        return (1, item.bitdepth or 0, item.samplerate or 0, 0)
+    return (0, 0, 0, item.bitrate or 0)
 
 
 def describe_quality(quality: tuple[int, int, int, int]) -> str:

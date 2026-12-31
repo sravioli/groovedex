@@ -15,7 +15,7 @@ import {backToLine, closePlayer, hearFolder, hearPlaylist, hideLyrics, keptVolum
 // The rules: DESIGN.md for look, icons, buttons and motion, UI.md for code, speed and accessibility.
 
 let asked = false;
-let host = null, lists, below; // Where Lit draws: the page, the lists of albums, and what comes after them.
+let host = null, lists, below; // Where Lit draws: the page, the lists of albums, and what comes after them. What is never among the albums is looked for in `host` alone: Firefox takes 5 ms to go through 3000 of them.
 let away = false;          // groovedex does not answer.
 
 // What stays in this browser: how the albums are grouped, and which finished task was closed. One that keeps nothing: until a reload.
@@ -139,12 +139,12 @@ const ofArtist = address => address.match(/^#discover\/(?!lacking$)([^/]+)/)?.[1
 const seen = {};  // How far each page was scrolled.
 // A redraw may replace elements: not while the person presses a button, or has a menu or a list of choices open.
 let pressed = false, choosing = 0, late = false;
-const holding = () => pressed || document.querySelector('#view .menu[open]') || (document.activeElement?.tagName === 'SELECT' && $('view').contains(document.activeElement) && Date.now() < choosing);
+const holding = () => pressed || host?.querySelector('.menu[open]') || (document.activeElement?.tagName === 'SELECT' && $('view').contains(document.activeElement) && Date.now() < choosing);
 function release() { if (late && !holding()) { late = false; draw(); } }
 // The person takes a row off a list, or gets it back: `draw(taken)` makes it go or come at once, and all below glides. Only that draw does. One that must wait leaves it in `owed`.
 // `rows`: buttons that may get the focus, as [name, value] of their data. `list`: the heading of the list. `back`: the button of the row that comes back.
 let owed = null, given = null; // `given`: what has the focus because a row went.
-const buttonOf = ([name, value]) => [...$('view').querySelectorAll(`[data-${name}]`)].find(one => one.dataset[name] === value);
+const buttonOf = ([name, value]) => [...host.querySelectorAll(`[data-${name}]`)].find(one => one.dataset[name] === value);
 // Before the draw: the same button of the rows below, the nearest first, then of those above.
 function rowGone(name, value, back) {
   const row = buttonOf([name, value])?.closest('.item,.note'), same = one => [...one.querySelectorAll(`[data-${name}]`)];
@@ -157,7 +157,9 @@ function focusRow({rows = [], list, back}) {
   const at = document.activeElement, lost = at === document.body;
   if (!lost && ![given, $('view'), $('view').querySelector('h1')].includes(at)) return;
   if (!typed) return lost ? land() : undefined;
-  const next = [back, ...rows].filter(Boolean).map(buttonOf).find(Boolean), to = next?.closest('.menu:not([open])')?.querySelector('summary') || next || lost && list?.isConnected && list;
+  let next;
+  for (const one of [back, ...rows]) if (one && (next = buttonOf(one))) break;
+  const to = next?.closest('.menu:not([open])')?.querySelector('summary') || next || lost && list?.isConnected && list;
   if (!to) return lost ? land() : undefined;
   if (to === list) list.tabIndex = -1;
   to.focus({focusVisible: true});
@@ -188,7 +190,8 @@ function goTo(heading) {
 // Between the lists and an album its cover moves, and nothing else.
 function toPage(from, to) {
   const album = address => address.match(/^#album\/\d+$/)?.[0], id = album(from) || album(to);
-  const cover = () => [...document.querySelectorAll(`#view .top>.art, #view a[href="${id}"] .art`)].find(el => !el.closest('[data-away]') && spot(el).bottom > 0 && spot(el).top < innerHeight);
+  const seen = el => !el.closest('[data-away]') && spot(el).bottom > 0 && spot(el).top < innerHeight;
+  const cover = () => [...host.querySelectorAll(`.top>.art, a[href="${id}"] .art`)].find(seen) || [...lists.querySelectorAll(`a[href="${id}"] .art`)].find(seen);
   go(() => id && !album(from) !== !album(to) && cover(), draw);
 }
 // Each in a box of its own: a new element beside the albums makes Firefox work out the style of all of them again.
@@ -218,7 +221,7 @@ let leftAt = null;
 function goAway() {
   away = true;
   makeHost();
-  $('view').querySelectorAll('.menu[open]').forEach(menu => { menu.open = false; });
+  host.querySelectorAll('.menu[open]').forEach(menu => { menu.open = false; });
   const at = document.activeElement, page = Object.assign(document.createElement('div'), {className: 'lit'});
   leftAt = {top: scrollY, at, page, under: [host.parentElement, below]};
   for (const one of leftAt.under) one.hidden = true;
@@ -248,7 +251,7 @@ function comeBack() {
 let sought = '\n\n', wantedCard = ''; // The words of the last draw; the card of Maintenance that a link led to.
 let rows = Infinity; // How many of each list a draw may make: see `firstOf`.
 // No further than it needs: the chosen tab, and a bit of the next one on both sides.
-const showTabs = () => $('view').querySelectorAll('.tabs [aria-current]').forEach(tab => { const row = tab.parentElement, at = tab.offsetLeft - row.offsetLeft; row.scrollLeft = Math.min(at - 40, Math.max(at + tab.offsetWidth + 40 - row.clientWidth, row.scrollLeft)); });
+const showTabs = () => host?.querySelectorAll('.tabs [aria-current]').forEach(tab => { const row = tab.parentElement, at = tab.offsetLeft - row.offsetLeft; row.scrollLeft = Math.min(at - 40, Math.max(at + tab.offsetWidth + 40 - row.clientWidth, row.scrollLeft)); });
 export function draw(taken = null) {
   if (away) return;
   checkAddress(); // An answer may draw before the browser says that the address is another one.
@@ -265,7 +268,7 @@ export function draw(taken = null) {
   if (moved) given = null;
   if (moved) {
     seen[place] = scrollY;
-    $('view').querySelectorAll('.menu[open]').forEach(menu => { menu.open = false; });
+    host?.querySelectorAll('.menu[open]').forEach(menu => { menu.open = false; });
     if (location.hash === '' || location.hash.startsWith('#library')) from = location.hash || '#library';
     if (['#discover', '#discover/lacking'].includes(location.hash)) listed = location.hash;
   }
@@ -278,7 +281,7 @@ export function draw(taken = null) {
   sought = words;
   beBrief(rows);
   const content = state.setup ? settingsNow().setup(page === 'settings' && rest) : pages[page](rest), grid = takeAlbums();
-  const chosen = () => $('view').querySelector('nav.tabs [aria-current]'), tab = moved ? chosen() : null, group = tab?.parentElement.ariaLabel, was = markOf(tab), scrolled = tab?.parentElement.scrollLeft;
+  const chosen = () => host?.querySelector('nav.tabs [aria-current]'), tab = moved ? chosen() : null, group = tab?.parentElement.ariaLabel, was = markOf(tab), scrolled = tab?.parentElement.scrollLeft;
   const before = taken && !groupsShown().length ? measure(() => [host], null, innerHeight, '.lit>:not(.section),.section>*') : measure(groupsShown, moved && deeper ? [] : orderShown()); // All that is below the row, also what comes from below the screen.
   keepFocus(() => {
     const whole = moved || !shown;
@@ -302,7 +305,7 @@ export function draw(taken = null) {
   }, taken);
   if (taken?.rows || taken?.back) focusRow(taken);
   retitle($('view').querySelector('h1')?.textContent); // A name may come later.
-  const bar = page === 'settings' || state.setup ? $('view').querySelector('.save.unsaved') : null;
+  const bar = page === 'settings' || state.setup ? host.querySelector('.save.unsaved') : null;
   if (bar !== saving) { if (saving) sizes.unobserve(saving); saving = bar; if (bar) sizes.observe(bar); measureBars(); }
   if (moved) {
     const first = !place, left = place;
@@ -333,7 +336,7 @@ function keepFocus(change, taken) {
 const DOING = {Import: 'Importing', check: 'Checking the library', missing: 'Finding missing songs', dedupe: 'Finding duplicate albums', lyrics: 'Getting lyrics', tags: 'Getting tags from MusicBrainz', playlist: 'Making a playlist',
   smart: 'Making playlists', clear: 'Clearing imported downloads', clean: 'Moving leftover files to the trash', search: 'Saving the list of albums', rule: 'Making a playlist', mix: 'Making a mix', listenbrainz: 'Making playlists from ListenBrainz', listens: 'Reading your plays', phone: 'Making the copy for the phone', diff: 'Comparing', backup: 'Backup', server: 'Asking the music server', lacking: 'Looking for the albums you lack', share: 'Sending what you share', concert: 'Making a playlist of a concert', remove: 'Removing an album', edit: 'Changing tags', cover: 'Changing the cover', covers: 'Looking for covers', changed: 'Reading the tags of the files', restore: 'Restoring old files', delete: 'Deleting old files', rematch: 'Changing the match', 'Audio analysis': 'Checking the sound'};
 let closed = stored('closed'), doing = {};  // The number of the finished task whose box was closed; what the task is about, if this page started it.
-let shownLog = null, oldLog = null;  // The log on the screen; that of an automatic import, while it is open.
+let shownLog = null, shownFrom = 0, oldLog = null;  // The log on the screen, and the number of its first line; that of an automatic import, while it is open.
 let told = null; // `null`: nothing was looked at yet. What there is then is not new.
 // groovedex sends only the new lines of a log that the page has. `end`: how many lines that log has.
 function takeJob(now) {
@@ -374,15 +377,25 @@ function drawJob(now) {
   if ($('log').open) drawLog();
 }
 function drawLog() {
-  const log = oldLog ?? job.lines.join('\n'), lines = $('lines');
+  const log = oldLog ?? job.lines.join('\n'), lines = $('lines'), from = oldLog == null ? job.end - job.lines.length : 0;
   $('log-about').textContent = oldLog == null ? 'What groovedex is doing, line by line' : 'What this automatic import did';
   if (shownLog === log) return;
   const end = lines.scrollHeight - lines.scrollTop - lines.clientHeight < 40, picked = getSelection();
+  let past = 0; // How much of what is shown was dropped at the start, as a long log keeps its last lines.
+  for (let left = from - shownFrom; shownLog && left > 0 && past >= 0; left--) past = shownLog.indexOf('\n', past) + 1 || -1;
+  const still = shownLog && past >= 0 && (!past || picked.isCollapsed) && shownLog.slice(past);
   // Only the new lines are added: a selection in the others stays.
-  if (shownLog && log.startsWith(shownLog)) lines.append(...colored((shownLog.match(/\x1b\[[\d;]*m/g)?.at(-1) || '') + log.slice(shownLog.length)));
+  if (still && log.startsWith(still)) {
+    for (let left = shownLog.slice(0, past).replace(/\x1b\[[\d;]*m/g, '').length; left > 0;) {
+      const first = lines.firstChild, long = first.textContent.length;
+      if (long <= left) first.remove(); else first.textContent = first.textContent.slice(left);
+      left -= long;
+    }
+    lines.append(...colored((shownLog.match(/\x1b\[[\d;]*m/g)?.at(-1) || '') + log.slice(still.length)));
+  }
   else if (!picked.isCollapsed && lines.contains(picked.anchorNode) && job.running && oldLog == null) return; // Old lines were dropped: draw it once nothing is selected.
   else lines.replaceChildren(...colored(log));
-  shownLog = log;
+  shownLog = log; shownFrom = from;
   if (end) lines.scrollTop = lines.scrollHeight;
 }
 // Terminal colors as spans: the codes of "\x1b[1;32m" become the classes a1 and a32. A reset has no style.
@@ -488,8 +501,9 @@ async function load(taken) {
   const mine = ++loads;
   if (taken) brings = {...brings, ...taken};
   try {
-    const now = await call(`/api/state?${have()}`);
+    const now = await call(`/api/state?${have()}&albums=${state?.albumsMark || ''}`);
     if (mine !== loads || acting) return true;
+    now.albums ??= state.albums; // Left out: they are those that the page has.
     now.looking ??= []; // An older groovedex does not send them.
     if (state?.setup && !now.setup) { // It has a library now, from here or from a terminal.
       Object.keys(form).filter(name => name.startsWith('set-')).forEach(name => { delete form[name]; edited.delete(name); delete mistakes[name]; });
@@ -859,6 +873,7 @@ document.addEventListener('click', async event => {
   else if (d.mark) {
     const {song, album, ...value} = JSON.parse(d.mark), of = album ? state.albums.filter(a => a.id === album) : state.albums.filter(a => a.songs.some(s => s.id === song));
     for (const a of of) { a.songs.filter(s => album || s.id === song).forEach(s => Object.assign(s, value)); a.rating = a.songs.every(s => s.rating === a.songs[0].rating) ? a.songs[0].rating : 0; a.favorite = a.songs.every(s => s.favorite); }
+    state.albumsMark = ''; // Not those of groovedex any more: if it refuses, they must come again.
     draw(); act('/api/mark', JSON.parse(d.mark));
   }
   else if (d.edit) openEdit(Number(d.edit));

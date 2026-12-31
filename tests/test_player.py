@@ -99,6 +99,24 @@ def test_nothing_in_the_player_lies_on_another_part():
     assert found["player"]["name"] == [1, ""] and found["long player"]["name"] == [2, "A Song With a Title That Goes On for Much Longer Than Anybody Would Expect (Live, 1974)"]
 
 
+# `--bar` and the others go down only to what page.css names.
+ROOM = """
+const all = [];
+for (const [width, bar] of [[1440, '77px'], [390, '55px']]) { await look(width, 'light'); all.push(await js(`
+  const root = document.documentElement, of = (el, name) => getComputedStyle(el).getPropertyValue(name); root.style.setProperty(${width} === 390 ? '--below' : '--bar', '${bar}');
+  const used = [...document.querySelectorAll('#side,#player,#volume,#lyrics,#notice,main,.save')], main = document.querySelector('main');
+  return [of(root, '--low'), used.filter(el => of(el, '--low') !== of(root, '--low') || of(el, '--bar') !== of(root, '--bar')).map(el => el.id || el.className), [...document.querySelectorAll('.save')].filter(el => of(el, '--pad') !== of(main, '--pad') || of(el, '--room') !== of(main, '--room')).length, document.querySelectorAll('.save').length];`)); }
+return all;
+"""
+
+
+def test_the_height_of_the_player_reaches_all_that_use_it():
+    found, wrong = tour({name: SCENES[name] for name in ("player", "unsaved", "setup")}, SERVERS, ROOM)
+    assert not wrong, wrong
+    for scene, seen in found.items():
+        assert seen == [["77px", [], 0, int(scene != "player")], ["55px", [], 0, int(scene != "player")]], scene
+
+
 VOLUME = r"""
 const found = {}, press = async (key, code = key) => { for (const type of ['keyDown', 'keyUp']) await send('Input.dispatchKeyEvent', {type, key, code, windowsVirtualKeyCode: {Tab: 9, Escape: 27, Enter: 13}[key], ...key === 'Enter' && type === 'keyDown' ? {text: '\r'} : {}}); };
 await look(850, 'light'); await js("document.getElementById('player-lyrics').click(); document.getElementById('player-loud').focus();"); await press('Enter');

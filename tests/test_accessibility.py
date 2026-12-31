@@ -158,7 +158,7 @@ MUSIC = {"looked": 1.7e9, "asked": True, "saved": [{"id": ID.format("7a"), "kind
 HARNESS = """
 const vm = require('node:vm'), {readFileSync, writeSync} = require('node:fs');
 const {script, data, code} = JSON.parse(readFileSync(0, 'utf8')), made = {};
-const element = () => { const el = {addEventListener() {}, toggleAttribute() {}, querySelector: () => element(), querySelectorAll: () => [], setAttribute() {}, focus() {}, play: async () => {}, pause() {}, load() {}, contains: () => false, matches: () => false, removeAttribute(name) { delete el[name]; }, parentElement: {}, getBoundingClientRect: () => ({}), scrollTo() {}, replaceChildren() {}, children: [], prepend() {}, remove() {}, hidePopover() {}, showPopover() {}, dataset: {}, style: {setProperty() {}}}; return el; };
+const element = () => { const el = {addEventListener() {}, toggleAttribute() {}, querySelector: one => one === '.menu[open]' ? null : element(), querySelectorAll: () => [], setAttribute() {}, focus() {}, play: async () => {}, pause() {}, load() {}, contains: () => false, matches: () => false, removeAttribute(name) { delete el[name]; }, parentElement: {}, getBoundingClientRect: () => ({}), scrollTo() {}, replaceChildren() {}, children: [], prepend() {}, remove() {}, hidePopover() {}, showPopover() {}, dataset: {}, style: {setProperty() {}}}; return el; };
 const document = {...element(), documentElement: {...element(), hasAttribute: () => true}, getElementById: id => made[id] ??= element(), body: element(), createElement: element, hidden: false, hasFocus: () => true};
 const world = vm.createContext({document, ResizeObserver: class { observe() {} unobserve() {} }, URL, console, innerWidth: 1440, innerHeight: 1000, scrollY: 0, location: {hash: ''}, history: {replaceState() {}}, addEventListener() {}, matchMedia: () => ({matches: true}), setInterval() {}, setTimeout() {}, clearTimeout() {}, requestAnimationFrame() {}, cancelAnimationFrame() {}, scrollTo() {}, scrollY: 0, fetch: () => new Promise(() => {}), data, made});
 vm.runInContext(script, world);
@@ -1245,6 +1245,13 @@ def test_what_is_not_there_is_said():
     assert Names(bad).found.count("Find missing songs: Nobody has looked for missing songs yet") == 1
     assert "is not there" not in empty  # A new library: the first import makes its folder.
     assert "Nothing is known about the old library" in left and "/old" in left and "Everything is rebuilt" not in left
+
+
+def test_an_album_is_found_by_its_names():
+    code = """const [one] = state.albums, search = () => missing().find(row => row.album === 'Twin').search;
+        state.wanted = [{artist: 'Muse', album: 'Twin', title: 'x'}]; state.albums = [1, 2].map(id => ({...one, id, artist: 'MUSE', album: 'Twin', holes: [], search: `s${id}`})); const first = search();
+        state.albums = [{...state.albums[1]}]; return [first, search()];"""
+    assert page(code) == ["s1", "s2"]  # Of two with the same names the first. And what groovedex sent last.
 
 
 def test_shops_stay_beside_downloads():

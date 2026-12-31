@@ -3,6 +3,7 @@
 import io
 import re
 import time
+import urllib.parse
 import wave
 from threading import Event
 
@@ -334,6 +335,8 @@ const audio = $('#audio');
 await until('the album', () => $('#view [data-playalbum]')); $('#view [data-playalbum]').click(); await until('that it plays', () => audio.currentTime > 0); const source = audio.src;
 $('[data-lyrics]').click(); await until('the lyrics', () => $('#lyrics .timed button')); const line = $('#lyrics .timed button'); found.words = line.textContent === 'First <i>' && !!$('#lyrics [data-line="50"]');
 await until('the line that is sung', () => line.getAttribute('aria-current') === 'true'); found.once = $('#lyrics').querySelectorAll('[aria-current]').length === 1;
+await until('the next line', () => $('#lyrics [data-line="2"][aria-current]')); found.time = audio.currentTime >= 1.9 && audio.currentTime < 2.4 && !line.hasAttribute('aria-current') && !line.querySelector('.later');
+await until('its last word', () => !$('#lyrics [data-line="2"] .later')); found.word = audio.currentTime >= 2.4 && audio.currentTime < 2.9;
 for (const [page, sign] of [['#inbox', 'Inbox'], ['#settings', 'Settings'], ['#library', 'Library']]) { location.hash = page; await until(page, () => $('#view h1')?.textContent === sign); }
 const at = audio.currentTime; await until('that it plays on', () => audio.currentTime > at); found.on = $('#audio') === audio && audio.src === source && !audio.paused && !$('#player').hidden && $('#lyrics').hidden && !$('#view').inert;
 found.cover = !!$('#player-art img'); $('[data-closeplayer]').click(); found.over = $('#player').hidden && audio.paused;
@@ -346,7 +349,7 @@ def test_a_song_plays_on_in_another_section(tmp_path):
     with wave.open(sound, "wb") as file:
         file.setparams((1, 1, 8000, 0, "NONE", ""))
         file.writeframes(b"\x80" * 8000 * 60)
-    lyrics = {"lines": [{"at": 0, "parts": [[0, "First "], [0.1, "<i>"]]}, {"at": 50, "parts": []}]}
+    lyrics = {"lines": [{"at": 0, "parts": [[0, "First "], [0.1, "<i>"]]}, {"at": 2, "parts": [[2, "Second "], [2.5, "one"]]}, {"at": 50, "parts": []}]}
     found = checked(tmp_path, "#album/1", PLAYS, {"/api/state": STATE | {"job": job}, "/api/job": job, "/audio": sound.getvalue(), "/api/lyrics": lyrics}, motion=True)
     assert found and all(found.values()), found
 
@@ -552,6 +555,27 @@ def test_only_the_draw_of_the_row_that_goes_glides(tmp_path):
     assert found == dict.fromkeys(found, True) and len(found) == 3
 
 
+STARS = """
+const until = async (what, done) => { for (let i = 0; i < 300 && !done(); i++) await new Promise(go => setTimeout(go, 10)); if (!done()) throw Error(what); }, $ = one => document.querySelector(one), found = {};
+const asked = async () => (await fetch('/asked')).json(), marks = () => $('#view .marks summary')?.outerHTML;
+await until('the album', marks); const before = marks(); $('[data-mark*="favorite"]').click(); await until('the heart', () => marks() !== before);
+await until('that groovedex refused', () => $('#notice').textContent.includes('Not now')); found.back = marks() === before;
+dispatchEvent(new Event('focus')); for (let i = 0; i < 100 && (await asked()).at(-1) !== 'one'; i++) await new Promise(go => setTimeout(go, 20)); await new Promise(go => setTimeout(go, 100)); found.stays = marks() === before && !!$('#view h1');
+found.asked = (await asked()).slice(-2).join(); document.title = JSON.stringify(found);
+"""
+
+
+def test_albums_that_stay_the_same_are_not_sent_again(tmp_path):
+    """After a heart that groovedex refuses they must come: the page has drawn it already."""
+    asked, rest = [], {name: value for name, value in STATE.items() if name != "albums"} | {"job": NEW["job"], "albumsMark": "one"}
+
+    def state(query, *_):
+        asked.append("".join(urllib.parse.parse_qs(query).get("albums", [])))
+        return rest if asked[-1] == "one" else rest | {"albums": STATE["albums"]}
+    found = checked(tmp_path, "#album/1", STARS, {"/api/state": state, "/api/job": NEW["job"], "/api/mark": lambda *_: "Not now", "/api/album": {}, "/asked": lambda *_: asked})
+    assert found == {"back": True, "stays": True, "asked": ",one"}  # All of them, then none.
+
+
 IMPORTS = """
 const found = {}, wait = ms => new Promise(go => setTimeout(go, ms)), until = async (what, done) => { for (let i = 0; i < 500 && !done(); i++) await wait(10); if (!done()) throw Error(what); };
 const rows = name => [...document.querySelectorAll('#view .item')].filter(el => el.querySelector('b')?.textContent.startsWith(name)), flies = el => el.getAnimations().some(one => one.effect.getKeyframes()[0].transform);
@@ -633,3 +657,33 @@ def test_a_second_row_that_is_taken_off_does_not_come_back(tmp_path, address, pr
     state = slowly(lambda rows: STATE | {"job": STATE["job"] | {"running": False, "waiting": [], "request": None, "stuck": []}, "waiting": [], "hidden": [], "looking": rows, "hiddenDownloads": []})
     music = slowly(lambda rows: {"looked": 1e9, "asked": True, "saved": [], "artists": [], "hidden": [], "releases": [one | {"kind": "Albums", "date": "2026-11-05", "artist_id": "a", "announced": False, "mark": ""} for one in rows]})
     assert checked(tmp_path, address, QUICKLY.replace("PRESS", press), {"/api/state": state, "/api/discover": music, "/api/hide-download": hide, "/api/hide-music": hide}, motion=True) == {"back": 0, "left": "Three"}
+
+
+LONG_LOG = r"""
+const real = setTimeout; window.setTimeout = (work, ms) => real(work, ms === 1000 ? 20 : ms); // It asks each second.
+const found = {}, $ = one => document.querySelector(one), text = () => $('#lines').textContent, until = async (what, done) => { for (let i = 0; i < 400 && !done(); i++) await new Promise(go => real(go, 10)); if (!done()) throw Error(what); };
+const all = (from, to) => Array.from({length: to - from}, (_, at) => `line ${from + at} of it`).join('\n'), more = to => fetch('/more', {method: 'POST', body: JSON.stringify(to)});
+await until('the task', () => $('#activity [data-log]')); $('#activity [data-log]').click(); await until('the log', () => text() === all(0, 1995));
+const spans = [...$('#lines').children]; await more(2030); await until('the new lines', () => text() === all(30, 2030));
+found.kept = spans.at(-1).isConnected && !spans[0].isConnected; found.color = $('#lines').lastElementChild.previousElementSibling.className === 'a1 a32' && $('#lines').children[0].textContent === 'line 30';
+found.end = $('#lines').scrollHeight - $('#lines').scrollTop - $('#lines').clientHeight < 2;
+getSelection().selectAllChildren($('#lines').children[100]); const picked = `${getSelection()}`; await more(2060); await new Promise(go => real(go, 200)); found.picked = !!picked && `${getSelection()}` === picked && text() === all(30, 2030);
+getSelection().removeAllRanges(); await more(2061); await until('the lines after it', () => text() === all(61, 2061)); await more(9000); await until('all other lines', () => text() === all(7000, 9000));
+document.title = JSON.stringify(found);
+"""
+
+
+def test_a_long_log_drops_its_first_lines(tmp_path):
+    """Only them: to draw all 2000 again takes Firefox half a second, each second."""
+    end = [1995]
+
+    def job(query, _):
+        known = int(re.search(r"known=(\d+)", query)[1]) if "known" in query else 0
+        first = max(end[0] - 2000, known, 0)
+        return STATE["job"] | {"running": True, "number": 7, "title": "check", "waiting": [], "request": None, "first": first, "lines": [f"\x1b[1;32mline {at}\x1b[0m of it" for at in range(first, end[0])]}
+
+    def more(_, to):
+        end[0] = to
+        return {}
+    found = checked(tmp_path, "#library", LONG_LOG, {"/api/state": lambda *_: STATE | {"job": job("", None)}, "/api/job": job, "/more": more}, motion=True)
+    assert found and all(found.values()), found

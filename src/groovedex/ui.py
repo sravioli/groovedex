@@ -4,6 +4,8 @@ from __future__ import annotations
 
 import errno
 import fcntl
+import gc
+import hashlib
 import http.client
 import io
 import json
@@ -20,14 +22,15 @@ import urllib.parse
 import webbrowser
 from collections import defaultdict
 from contextlib import suppress
-from functools import lru_cache
+from functools import cached_property, lru_cache
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from importlib.metadata import version
+from operator import itemgetter
 from pathlib import Path
 
 from beets import config
 from beets.dbcore.query import MatchQuery
-from beets.library import Library
+from beets.library import Album, Library
 from mediafile import MediaFile, UnreadableFileError
 from mutagen import File as MutagenFile
 from mutagen import MutagenError
@@ -109,10 +112,10 @@ PAGE_FILES = {
     "/geist.woff2": ("vendor/geist.woff2", "font/woff2"),
     "/geist-mono.woff2": ("vendor/geist-mono.woff2", "font/woff2"),
 }
+PARTS = ("text/javascript", "text/css")  # Of the page. The browser asks each time whether its copy is still the right one.
 ENVIRONMENT = {"PYTHONUNBUFFERED": "1", "NO_COLOR": "1"}
 GROOVEDEX = [sys.executable, "-c", "from groovedex.cli import main; raise SystemExit(main())"]
 SETUP = (*PAGE_FILES, "/api/state", "/api/settings", "/api/slskd")  # All that the page answers without a library.
-PORT = 8765
 LOG_LINES = 2000
 # What the page may load. MusicBrainz's covers come from the Internet Archive, the artists' pictures from Wikimedia.
 POLICY = ("default-src 'none'; script-src 'self'; style-src 'self'; style-src-attr 'unsafe-inline'; font-src 'self'; connect-src 'self'; "
@@ -415,6 +418,24 @@ class Job:
                 "request": self.request, "waiting": [request for _, _, request in self.waiting if request], "stuck": self.stuck}
 
 
+class Row(dict):
+    """Fields by name, as those of an object of beets."""
+    __getattr__ = dict.__getitem__
+
+
+class Song(Row):
+    """A song of the library with the fields that the page needs."""
+    TEXTS = ("title", "artist", "albumartist", "album", "format", "media", "mb_albumid")
+    NUMBERS = ("disc", "track", "length", "comp", "added", "bitdepth", "samplerate")
+
+    @cached_property
+    def filepath(self) -> Path:
+        return Path(self.path)
+
+    def get(self, name: str, default=None, with_album: bool = True):  # noqa: ARG002 (as beets' own songs, for `fields.edits`)
+        return super().get(name, default)
+
+
 class Site:
     def __init__(self, library: Path | None, sources: list[Path], old: Path | None, given: tuple[str, ...] = ()) -> None:
         """Without a library only the setup works (SETUP), which gives it one. `given`: which of these three the person named at the start. The others follow the settings file."""
@@ -433,6 +454,7 @@ class Site:
         self.results: dict[str, dict] = {}  # By tool: the last complete result, for its page.
         self.imported: list[dict] = []  # What the imports of this page did, as `auto.read_runs`.
         self.known_downloads: dict[str, dict] | None = None  # What slskd said last.
+        self.albums_text: tuple[list | None, bytes, str] = None, b"", ""  # Of `state_text`: the albums, their JSON and its mark.
         if library:
             self.library_db = organizer_library_db(library)
             self.verdicts_record = verdicts_path(self.library_db)
@@ -453,9 +475,18 @@ class Site:
         return self.kept("read", (self.library_db, self.verdicts_record), lambda: (
             have := strays.library_albums(self.library_db, self.library), self.albums({album.id: album for album in have})))
 
-    def items(self) -> list:
-        """The songs of the library. Not for every look at the page: beets needs seconds for them in a large library."""
-        return self.kept("items", (self.library_db,), lambda: list(library.items()) if (library := self.open_library()) else [])
+    def items(self) -> list[Song]:
+        """The songs of the library, in the order of beets. Read with SQL: beets needs seconds for them in a large library."""
+        def every() -> list[Song]:
+            if not (library := self.open_library()):
+                return []
+            columns = ["id", "album_id", "path", *(f"COALESCE({name}, '') AS {name}" for name in Song.TEXTS), *(f"COALESCE({name}, 0) AS {name}" for name in Song.NUMBERS)]
+            with library.transaction() as database:
+                edited = {row["entity_id"]: row["value"] for row in database.query("SELECT entity_id, value FROM item_attributes WHERE key = 'edited'")}
+                rows = database.query(f"SELECT {', '.join(columns)} FROM items ORDER BY {library.get_default_item_sort().order_clause()}")
+            root = str(self.library)  # beets leaves out the folder of the library.
+            return [Song(row, path=os.path.join(root, os.fsdecode(row["path"])), edited=edited.get(row["id"])) for row in rows]
+        return self.kept("items", (self.library_db,), every)
 
     def kept(self, name: str, files: tuple[Path, ...], make):
         """What `make` returns, made again only when one of the files has changed."""
@@ -498,6 +529,20 @@ class Site:
             "imports": sorted([*self.imported, *auto.read_runs(self.library_db)], key=lambda run: -run["when"]),
         }
 
+    def state_text(self, number: int = -1, known: int = 0, has: str = "") -> bytes:
+        """`state` as JSON. The albums are most of it, megabytes in a large library, so their text is kept until they change.
+        `has`: the mark of the albums that the page has. They are left out if they are still the same."""
+        state = self.state(number, known)
+        albums, text, mark = self.albums_text
+        if state["albums"] is not albums:
+            text = json.dumps(state["albums"]).encode()
+            mark = hashlib.sha1(text, usedforsecurity=False).hexdigest()
+            self.albums_text = state["albums"], text, mark
+        state["albumsMark"] = mark
+        del state["albums"]
+        rest = json.dumps(state).encode()
+        return rest if has == mark else b'{"albums": ' + text + b", " + rest[1:]
+
     def albums(self, by_id: dict[int, strays.Album]) -> tuple[list[dict], list[dict], int]:
         library = self.open_library()
         if library is None:
@@ -511,33 +556,35 @@ class Site:
                 own.setdefault(row["entity_id"], {})[row["key"]] = row["value"]
             countries = {row["album_id"]: row["value"] for row in database.query(
                 "SELECT album_id, value FROM item_attributes JOIN items ON items.id = entity_id WHERE key = 'artist_country' GROUP BY album_id")}
-            for row in database.query("SELECT id, album_id, path, disc, track, title, artist, length, bitdepth, samplerate, format, media "
-                                      "FROM items ORDER BY disc, track, id"):
-                songs_of.setdefault(row["album_id"], []).append(row)
-        for album in library.albums():
+            columns = ("id", "albumartist", "album", "mb_albumid", "mb_albumartistid", "original_year", "year", "albumtypes", "genres", "added", "country", "label", "catalognum", "albumdisambig")
+            rows = database.query(f"SELECT {', '.join(columns)} FROM albums ORDER BY {library.get_default_album_sort().order_clause()}")
+        for item in sorted(self.items(), key=itemgetter("disc", "track", "id")):
+            songs_of.setdefault(item["album_id"], []).append(item)
+        quality = lru_cache(lambda kind: quality_of([kind]))  # Most songs are of the same few kinds.
+        for row in rows:
+            album = Row({name: Album._type(name).from_sql(row[name]) for name in columns})
             items = songs_of.get(album.id, [])
             fakes, songs, kinds, artist_here = 0, [], [], album.albumartist
             for item in items:
-                path = os.path.join(self.library, os.fsdecode(item["path"]))  # beets leaves out the folder of the library.
-                title, artist = item["title"] or "", item["artist"] or ""
+                path, title, artist, mine = item["path"], item["title"], item["artist"], own.get(item["id"], {})
                 entry = entries.get(path)
                 unchecked += entry is None
-                kinds.append(kind := (item["bitdepth"] or 0, item["samplerate"] or 0, item["format"] or ""))
-                songs.append({"id": item["id"], "disc": item["disc"] or 1, "number": item["track"] or 0, "title": title, "seconds": item["length"] or 0,
-                              "artist": artist if artist != artist_here else "", "quality": quality_of([kind]),
+                kinds.append(kind := (item["bitdepth"], item["samplerate"], item["format"]))
+                songs.append({"id": item["id"], "disc": item["disc"] or 1, "number": item["track"], "title": title, "seconds": item["length"],
+                              "artist": artist if artist != artist_here else "", "quality": quality(kind),
                               "notes": entry["notes"] if entry and not entry["ok"] else [],
-                              "rating": int(own.get(item["id"], {}).get("rating", 0)), "favorite": own.get(item["id"], {}).get("favorite", "0") != "0",
-                              "plays": int(own[item["id"]]["plays"]) if "plays" in own.get(item["id"], {}) else None,  # None: not known.
-                              "edited": list(json.loads(own.get(item["id"], {}).get("edited", "{}")))})
+                              "rating": int(mine.get("rating", 0)), "favorite": mine.get("favorite", "0") != "0",
+                              "plays": int(mine["plays"]) if "plays" in mine else None,  # None: not known.
+                              "edited": list(json.loads(mine["edited"])) if "edited" in mine else []})
                 if entry and entry["notes"]:
                     fakes += not entry["ok"]
-                    suspects.append({"path": path, "item": item["id"], "album_id": album.id, "id": song_id(soulseek.suspect_song(library.get_item(item["id"]))),
+                    suspects.append({"path": path, "item": item["id"], "album_id": album.id, "id": song_id(soulseek.suspect_song(item)),
                                      "title": title, "artist": artist_here, "album": album.album,
-                                     "quality": quality_of([kind]), "notes": entry["notes"], "ok": entry["ok"],
+                                     "quality": quality(kind), "notes": entry["notes"], "ok": entry["ok"],
                                      "search": qobuz_search_url(artist_here, title)})
             known = by_id.get(album.id)
             albums.append({
-                "id": album.id, "folder": os.path.dirname(os.path.join(self.library, os.fsdecode(items[0]["path"]))) if items else "",
+                "id": album.id, "folder": os.path.dirname(items[0]["path"]) if items else "",
                 "release": "" if elsewhere(album.mb_albumid or "") else album.mb_albumid or "", "elsewhere": elsewhere(album.mb_albumid or ""),
                 "artistId": "" if elsewhere(album.mb_albumid or "") else album.mb_albumartistid or "", "artist": album.albumartist, "album": album.album,
                 "year": album.original_year or album.year or 0, "tracks": len(items), "quality": quality_of(kinds),
@@ -670,7 +717,8 @@ class Site:
         return self.known_downloads
 
     def suspect_ids(self) -> set[str]:
-        return {song_id(song) for song in soulseek.suspects_of(self.items(), Verdicts(self.verdicts_record).entries)}
+        return self.kept("suspects", (self.library_db, self.verdicts_record), lambda: {
+            song_id(song) for song in soulseek.suspects_of(self.items(), Verdicts(self.verdicts_record).entries)})
 
     def looking(self) -> list[dict]:
         """What nobody shared, with links to the shops."""
@@ -745,8 +793,10 @@ class Site:
         groups = discography.albums_by(artist["id"], fresh)
         discography.remember_artist(artist)
         have = discography.marks(groups, name, discography.owned(self.library, self.library_db, self.sources))
-        library = self.open_library()
-        own = {album.mb_releasegroupid: {"library": album.id, "quality": quality_text(list(album.items()))} for album in library.albums()} if library else {}
+        library, songs = self.open_library(), defaultdict(list)
+        for item in self.items():
+            songs[item.album_id].append(item)
+        own = {album.mb_releasegroupid: {"library": album.id, "quality": quality_text(songs[album.id])} for album in library.albums()} if library else {}
         return {"groups": [group | {"mark": have.get(group["id"], ""), "library": None, "quality": ""} | own.get(group["id"], {}) for group in groups],
                 "time": discography.albums_time(artist["id"])}
 
@@ -815,8 +865,7 @@ class Site:
                 print(f"repair: {type(exc).__name__}: {exc}", file=sys.stderr)
 
     def library_folder(self, folder: str) -> str:
-        library = self.open_library()
-        if library is None or not any(str(item.filepath.parent) == folder for item in library.items()):
+        if not any(str(item.filepath.parent) == folder for item in self.items()):
             raise ValueError("not an album of the library")
         return folder
 
@@ -1205,13 +1254,16 @@ class Site:
         return sorted(found, key=lambda file: -file["when"])
 
     def cover(self, album_id: int, large: bool = False) -> bytes | None:
-        library = self.open_library()
-        album = library.get_album(album_id) if library else None
-        if album is None:
-            return None
-        art = os.fsdecode(album.artpath) if album.artpath else ""
-        item = next(iter(album.items()), None)
-        source = art if art and Path(art).is_file() else os.fsdecode(item.path) if item else ""
+        def every() -> dict[int, str]:
+            if not (library := self.open_library()):
+                return {}
+            with library.transaction() as database:
+                return {row["id"]: os.path.join(self.library, os.fsdecode(row["artpath"])) if row["artpath"] else "" for row in database.query("SELECT id, artpath FROM albums")}
+        source = self.kept("arts", (self.library_db,), every).get(album_id)
+        if source is not None and not os.path.isfile(source):  # The one in its first song.
+            album = self.open_library().get_album(album_id)
+            item = next(iter(album.items()), None) if album else None
+            source = os.fsdecode(item.path) if item else ""
         return small_or_large(Path(source), large) if source and Path(source).is_file() else None
 
     def covers(self, folder: str) -> list[dict]:
@@ -1257,11 +1309,11 @@ class Site:
         found["album"]["cover"] = size
         return found
 
-    def found(self, text: str, make) -> dict:
+    def found(self, text: str, make, read=query.songs) -> dict:
         """What `make` returns for the songs that fit a search, or what is wrong with the search."""
         library = self.open_library()
         try:
-            return make(query.songs(library, text) if library else [])
+            return make(read(library, text) if library else [])
         except query.WrongQuery as exc:
             return {"error": str(exc), "meant": exc.meant, "wrong": exc.wrong}
 
@@ -1357,6 +1409,17 @@ class Site:
         return result.stdout if result.returncode == 0 and result.stdout else None
 
 
+def rows_of(library: Library, text: str):
+    """As `query.songs`, for the numbers only. What SQL can answer alone needs no object of beets for each song."""
+    found = library.items(query.check(library, text))
+    return found if found.query or found.sort else found.rows
+
+
+def counted(library: Library, text: str) -> list:
+    """As `query.songs`, with only what the numbers need."""
+    return query.songs(library, text, *facts.STATS)
+
+
 def last_change(path: Path) -> tuple[int, int]:
     try:
         return path.stat().st_mtime_ns, path.stat().st_size
@@ -1369,6 +1432,7 @@ def picture(path: str, edge: int, quality: int) -> bytes | None:
     if not data:
         return None
     with Image.open(io.BytesIO(data)) as image:
+        image.draft("RGB", (edge * 3 // 2,) * 2)  # A large JPEG is read at half its size or less: twice as fast.
         image = image.convert("RGB")
         image.thumbnail((edge, edge))
         output = io.BytesIO()
@@ -1413,13 +1477,19 @@ def handler(site: Site, port: int) -> type[BaseHTTPRequestHandler]:
             self.send_header("X-Content-Type-Options", "nosniff")
             self.send_header("Content-Security-Policy", POLICY)
             self.send_header("X-Frame-Options", "DENY")  # Another website could lay its own page over the buttons.
-            self.send_header("Cache-Control", "private, max-age=300" if kind.startswith(("image/", "font/")) else "no-store")
+            self.send_header("Cache-Control", "private, max-age=300" if kind.startswith(("image/", "font/")) else "private, no-cache" if kind.startswith(PARTS) else "no-store")
 
         def answer(self, status: int, body: bytes, kind: str) -> None:
-            self.headers_of(status, len(body), kind)
+            """What the browser may keep has a mark of its content: while that is the same, the browser uses its copy."""
+            mark = f'"{hashlib.sha256(body).hexdigest()}"' if status == 200 and kind.startswith(("image/", "font/", *PARTS)) else None
+            known = mark is not None and self.headers.get("If-None-Match") == mark
+            self.headers_of(304 if known else status, len(body), kind)
+            if mark:
+                self.send_header("ETag", mark)
             try:
                 self.end_headers()
-                self.wfile.write(body)
+                if not known:
+                    self.wfile.write(body)
             except ConnectionError:
                 pass  # The page was closed or reloaded.
 
@@ -1463,7 +1533,7 @@ def handler(site: Site, port: int) -> type[BaseHTTPRequestHandler]:
                     name, kind = PAGE_FILES[url.path]
                     return self.answer(200, (PAGE / name).read_bytes(), kind)
                 if url.path == "/api/state":
-                    return self.json(site.state(int(query.get("number", -1)), int(query.get("known", 0))))
+                    return self.answer(200, site.state_text(int(query.get("number", -1)), int(query.get("known", 0)), query.get("albums", "")), "application/json")
                 if url.path == "/file" and query.get("name") in site.files():
                     return self.answer(200, (site.outputs / query["name"]).read_bytes(), "application/octet-stream")
                 if url.path == "/api/auto-log" and query.get("id") in {run["log"] for run in auto.read_runs(site.library_db)} - {""}:
@@ -1476,9 +1546,9 @@ def handler(site: Site, port: int) -> type[BaseHTTPRequestHandler]:
                     return self.json(found)
                 if url.path == "/api/search":
                     return self.json(site.found(query.get("q", ""), lambda songs: {
-                        "songs": [song.id for song in songs], "albums": list(dict.fromkeys(song.album_id for song in songs))}))
+                        "songs": [song["id"] for song in songs], "albums": list(dict.fromkeys(song["album_id"] for song in songs))}, rows_of))
                 if url.path == "/api/stats":
-                    return self.json(site.found(query.get("q", ""), facts.stats))
+                    return self.json(site.found(query.get("q", ""), facts.stats, counted))
                 if url.path == "/api/imported":
                     return self.json([str(folder) for folder in inbox.imported(site.library_db, site.sources)])
                 if url.path == "/api/downloads":
@@ -1633,6 +1703,7 @@ def run(library: Path | None, sources: list[Path], old: Path | None, port: int, 
             return 0
         what = "Another program runs" if shown is None else f"The page of {shown} runs" if shown else "A page without a library runs"
         raise Failed(f"{what} on port {port}. Stop it, or choose another port with `groovedex ui --port N`.") from exc
+    gc.set_threshold(100_000, 20, 10)  # A large library is hundreds of thousands of objects that stay: with the usual numbers, looking through them takes a third of the time to read it.
     site = Site(library, sources, old, given)
     server.daemon_threads = True
     port = server.server_address[1]

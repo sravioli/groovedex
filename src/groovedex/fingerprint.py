@@ -8,11 +8,12 @@ MusicBrainz has not merged (a deluxe edition's copy of a standard track).
 from __future__ import annotations
 
 import os
+import struct
 import sys
+from contextlib import suppress
 from pathlib import Path
 
-import acoustid
-import chromaprint
+from .later import acoustid, chromaprint
 
 # Bits that agree between two fingerprints, at their best alignment. Measured on this
 # library: the same audio 0.99; an explicit track and its edited version 0.83-0.97;
@@ -30,14 +31,20 @@ def _warn(message: str) -> None:
         _warned = True
 
 
-def fingerprint(path: Path) -> tuple[float, str] | None:
-    """(duration, compressed fingerprint) of an audio file; None if fpcalc fails or is missing."""
+def fingerprint(path: Path, many: bool = False) -> tuple[float, str] | None:
+    """(duration, compressed fingerprint) of an audio file; None if fpcalc fails or is missing.
+    `many`: threads ask for some at once. Then a process for each is faster than the library. It gives the same, but for a bit in some songs."""
+    if many:
+        with suppress(acoustid.FingerprintGenerationError):  # It refuses a file that is cut off.
+            return acoustid.fingerprint_file(os.fsdecode(path), force_fpcalc=True)
     try:
         return acoustid.fingerprint_file(os.fsdecode(path))
     except acoustid.NoBackendError:
         _warn("fpcalc (chromaprint) is not installed; fingerprint checks are skipped")
     except acoustid.FingerprintGenerationError as exc:
         print(f"Cannot fingerprint {path}: {exc}", file=sys.stderr)
+    except EOFError:  # From one of the readers of audioread, for a file with nothing in it.
+        print(f"Cannot fingerprint {path}: the file ends too early", file=sys.stderr)
     return None
 
 
@@ -46,14 +53,16 @@ def similarity(first: Path, second: Path) -> float | None:
     prints = [fingerprint(path) for path in (first, second)]
     if None in prints:
         return None
-    a, b = (chromaprint.decode_fingerprint(compressed)[0] for _, compressed in prints)
+    # Bytes, four for each item: Python compares two long numbers a hundred times faster than two lists.
+    a, b = (struct.pack(f"{len(items)}I", *(item & 0xFFFFFFFF for item in items))
+            for _, compressed in prints for items in [chromaprint.decode_fingerprint(compressed)[0]])
     best = 0.0
     for offset in range(-MAX_OFFSET, MAX_OFFSET + 1):
-        x, y = (a[offset:], b) if offset >= 0 else (a, b[-offset:])
-        count = min(len(x), len(y))
-        if count >= 50:  # ~6 s: shorter overlaps match by chance.
-            agree = sum(32 - ((p ^ q) & 0xFFFFFFFF).bit_count() for p, q in zip(x[:count], y[:count], strict=True))
-            best = max(best, agree / (32 * count))
+        x, y = (a[4 * offset:], b) if offset >= 0 else (a, b[-4 * offset:])
+        size = min(len(x), len(y))
+        if size >= 4 * 50:  # ~6 s: shorter overlaps match by chance.
+            agree = 8 * size - (int.from_bytes(x[:size]) ^ int.from_bytes(y[:size])).bit_count()
+            best = max(best, agree / (8 * size))
     return best
 
 

@@ -191,7 +191,7 @@ def person(tmp_path):
 def plain(monkeypatch):
     """Runs `groovedex` alone, with the page on this port."""
     def run(port):
-        monkeypatch.setattr(ui, "PORT", port)
+        monkeypatch.setattr(config, "PORT", port)
         monkeypatch.setattr(sys, "argv", ["groovedex"])
         monkeypatch.setattr(sys, "stdin", None)  # As from a menu.
         return cli.main()
@@ -232,7 +232,7 @@ def test_plain_groovedex_when_another_program_has_the_port(person, plain, calls,
 
 @pytest.mark.parametrize("words", [[], ["ui", "--port=0"]])
 def test_groovedex_without_a_library_opens_the_setup(words, calls):
-    script = f"import sys; from groovedex import cli, ui; ui.PORT = 0; sys.argv = ['groovedex', *{words}]; sys.exit(cli.main())"
+    script = f"import sys; from groovedex import cli, config; config.PORT = 0; sys.argv = ['groovedex', *{words}]; sys.exit(cli.main())"
     with subprocess.Popen([sys.executable, "-u", "-c", script], stdin=subprocess.DEVNULL, stdout=subprocess.PIPE, text=True) as run:
         lines = [run.stdout.readline() for _ in range(3)]
         until(calls)
@@ -271,7 +271,7 @@ def test_a_second_start_without_a_library(tmp_path, plain, calls, capsys):
 
 
 def test_plain_groovedex_opens_the_page(person, calls):
-    script = "import sys; from groovedex import cli, ui; ui.PORT = 0; sys.exit(cli.main())"
+    script = "import sys; from groovedex import cli, config; config.PORT = 0; sys.exit(cli.main())"
     with subprocess.Popen([sys.executable, "-u", "-c", script], stdin=subprocess.DEVNULL, stdout=subprocess.PIPE, text=True) as run:
         lines = [run.stdout.readline() for _ in range(3)]
         until(calls)
@@ -730,6 +730,49 @@ def test_the_first_view_of_a_large_library(person):
     assert time.monotonic() - start < 2
 
 
+def test_what_the_browser_may_keep(person):
+    """A copy of the browser is used only while it is the same, and the kept text of the albums and the covers follow a change."""
+    site = opened(person)
+    pictures = []
+    for color in ("red", "blue"):
+        Image.new("RGB", (1400, 1400), color).save(person / f"lib/{color}.jpg")
+    song = Item(title="Uno", album="Showbiz", albumartist="Muse", path=os.fsencode(person / "lib/1.flac"))
+    album = open_library(person / "lib", site.library_db).add_album([song])
+    with served(site) as ask:
+        assert ask("/")[2]["Cache-Control"] == ask("/api/state")[2]["Cache-Control"] == "no-store" and ask("/api/state")[2]["ETag"] is None
+        for at, color in enumerate(("red", "blue")):
+            album.artpath, album.album = os.fsencode(person / f"lib/{color}.jpg"), color
+            album.store()
+            os.utime(site.library_db, (time.time(), time.time() - 60 + at))
+            for _ in range(2):  # The second one is the kept text.
+                state = json.loads(ask("/api/state")[1])
+                assert state == json.loads(json.dumps(site.state())) | {"albumsMark": state["albumsMark"]} and [one["album"] for one in state["albums"]] == [color]
+            left = json.loads(ask(f"/api/state?albums={state['albumsMark']}")[1])  # The page has them.
+            assert left == {name: value for name, value in state.items() if name != "albums"} and "albums" in json.loads(ask("/api/state?albums=older")[1])
+            pictures.append(ask(f"/cover?id={album.id}"))
+        assert pictures[0][2]["ETag"] != pictures[1][2]["ETag"]
+        for path, cache in (("/page.js", "private, no-cache"), ("/page.css", "private, no-cache"), (f"/cover?id={album.id}", "private, max-age=300")):
+            status, body, headers = ask(path)
+            assert status == 200 and body and headers["Cache-Control"] == cache
+            status, body, again = ask(path, If_None_Match=headers["ETag"])
+            assert (status, body, again["ETag"]) == (304, "", headers["ETag"]) and again["Content-Security-Policy"] == headers["Content-Security-Policy"]
+            assert ask(path, If_None_Match=pictures[0][2]["ETag"])[0] == 200  # Of something else, or an older one.
+            assert ask(path, If_None_Match=headers["ETag"], Sec_Fetch_Site="cross-site")[0] == 403
+
+
+def test_a_playlist_plays_after_the_page_has_read_the_library(person):
+    """Each request has a thread of its own, and beets gives the paths of a song only in the thread that opened the library."""
+    site = opened(person)
+    open_library(person / "lib", site.library_db).add_album([Item(title="Uno", album="Showbiz", albumartist="Muse", path=os.fsencode(person / "lib/1.flac"))])
+    os.utime(site.library_db, (time.time(), time.time() - 60))
+    (person / "lib/Mine.m3u8").write_text("#EXTM3U\n1.flac\n")
+    site.outputs.mkdir()
+    config.missing_list(site.library_db).write_text("Track Name,Artist Name(s),Album Name,Duration (ms)\nDue,Muse,Showbiz,1000\n")
+    with served(site) as ask:
+        assert [song["title"] for song in json.loads(ask("/api/state")[1])["wanted"]] == ["Due"]  # It reads the songs.
+        assert json.loads(ask("/api/playlist-songs", {"name": "Mine"})[1]) == {"songs": [1]}
+
+
 def test_what_the_page_asks_about_the_library(person):
     site = opened(person)
     with served(site) as ask:
@@ -778,6 +821,11 @@ def test_a_search_in_a_large_library(person):  # SC-002
         assert within(limit, lambda text=text: site.found(text, lambda songs: [song.id for song in songs])), text
     assert within(2, lambda: opened(person).state())
     assert {album["country"] for album in site.state()["albums"]} == {"GB"}
+    with served(site) as ask:  # Without an object for each song, but the same songs in the same order.
+        for text in ("Song year:1990..1999 year- track+", 'producers:"Person 7"'):
+            songs = site.found(text, lambda songs: [(song.id, song.album_id) for song in songs])
+            assert songs and json.loads(ask(f"/api/search?q={urllib.parse.quote(text)}")[1]) == {
+                "songs": [song for song, _ in songs], "albums": list(dict.fromkeys(album for _, album in songs))}
 
 
 @pytest.mark.parametrize("deaf", ["groovedex", "a program of it"])
@@ -1015,7 +1063,7 @@ def found(person):
 
 def test_discover_asks_nobody(found, monkeypatch):
     monkeypatch.setattr(discography, "ask_now", lambda *_, **__: pytest.fail("asks MusicBrainz"))
-    monkeypatch.setattr(discover.requests, "request", lambda *_, **__: pytest.fail("asks a service"))
+    monkeypatch.setattr("requests.request", lambda *_, **__: pytest.fail("asks a service"))
     start = time.monotonic()
     status, answer, headers = asks(found, "/api/discover")
     assert status == 200 and time.monotonic() - start < 1  # SC-005
@@ -1566,3 +1614,13 @@ def test_design_md_has_the_colors_of_the_page():
     for name, value in said.items():
         dark = name.endswith("-dark")
         assert used["-dark" if dark else ""][name.removesuffix("-dark")] == value, name
+
+
+def test_the_browser_hears_of_all_modules_at_once():
+    """Else it finds one round of them after another."""
+    needed, new = set(), {"page.js"}
+    while new:
+        needed |= new
+        new = {name for one in new for name in re.findall(r"""(?:from |import )['"]\./([\w./-]+\.js)['"]""", (ui.PAGE / ui.PAGE_FILES[f"/{one}"][0]).read_text())} - needed
+    listed = re.findall(r'<link rel="modulepreload" href="/([^"]+)">', (ui.PAGE / "index.html").read_text())
+    assert sorted(listed) == sorted(needed - {"page.js"}) and all(f"/{name}" in ui.PAGE_FILES for name in listed)

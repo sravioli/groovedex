@@ -87,3 +87,26 @@ def test_the_year_is_the_one_that_groovedex_shows(library):
         assert sorted(found("year:1999")) == ["Re:Stacks", "Sunburn"] and found("-year:1999") == ["Psycho"]
         assert found("year+")[0] == "Psycho" and found("year-")[-1] == "Psycho"
     assert [item.title for item in query.songs(library, "year- plays+ title+")] == ["Re:Stacks", "Sunburn", "Psycho"]
+
+
+def test_songs_with_some_fields_are_those_of_beets(library):
+    """`fields.songs` reads the database itself: the same songs, order and values, also those that a song has from its album."""
+    names = ("title", "artist", "albumartist", "genres", "year", "disc", "length", "bitdepth", "mb_albumid", "plays", "producers", "rating", "mood", "filepath")
+    album = library.albums()[0]
+    album["mood"], album["rating"] = "calm", 3
+    album.store(inherit=False)
+    song = library.items("Sunburn").get()
+    song["rating"], song["Mood"] = 5, "loud"  # beets finds a field in whatever case.
+    song.store()
+    for text in ("", "Psycho", "year:1990..2010 title-", "plays:5..", "-plays:5..", "rating:3..", "mood:calm", "mood:loud", "plays+ title+", "path:/", "singleton:true",
+                 "producers:lange , year:1999"):
+        some = query.songs(library, text, *names)
+        assert [(item.id, item.album_id, *(item.filepath if name == "filepath" else item.get(name) for name in names)) for item in query.songs(library, text)] == [
+            (item.id, item.album_id, *(getattr(item, name) for name in names)) for item in some], text
+        if "Mood" in song.keys():
+            del song["Mood"]  # From the second search on as a real library: then the database answers.
+            song.store()
+    # beets itself sorts by a field like plays; the database gives the others.
+    names = tuple(name for name in names if name != "mood")
+    assert [vars(song) for song in sorted(query.songs(library, "plays+", *names), key=lambda song: song.id)] == sorted(
+        map(vars, query.songs(library, "", *names)), key=lambda song: song["id"])

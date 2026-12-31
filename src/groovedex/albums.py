@@ -15,7 +15,7 @@ from beets.library import Album, Library
 from . import ask, follow, playlist, records, replaced
 from .check import run_check
 from .config import BEET, Failed, elsewhere, make_config, run_beets, write_config
-from .fields import open_library
+from .fields import open_library, songs
 from .importer import level_albums, lock_library, preview_albums
 from .lyrics import lyrics_pass
 
@@ -25,7 +25,8 @@ RELEASE_ID = re.compile(r"[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}")
 def album_in(library: Library, folder: Path) -> Album:
     """The album whose files are in `folder`. By folder, as beets gives the ID of a removed album to a new one."""
     folder = folder.expanduser().resolve()
-    ids = {item.album_id for item in library.items() if item.album_id and item.filepath.parent.resolve() == folder}
+    places = {(song.album_id, song.filepath.parent) for song in songs(library, "filepath") if song.album_id}
+    ids = {album_id for album_id, place in places if place.resolve() == folder}
     if len(ids) != 1:
         raise ValueError(f"no album of the library is in {folder}" if not ids else f"several albums are in {folder}")
     return library.get_album(ids.pop())

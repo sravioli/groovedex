@@ -64,7 +64,13 @@ export const cover = album => `/cover?id=${album.id}${coversAt ? `&at=${coversAt
 
 // ---- What the library lacks
 export const hasKey = () => state.settings.values.slskd_key;
-export const albumOf = (artist, album) => state.albums.find(a => key(a.artist, a.album) === key(artist, album));
+// By their names, made once for each answer of groovedex: long lists ask for each of their rows.
+const byNames = new WeakMap();
+export function albumOf(artist, album) {
+  let all = byNames.get(state.albums);
+  if (!all) byNames.set(state.albums, all = new Map(state.albums.toReversed().map(a => [key(a.artist, a.album), a]))); // Of two with the same names, the first.
+  return all.get(key(artist, album));
+}
 const bits = song => parseInt(song.quality) || 0; // "24/96"; 0 for "MP3".
 // "16/44.1" in words, where there is room: "16-bit, 44.1 kHz". "MP3" stays.
 export const inWords = quality => quality.replace(/^(\d+)\/([\d.]+)$/, '$1-bit, $2 kHz');
@@ -142,7 +148,11 @@ export const kindsOf = a => a.types.filter(type => KINDS[type]).map(type => KIND
 // How a search compares: “Don’t” and “Jay‐Z” from MusicBrainz have marks that no keyboard has. `ALIKE` in query.py does the same.
 const PLAIN = {'‘': "'", '’': "'", 'ʼ': "'", '′': "'", '“': '"', '”': '"', '„': '"', '″': '"', '‐': '-', '‑': '-', '–': '-', '—': '-', '−': '-'};
 const LETTERS = {ø: 'o', ł: 'l', đ: 'd', æ: 'ae', œ: 'oe', ß: 'ss'};  // An accent comes off by itself, these do not.
-export const asTyped = text => (text || '').toLowerCase().replace(/[‘’ʼ′“”„″‐‑–—−]/g, mark => PLAIN[mark]).normalize('NFD').replace(/\p{M}/gu, '').replace(/[øłđæœß]/g, letter => LETTERS[letter]);
+export function asTyped(text) {
+  const low = (text || '').toLowerCase();
+  if (!/[^\0-\x7f]/.test(low)) return low; // Nothing below is in it, and a search asks for each song of the library.
+  return low.replace(/[‘’ʼ′“”„″‐‑–—−]/g, mark => PLAIN[mark]).normalize('NFD').replace(/\p{M}/gu, '').replace(/[øłđæœß]/g, letter => LETTERS[letter]);
+}
 // Where nothing has the words as they were typed: one wrong letter in each word is forgiven, and any order. All alphabets.
 const fuzzy = new uFuzzy({unicode: true, interSplit: "[^\\p{L}\\d']+", intraSplit: '\\p{Ll}\\p{Lu}', intraBound: '\\p{L}\\d|\\d\\p{L}|\\p{Ll}\\p{Lu}', intraChars: "[\\p{L}\\d']", intraContr: "'\\p{L}{1,2}\\b", intraMode: 1, intraIns: 1, intraSub: 1, intraTrn: 1, intraDel: 1});
 // The places in `texts` of those that are close. Both `asTyped`.

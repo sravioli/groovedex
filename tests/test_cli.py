@@ -15,6 +15,7 @@ from pathlib import Path
 from types import SimpleNamespace
 
 import pytest
+import requests
 import typer
 from beets.library import Item, Library
 from test_same import world as world_of_a_person
@@ -24,6 +25,7 @@ from groovedex import (
     ask,
     auto,
     backup,
+    check,
     cli,
     config,
     dedupe,
@@ -33,11 +35,15 @@ from groovedex import (
     hires,
     importer,
     inbox,
+    later,
+    lyrics,
     matches,
     missing,
+    notify,
     playlist,
     soulseek,
     status,
+    strays,
     ui,
 )
 
@@ -89,13 +95,13 @@ def ran(monkeypatch):
             return name == "lyrics_pass"  # True: it worked. The others give an exit code.
         monkeypatch.setattr(module, name, function)
     for module, name, shown in (
-            (importer, "run", "import"), (cli, "import_and_notify", "notify"), (cli, "run_check", "check"),
+            (importer, "run", "import"), (notify, "import_and_notify", "notify"), (check, "run_check", "check"),
             (missing, "print_missing_tracks", "missing"), (soulseek, "run", "download"), (discography, "run", "discography"),
             (discography, "better", "better"), (discography, "repair", "repair"), (discography, "retry", "repair one"),
             (dedupe, "run", "dedupe"), (albums, "remove", "remove"), (albums, "rematch", "rematch"),
-            (albums, "update_tags", "tags"), (albums, "manage_replaced", "replaced"), (backup, "run", "backup"), (cli, "lyrics_pass", "lyrics"),
+            (albums, "update_tags", "tags"), (albums, "manage_replaced", "replaced"), (backup, "run", "backup"), (lyrics, "lyrics_pass", "lyrics"),
             (hires, "run", "hi-res"), (playlist, "run", "playlist"), (diff, "run", "diff"), (auto, "run", "auto"),
-            (auto, "switch", "switch"), (ui, "run", "ui"), (cli, "analyze_new", "analyze"), (cli, "mark_fine", "fine"),
+            (auto, "switch", "switch"), (ui, "run", "ui"), (check, "analyze_new", "analyze"), (check, "mark_fine", "fine"),
             (discography, "hide", "hide download"), (hires, "hide", "hide album"), (matches, "run", "matches"), (inbox, "show_list", "inbox"),
             (inbox, "hide", "hide folder"), (inbox, "trash", "trash"), (config, "run", "config"),
             (status, "run", "status"), (facts, "search", "search"), (facts, "show_stats", "stats"), (facts, "show_album", "info")):
@@ -385,6 +391,48 @@ def test_a_command_starts_without_what_only_few_need():
     code = "import groovedex.cli, os, sys; print(*{'numpy', 'bs4', 'beets.importer', 'beets.autotag', 'beetsplug.chroma'} & sys.modules.keys(), os.environ['OPENBLAS_NUM_THREADS'])"
     env = {name: value for name, value in os.environ.items() if name != "OPENBLAS_NUM_THREADS"}
     assert subprocess.run([sys.executable, "-c", code], env=env, capture_output=True, text=True, check=True).stdout.split() == ["1"]
+
+
+def loaded_by(code: str) -> set[str]:
+    code = f"import sys; from groovedex import cli; sys.stdout = sys.stderr; {code}; print(*sys.modules, file=sys.__stdout__)"
+    env = {name: value for name, value in os.environ.items() if name != "PYTHONPATH"}  # tests/conftest.py loads urllib3 there.
+    return set(subprocess.run([sys.executable, "-c", code], env=env, capture_output=True, text=True, check=True).stdout.split())
+
+
+def test_a_command_loads_only_what_it_uses(tmp_path):
+    slow = {"requests", "acoustid", "chromaprint", "tomlkit", "PIL.Image", "http.client", "urllib.request", "http.server", "beets.importer"}
+    assert "typer" in (seen := loaded_by("pass")) and not seen & (slow | {"beets", "importlib.metadata"})
+    (new := tmp_path / "in/Muse/Drones").mkdir(parents=True)
+    (new / "1.flac").touch()
+    config.save_user_settings({"library": str(tmp_path / "lib"), "source": str(tmp_path / "in")})
+    strays.remember(config.organizer_library_db(tmp_path / "lib").with_suffix(".state.pickle"), [new])  # Else nothing is read of what beets imported.
+    seen = loaded_by("sys.argv = ['groovedex', 'config']; assert cli.main() == 0")
+    assert "groovedex.config" in seen and not seen & (slow | {"beets"})
+    seen = loaded_by("sys.argv = ['groovedex', 'status']; assert cli.main() == 0")
+    assert "beets.library" in seen and not seen & slow
+
+
+def test_a_module_that_is_loaded_later(tmp_path):
+    assert later.requests.RequestException is requests.RequestException
+    with pytest.raises(AttributeError):  # Or a test would replace something only here, and the program would use the real one.
+        later.requests.get = None
+    with pytest.raises(AttributeError):
+        later.requests.nothing  # noqa: B018
+    code = "from groovedex import check; from groovedex.later import Image; assert Image.open and Image.MAX_IMAGE_PIXELS is None"
+    assert "PIL.Image" in loaded_by(code)
+
+
+def test_a_command_is_built_alone(monkeypatch, capsys):
+    """And its help and errors are those of the command in the whole tree."""
+    for name, command in COMMANDS.items():
+        words = name.split()
+        context = typer.main.get_command(cli.only(words[:1]))
+        for word in words:
+            context = context.commands[word]
+        assert [(param.name, param.opts, param.required) for param in context.params] == [(param.name, param.opts, param.required) for param in command.params]
+    assert len(typer.main.get_command(cli.only(["config"])).commands) == 1
+    for words in ([], ["--help"], ["missing"], ["nothing"]):
+        assert cli.only(words) is cli.app
 
 
 def test_no_text_names_a_command_that_is_not_there():

@@ -226,7 +226,7 @@ def test_a_server_that_fails_is_left_alone_for_a_while(monkeypatch):
     def get(url, **_):
         asked.append(url)
         raise requests.ConnectTimeout("no")
-    monkeypatch.setattr(providers.requests, "get", get)
+    monkeypatch.setattr("requests.get", get)
     monkeypatch.setattr(providers, "_pauses", {})
     monkeypatch.setattr(providers, "_failures", {})
     for _ in range(10):
@@ -245,7 +245,7 @@ def test_credits_of_qq_are_not_sung():
 
 def test_a_server_that_is_busy_gets_the_time_it_asks_for(monkeypatch):
     answer = type("Answer", (), {"status_code": 429, "headers": {"Retry-After": "7"}, "ok": False})
-    monkeypatch.setattr(providers.requests, "get", lambda *_, **__: answer)
+    monkeypatch.setattr("requests.get", lambda *_, **__: answer)
     monkeypatch.setattr(providers, "_pauses", {})
     before = providers.time.monotonic()
     assert providers.http_get("https://busy.example/x") is None

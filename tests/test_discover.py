@@ -416,7 +416,7 @@ def listenbrainz(monkeypatch):
             return answer([{"artist_mbid": one, "total_user_count": counts[one], "total_listen_count": 1} for one in json["artist_mbids"]])
         assert url.startswith("https://api.deezer.com/artist/")
         return answer(service.top)
-    monkeypatch.setattr(discover.requests, "request", request)
+    monkeypatch.setattr("requests.request", request)
     monkeypatch.setattr(discover, "PAUSE", 0)
     return service
 
@@ -612,7 +612,7 @@ def made(monkeypatch):
         else:
             answer = next(one for one in service.lists if one["playlist"]["identifier"].endswith(url.rpartition("/")[2]))
         return SimpleNamespace(raise_for_status=lambda: None, json=lambda: answer)
-    monkeypatch.setattr(discover.requests, "request", request)
+    monkeypatch.setattr("requests.request", request)
     monkeypatch.setattr(discover, "PAUSE", 0)
     return service
 

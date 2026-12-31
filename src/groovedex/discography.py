@@ -22,12 +22,8 @@ from types import SimpleNamespace
 from typing import TYPE_CHECKING, NamedTuple
 
 from beets.library import Library
-from requests.exceptions import ConnectionError as NoConnection
-from requests.exceptions import HTTPError, RequestException, Timeout
 
-from beetsplug.quality_upgrade import quality
-
-from . import records, soulseek, strays
+from . import fields, records, soulseek, strays
 from .config import (
     WAITING,
     Failed,
@@ -38,6 +34,8 @@ from .config import (
     verdicts_path,
     write_whole,
 )
+from .diff import quality
+from .later import requests
 from .playlist import Wanted, search_words, song_id, title_key
 from .scan import DISC_FOLDER, albums_of, audio_files
 from .soulseek import Copy, SlskdError, is_vinyl, names, printable
@@ -116,7 +114,7 @@ def _remembered(question: str, ask, fresh: bool = False):
         return known[0]
     try:
         answer = ask()
-    except RequestException as exc:
+    except requests.RequestException as exc:
         if known and not fresh:
             return known[0]
         raise Failed("MusicBrainz did not answer (it may be busy). Try again in a minute.") from exc
@@ -251,9 +249,10 @@ def marks(groups: list[dict], artist: str, have: Owned) -> dict[str, str]:
     by_name: dict[str, str] = {}
     for group in groups:
         by_name.setdefault(strays.Album(artist, group["title"], []).key[1], group["id"])
+    asked = {group["id"] for group in groups}
     for album in have.albums:
         group = have.groups.get(album.id) or (by_name.get(album.key[1]) if album.key[0] == wanted else None)
-        if group and found.get(group) != "have":
+        if group in asked and found.get(group) != "have":
             found[group] = "incomplete" if album.holes() else "have"
     for folder in have.folders:
         if folder.key[0] == wanted and (group := by_name.get(folder.key[1])):
@@ -285,12 +284,12 @@ def scans(release: str) -> list[dict]:
     def ask() -> list[dict]:
         try:
             images = _api().session.get(f"https://coverartarchive.org/release/{check_id(release)}/").json()["images"]
-        except HTTPError as exc:
+        except requests.HTTPError as exc:
             if exc.response is None or exc.response.status_code != 404:
                 raise
             return []  # It has none.
         except (KeyError, TypeError, ValueError) as exc:
-            raise RequestException("no answer of the Cover Art Archive") from exc
+            raise requests.RequestException("no answer of the Cover Art Archive") from exc
         found = []
         for image in images:
             sizes = image.get("thumbnails") or {}
@@ -407,11 +406,15 @@ def hide(library: Path, library_db: Path, names: list[str], wanted: bool) -> int
     return 0
 
 
+# What `soulseek.lacking` and `suspects_of` look at.
+WANTED = ("title", "artist", "albumartist", "album", "comp", "length", "added", "bitdepth", "samplerate", "filepath")
+
+
 def songs_known(library: Path, library_db: Path, items=None) -> dict[str, Wanted]:
     """The songs that a download may name, by ID: those that the last search found missing, those asked for from a playlist, and the suspect ones.
     `items`: the songs of the library, if they were read already."""
     if items is None:
-        items = list(Library(str(library_db), directory=str(library)).items()) if library_db.exists() else []
+        items = fields.songs(Library(str(library_db), directory=str(library)), *WANTED) if library_db.exists() else []
     lists = [path for path in (missing_list(library_db), playlist_songs(library_db)) if items and path.exists()]
     songs = [song for path in lists for song in soulseek.songs_of(path, items)] + soulseek.suspects_of(
         items, Verdicts(verdicts_path(library_db)).entries)
@@ -974,7 +977,7 @@ def failed(library: Path, library_db: Path, sources: list[Path], items, hidden: 
 def search_again(downloads: Downloads) -> None:
     """The daily search for what nobody shared before."""
     library_db, due = downloads.library_db, look_again(downloads.library_db)
-    items = list(Library(str(library_db), directory=str(downloads.library)).items()) if due and library_db.exists() else []
+    items = fields.songs(Library(str(library_db), directory=str(downloads.library)), *WANTED) if due and library_db.exists() else []
     songs = still_wanted(due, downloads.library, library_db, items)
     for name, one in due.items():
         album = bool(UUID.fullmatch(name))
@@ -1027,7 +1030,7 @@ def run_all(kinds: tuple[str, ...], library: Path, library_db: Path, sources: li
             groups = albums_by(artist)
         except (Failed, KeyError) as exc:
             failed.append(about.name)
-            if isinstance(exc.__cause__, (NoConnection, Timeout)):  # beets has tried for half a minute: the others would wait as long.
+            if isinstance(exc.__cause__, (requests.ConnectionError, requests.Timeout)):  # beets has tried for half a minute: the others would wait as long.
                 failed += [other.name for _, other in mine[done:]]
                 break
             continue

@@ -50,7 +50,8 @@ class Album:
         for track in self.tracks:
             if track.number:
                 numbers, total = discs.get(track.disc, (set(), 0))
-                discs[track.disc] = (numbers | {track.number}, max(total, track.total, track.number))
+                numbers.add(track.number)
+                discs[track.disc] = (numbers, max(total, track.total, track.number))
         return discs
 
     def holes(self) -> list[tuple[int, int]]:
@@ -138,9 +139,9 @@ def album_for(folder: Album, albums: list[Album]) -> Album | None:
     """The album `folder` belongs to: the same release, or the same artist and name, edition marks
     aside. Of several, the one of the same release, then of exactly its name, then one whose holes its track
     numbers fit, then the largest."""
-    numbers = {(track.disc, track.number) for track in folder.tracks}
+    numbers, key = {(track.disc, track.number) for track in folder.tracks}, folder.key
     same = [album for album in albums if folder.release and album.release == folder.release
-            or album.key == folder.key and all(folder.key)]
+            or album.key == key and all(key)]
     return max(same, key=lambda album: (bool(folder.release) and album.release == folder.release,
                                         norm_match(album.name) == norm_match(folder.name),
                                         len(numbers & set(album.holes())), len(album.tracks)), default=None)
@@ -246,7 +247,8 @@ def read_contents(record: Path) -> dict[str, list[str]]:
 
 def folder_files(folder: Path) -> list[str]:
     folder = folder.resolve()
-    return sorted(str(path.relative_to(folder)) for path in audio_files(folder) if path.is_relative_to(folder))
+    top = os.path.join(folder, "")
+    return sorted("." if path == folder else str(path).removeprefix(top) for path in audio_files(folder) if path == folder or str(path).startswith(top))
 
 
 def write_contents(record: Path, contents: dict[str, list[str]]) -> None:

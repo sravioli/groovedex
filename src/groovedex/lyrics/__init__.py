@@ -2,16 +2,21 @@
 
 from __future__ import annotations
 
-import subprocess
+import os
+import sqlite3
 import sys
 import time
 from concurrent.futures import as_completed
 from pathlib import Path
 
+import yaml
+from beets.dbcore.db import DBAccessError
+from beets.library import Library
+from mediafile import MediaFile, UnreadableFileError
 from mutagen import File as MutagenFile
 
 from .. import records
-from ..config import BEET, run_beets, user_setting
+from ..config import user_setting
 from ..pool import thread_pool
 from . import providers
 from .formats import is_word_synced
@@ -46,18 +51,18 @@ def upgrade_track_lyrics(path: Path, index: int, total: int, force: bool, dry_ru
     log: list[str] = []
     looked_up, unchanged = False, "none"
     try:
-        easy_audio = MutagenFile(path, easy=True)
-        if easy_audio is None:
-            return unchanged, log
-        tags = easy_audio.tags or {}
-        song = Song(get_easy_tag(tags, "title") or path.stem, get_easy_tag(tags, "artist", "albumartist", "album artist"),
-                    get_easy_tag(tags, "album"), float(getattr(getattr(easy_audio, "info", None), "length", 0) or 0))
         raw_audio = MutagenFile(path, easy=False)
+        if raw_audio is None:
+            return unchanged, log
         current = read_embedded_lyrics(raw_audio, path)
         unchanged = "kept" if current.strip() else "none"
         if (is_word_synced(current) or current.strip() == INSTRUMENTAL) and not force:
             return unchanged, log
         looked_up = True
+        easy_audio = MutagenFile(path, easy=True)  # Only now: most songs of a library have their lyrics.
+        tags = easy_audio.tags or {}
+        song = Song(get_easy_tag(tags, "title") or path.stem, get_easy_tag(tags, "artist", "albumartist", "album artist"),
+                    get_easy_tag(tags, "album"), float(getattr(getattr(easy_audio, "info", None), "length", 0) or 0))
 
         log.append(f"  [{index}/{total}] {song.artist} — {song.title}")
         text, source = read_text(raw_audio, path), lyrics_source(raw_audio)
@@ -133,13 +138,26 @@ def lyrics_pass(config_path: Path, track_paths: list[Path], jobs: int, force: bo
 
 
 def sync_lyrics_to_db(config_path: Path, changed: list[Path]) -> bool:
-    # Only the changed files: `beet update` drops every item whose file is not there, and a drive may be unmounted.
-    changed = [path for path in changed if path.is_file()]
-    worked = True
-    for start in range(0, len(changed), 100):
-        query = [word for path in changed[start:start + 100] for word in (",", f"path:{path}")][1:]
-        # stdout would print every changed lyric in full.
-        worked &= run_beets([*BEET, "-c", str(config_path), "update", "-M", "-F", "lyrics", *query], stdout=subprocess.DEVNULL) == 0
+    """Not with `beet update`: it passes over a file whose last change was in the same second."""
+    worked, new = True, {}
+    for path in changed:
+        try:
+            new[path] = MediaFile(path).lyrics or ""
+        except UnreadableFileError as exc:
+            if path.is_file():  # Else it is gone, or its drive.
+                print(f"Cannot read the new lyrics of {path}: {exc}", file=sys.stderr)
+                worked = False
+    try:
+        if new:
+            settings = yaml.safe_load(config_path.read_text())
+            root = Path(settings["directory"])
+            with Library(settings["library"], directory=str(root)).transaction() as tx:
+                for number, name in tx.query("SELECT id, path FROM items"):
+                    if (path := root / os.fsdecode(name)) in new:
+                        tx.mutate("UPDATE items SET lyrics = ? WHERE id = ?", (new[path], number))
+    except (OSError, sqlite3.Error, DBAccessError) as exc:
+        print(exc, file=sys.stderr)
+        worked = False
     if not worked:
         print("Could not copy the new lyrics into the beets database.", file=sys.stderr)
         records.problem("step failed", None, "the new lyrics could not be copied into the beets database")

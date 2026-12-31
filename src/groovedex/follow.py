@@ -7,11 +7,12 @@ from collections.abc import Iterable
 from contextlib import suppress
 from pathlib import Path
 
-from beets.library import Item, Library, ReadError
+from beets.library import Item, ReadError
 
 from . import playlist, records, replaced
 from .care import Sums, sums_path
 from .config import verdicts_path
+from .fields import open_library, songs
 from .spectrum import Verdicts
 
 
@@ -59,7 +60,7 @@ def _change_lines(library: Path, library_db: Path, moves: dict[Path, Path]) -> N
             return None
         relative = str(path.relative_to(library))
         for name in (name for name, entry in record.items() if (entry.get("path") or name) == relative):
-            tracks = tracks or replaced.Tracks(Library(str(library_db), directory=str(library)).items())
+            tracks = tracks or replaced.Tracks(songs(open_library(library, library_db), *replaced.Tracks.FIELDS))
             with suppress(ReadError):  # The kept file was deleted, or cannot be read.
                 if (item := tracks.now(Item.from_path(os.fsencode(folder / name)), path)) and item.filepath.exists():
                     return item.filepath

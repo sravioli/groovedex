@@ -225,7 +225,7 @@ def test_an_error_of_genius_does_not_show_the_token(tmp_path, monkeypatch, capfd
 
     def refuses(url, headers, **_):
         raise ValueError(f"bad header {headers}")
-    monkeypatch.setattr(providers.requests, "get", refuses)
+    monkeypatch.setattr("requests.get", refuses)
     for _ in range(providers.MAX_FAILURES + 1):
         assert providers.http_get("https://api.genius.com/search", headers={"Authorization": f"Bearer {token}"}) is None
     assert "SECRET" not in "".join(capfd.readouterr())

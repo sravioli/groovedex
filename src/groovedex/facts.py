@@ -14,8 +14,6 @@ from pathlib import Path
 from beets.library import Album, Item, Library
 from mediafile import MediaFile, UnreadableFileError
 
-from beetsplug.more_tags import MEDIA
-
 from . import playlist, query, records
 from .albums import album_in
 from .config import Failed, organizer_data_dir, write_whole
@@ -101,6 +99,7 @@ def shown(name: str, value) -> str:
 
 def tags(item: Item) -> list[dict]:
     """Each tag as the file has it and as the database has it. `file` is None if the file cannot be read."""
+    from beetsplug.more_tags import MEDIA  # Takes long to load.
     try:
         file = MediaFile(item.filepath)
     except (OSError, UnreadableFileError):
@@ -123,6 +122,9 @@ def info(library: Library, album: Album) -> dict:
                   "credits": credits(items), "links": links(items)} | about(album, items),
         "songs": [{"id": item.id, "disc": item.disc or 1, "number": item.track or 0, "title": item.title, "path": str(item.filepath),
                    "tags": tags(item), "versions": others[item.id]} for item in items]}
+
+
+STATS = ("original_year", "year", "format", "genres", "artist_country", "length", "filepath")  # What `stats` looks at.
 
 
 def stats(items: list[Item]) -> dict:
@@ -168,7 +170,8 @@ def table(rows: list[dict]) -> str:
 def search(root: Path, library_db: Path, text: str, only_albums: bool, output: Path | None, save: str | None = None) -> int:
     """List the songs that fit, or their albums, and write the list to `output`."""
     library = open_library(root, library_db)
-    items = query.songs(library, text)
+    items = query.songs(library, text, *(("albumartist", "album", "original_year", "year", "genres", "filepath") if only_albums
+                                         else ("artist", "album", "title", "length", "filepath")))
     if only_albums:
         rows = album_rows(library, items)
         records.data(albums=rows)
@@ -194,7 +197,7 @@ def search(root: Path, library_db: Path, text: str, only_albums: bool, output: P
 
 
 def show_stats(root: Path, library_db: Path, text: str) -> int:
-    found = stats(query.songs(open_library(root, library_db), text))
+    found = stats(query.songs(open_library(root, library_db), text, *STATS))
     records.data(**found)
     print(f"{found['songs']} song(s), {found['seconds'] / 3600:.1f} hours, {found['bytes'] / 1e9:.1f} GB")
     for kind, counts in found["by"].items():

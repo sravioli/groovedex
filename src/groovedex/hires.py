@@ -4,7 +4,6 @@ from __future__ import annotations
 
 import fcntl
 import os
-import subprocess
 import urllib.parse
 import webbrowser
 from pathlib import Path
@@ -12,7 +11,8 @@ from pathlib import Path
 from beets.library import Library
 
 from . import ask, records
-from .config import BEET, NO_HIRES_PATH, Failed, organizer_data_dir, write_config, write_whole
+from .config import NO_HIRES_PATH, organizer_data_dir, write_whole
+from .fields import songs
 
 
 def hires_candidates(rows: list[str]) -> list[tuple[str, str, int]]:
@@ -118,14 +118,11 @@ def check_one_by_one(albums: list[tuple[str, str, int]], recorded: set[str]) -> 
 
 def run(library: Path, library_db: Path, open_links: bool, include_recorded: bool = False) -> int:
     """List the library's albums under 24-bit, then record the ones the user found only in 16-bit."""
-    result = subprocess.run(
-        [*BEET, "-c", str(write_config(library, library_db)), "ls", "-f",
-         "$albumartist\t$album\t$bitdepth"], capture_output=True, text=True,
-    )
-    if result.returncode:
-        raise Failed(f"could not list the beets database: {result.stderr.strip()}")
+    # The rows of `beet ls`, which takes 20 times as long.
+    rows = [f"{song.albumartist or song.artist}\t{song.album}\t{song.bitdepth}"
+            for song in songs(Library(str(library_db), directory=str(library)), "albumartist", "artist", "album", "bitdepth")]
     recorded = set(recorded_no_hires())
-    albums = [(artist, album, depth) for artist, album, depth in hires_candidates(result.stdout.splitlines())
+    albums = [(artist, album, depth) for artist, album, depth in hires_candidates(rows)
               if include_recorded or f"{artist} - {album}" not in recorded]
     records.data(albums=[{"artist": artist, "album": album, "link": qobuz_search_url(artist, album)} for artist, album, _ in albums])
     hidden = (f" {len(recorded)} more are recorded as 16-bit only in {NO_HIRES_PATH} (--all lists them)."

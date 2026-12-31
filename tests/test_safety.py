@@ -17,7 +17,7 @@ from beets.library import Item, Library
 from mediafile import MediaFile
 from test_groovedex import flac, noise, real_import
 
-from groovedex import albums, auto, backup, config, dedupe, importer, notify, replaced
+from groovedex import albums, auto, backup, care, config, dedupe, importer, notify, replaced
 
 needs_ffmpeg = pytest.mark.skipif(not shutil.which("ffmpeg"), reason="needs ffmpeg")
 
@@ -72,6 +72,23 @@ def test_removal_that_fails_changes_nothing(shelf, monkeypatch):
     assert albums.remove(root, db, config.organizer_data_dir(), folder, yes=True) == 1
     assert count(db, root) == 2 and len(list(folder.glob("*.flac"))) == 2
     assert not replaced.files(replaced.replaced_dir(db)) and not replaced.read_record(replaced.replaced_dir(db))
+
+
+def test_a_removal_takes_what_is_known_of_the_sound_along(shelf, monkeypatch):
+    """Written once for the album. One that fails at the end leaves it as it was."""
+    root, db, folder = shelf
+    known = {str(path): {"stamp": path.name, "notes": [], "ok": True} for path in folder.glob("*.flac")}
+    records = config.verdicts_path(db), care.sums_path(db)
+    for path in records:
+        path.write_text(json.dumps(known | {"/other.flac": {"stamp": "x", "notes": [], "ok": False}}))
+    with monkeypatch.context() as broken:
+        broken.setattr(replaced.Album, "remove", lambda *_, **__: 1 / 0)
+        with pytest.raises(ZeroDivisionError):
+            replaced.remove(library := Library(str(db), directory=str(root)), root, replaced.replaced_dir(db), library.albums().get())
+    assert known.items() <= json.loads(records[0].read_text()).items() and len(list(folder.glob("*.flac"))) == 2
+    assert albums.remove(root, db, config.organizer_data_dir(), folder, yes=True) == 0
+    assert [list(json.loads(path.read_text())) for path in records] == [["/other.flac"]] * 2
+    assert sorted(entry["verdict"]["stamp"] for entry in replaced.read_record(replaced.replaced_dir(db)).values()) == sorted(Path(path).name for path in known)
 
 
 def everything(*folders: Path) -> dict[str, bytes]:

@@ -148,7 +148,7 @@ export const keptVolume = value => { try { if (value === undefined) return local
 
 // The lyrics of the song that plays, in place of the page. `lyrics`: null while they are closed; `at`: the line that is sung; `shown`: the line that was scrolled to. `reading`: the person scrolled, so the lyrics stay where they are.
 export let lyrics = null;
-let frame = 0, reading = false;
+let frame = 0, timer = 0, reading = false;
 const lyricsOf = (lines, translated = []) => !lines.length ? html`<p class="muted">This file has no lyrics. “Get lyrics” in <a href="#library/maintenance" data-card="lyrics">Maintenance</a> looks for them.</p>` : lines.map(({at, parts}, i) => {
   const words = [...parts.map(([from, text]) => html`<span data-from="${from ?? nothing}">${text}</span>`), ...(translated[i] ? [html`<small lang="${state.settings.values.translate_to || ownLanguage()}">${translated[i]}</small>`] : [])];
   return at === null ? html`<p>${words.length ? words : '\u00a0'}</p>` : html`<button type="button" data-line="${at}" aria-label="${words.length ? nothing : 'No words'}">${words.length ? words : html`<span>♪</span>`}</button>`;
@@ -199,14 +199,14 @@ export function backToLine() {
 export function hideLyrics() {
   if (!lyrics) return;
   lyrics = null;
-  cancelAnimationFrame(frame);
+  cancelAnimationFrame(frame); clearTimeout(timer);
   if ($('lyrics').contains(document.activeElement)) $('player-lyrics').focus();
   $('lyrics').hidden = true; $('view').inert = false;
   $('player-lyrics').setAttribute('aria-pressed', false);
 }
 // Lights the line and its words, and keeps the line in sight, unless the person scrolled away.
 function followLyrics() {
-  cancelAnimationFrame(frame);
+  cancelAnimationFrame(frame); clearTimeout(timer);
   if (!lyrics?.lines) return;
   const audio = $('audio'), panel = $('lyrics'), now = audio.currentTime + .05, at = lineAt(lyrics.lines, now), rows = panel.querySelector('.timed')?.children;
   if (!rows) return;
@@ -221,7 +221,10 @@ function followLyrics() {
   }
   showBack(rows[at]);
   if (rows[at]) for (const word of rows[at].children) word.classList.toggle('later', Number(word.dataset.from || 0) > now);
-  if (!audio.paused) frame = requestAnimationFrame(followLyrics);
+  if (audio.paused) return;
+  // Again at the next line or word, not in each frame: that makes the browser work on the whole page 60 times a second. After a second at the latest, as the sound may stand still while it loads.
+  const next = [...lyrics.lines.map(line => line.at), ...[...rows[at]?.children || []].map(word => Number(word.dataset.from))].filter(from => from > now);
+  timer = setTimeout(() => { frame = requestAnimationFrame(followLyrics); }, 1000 * (Math.min(now + 1, ...next) - now));
 }
 // "Back to the line", while the person has the line out of view.
 function showBack(line) {

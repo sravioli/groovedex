@@ -13,6 +13,7 @@ import webbrowser
 from collections.abc import Callable, Iterable
 from contextlib import redirect_stdout, suppress
 from dataclasses import dataclass
+from functools import lru_cache
 from pathlib import Path
 
 import platformdirs
@@ -20,7 +21,7 @@ from beets.library import Item, Library
 
 from . import ask, query, records
 from .config import Failed, write_whole
-from .fields import open_library
+from .fields import open_library, songs
 from .text import norm_match, strip_edition
 
 # Exportify has renamed some columns over the years: each field lists the names it has used.
@@ -94,6 +95,7 @@ class Track:
     item: int = 0  # Its number in the library.
 
 
+@lru_cache(maxsize=65536)  # Several checks compare the titles of the whole library.
 def title_key(title: str) -> str:
     return norm_match(strip_edition(FEATURING.sub("", VERSION_SUFFIX.sub("", title))))
 
@@ -134,12 +136,13 @@ def read_exportify(path: Path) -> list[Wanted]:
 def library_tracks(library: Path, library_db: Path) -> list[Track]:
     """Every track of the beets database whose file exists."""
     tracks = []
-    for item in Library(str(library_db), directory=str(library)).items():
-        path = Path(os.fsdecode(item.path))
+    for item in songs(Library(str(library_db), directory=str(library)), "title", "artist", "albumartist", "album", "length", "isrc", "bitdepth", "samplerate",
+                      "mb_trackid", "filepath"):
+        path = item.filepath
         if path.is_file():
             tracks.append(Track(
                 title=item.title, artist=norm_match(f"{item.artist} {item.albumartist}"), album=item.album,
-                duration=item.length, isrcs={isrc.strip().upper() for isrc in (item.get("isrc") or "").split(";") if isrc.strip()},
+                duration=item.length, isrcs={isrc.strip().upper() for isrc in (item.isrc or "").split(";") if isrc.strip()},
                 path=path, quality=(item.bitdepth or 0, item.samplerate or 0), recording=item.mb_trackid or "", item=item.id,
             ))
     return tracks
@@ -195,10 +198,11 @@ def match(wanted: list[Wanted], tracks: list[Track]) -> list[tuple[Wanted, Track
 
 def m3u8_text(output: Path, name: str, matched: list[tuple[Wanted, Track]]) -> str:
     """An extended M3U8 with paths relative to its own folder, as Namida reads them."""
-    lines = ["#EXTM3U", f"#PLAYLIST:{name}"]
+    lines, top = ["#EXTM3U", f"#PLAYLIST:{name}"], os.path.join(output.parent, "")
     for song, track in matched:
         lines.append(f"#EXTINF:{round(track.duration)},{', '.join(song.artists)} - {song.title}")
-        lines.append(os.path.relpath(track.path, output.parent))
+        path = str(track.path)  # `relpath` is slow, and a song is in many smart playlists.
+        lines.append(path.removeprefix(top) if path.startswith(top) and ".." not in path else os.path.relpath(path, output.parent))
     return "\n".join(lines) + "\n"
 
 
@@ -335,6 +339,7 @@ RULE = "#TUNEDEX:rule "  # Then the search whose songs the playlist has.
 MIX = "#TUNEDEX:mix"  # In a mix: the next one of that name takes its place.
 LATEST = "Added in the last 30 days"
 MOST_PLAYED = 100  # Songs.
+IN_A_LIST = ("title", "artist", "album", "length", "filepath")  # What a playlist says of a song.
 
 
 def file_name(name: str) -> str:
@@ -381,7 +386,7 @@ def follow_rules(library: Path, library_db: Path, dry_run: bool = False) -> list
             continue
         found.append(path.name)
         try:
-            items = _there(query.songs(known, rule), library)
+            items = _there(query.songs(known, rule, *IN_A_LIST), library)
         except query.WrongQuery as exc:
             records.note("rule", f"The playlist {path.stem} stays as it is. {exc}")
             continue
@@ -405,7 +410,7 @@ def save_rule(library: Path, library_db: Path, name: str, rule: str) -> Path:
         raise ValueError("the search must be one line")
     if other := next((one for one in library.glob("*.m3u8") if one.name.casefold() == path.name.casefold()), None):
         raise ValueError(f"there is a playlist {other.stem} already: choose another name, or delete its file first")
-    items = _there(query.songs(open_library(library, library_db), rule), library)
+    items = _there(query.songs(open_library(library, library_db), rule, *IN_A_LIST), library)
     write_whole(path, _text(path, name, items, SMART, RULE + rule.strip()))
     return path
 
@@ -416,7 +421,7 @@ def mix(library: Path, library_db: Path, minutes: int, rule: str, name: str | No
     path = _named(library, name)
     if is_smart(path):
         raise ValueError(f"{path.name} is a smart playlist, which groovedex keeps up to date. Choose another --name")
-    items = query.mix(_there(query.songs(open_library(library, library_db), rule), library), minutes)
+    items = query.mix(_there(query.songs(open_library(library, library_db), rule, *IN_A_LIST, "albumartist"), library), minutes)
     if not items:
         raise Failed("no song fits, so there is no mix")
     text = _text(path, name, items, MIX)
@@ -434,15 +439,15 @@ def mix(library: Path, library_db: Path, minutes: int, rule: str, name: str | No
 
 def smart_lists(library: Path, library_db: Path) -> dict[str, list[Item]]:
     """Each smart playlist of the fixed kinds with its songs."""
-    items = _there(open_library(library, library_db).items(), library)
+    items = _there(songs(open_library(library, library_db), *IN_A_LIST, "albumartist", "year", "disc", "track", "added", "bitdepth", "genres", "plays", "last_played"), library)
     items.sort(key=lambda item: ((item.albumartist or "").casefold(), item.year or 0, (item.album or "").casefold(), item.album_id or 0, item.disc or 0, item.track or 0))
     since, newest = time.time() - 30 * 86400, {}
     latest = [item for item in items if (item.added or 0) >= since]
     for item in latest:
         newest[item.album_id] = max(newest.get(item.album_id, 0), item.added)
     lists = {LATEST: sorted(latest, key=lambda item: -newest[item.album_id]), "24-bit": [item for item in items if (item.bitdepth or 0) >= 24]}
-    played = [item for item in items if item.get("plays")]
-    lists |= {"Most played": sorted(played, key=lambda item: -item.plays)[:MOST_PLAYED], "Never played": [item for item in items if item.get("plays") == 0],
+    played = [item for item in items if item.plays]
+    lists |= {"Most played": sorted(played, key=lambda item: -item.plays)[:MOST_PLAYED], "Never played": [item for item in items if item.plays == 0],
               "Not heard for a year": sorted((item for item in played if item.last_played < time.time() - 365 * 86400), key=lambda item: item.last_played)}
     genres: dict[str, tuple[str, list[Item]]] = {}  # Two spellings may be one file on a phone.
     below: dict[str, set[str]] = {}  # The exact genres of each broad one.

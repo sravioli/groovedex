@@ -51,7 +51,8 @@ def judge(samples: np.ndarray, rate: int, bits: int) -> list[str]:
     """What is suspect about 32-bit `samples` (frames x channels) of a lossless file."""
     import numpy as np
     notes = []
-    cut = cutoff_hz(samples.mean(axis=1, dtype=np.float64) / 2**31, rate) if samples.size else None
+    # Channel by channel: `mean` goes from frame to frame, and takes five times as long for the same numbers.
+    cut = cutoff_hz(sum(samples.T, np.zeros(len(samples))) / samples.shape[1] / 2**31, rate) if samples.size else None
     if cut and rate <= 48000 and cut < 21000:
         notes.append(f"probably made from a lossy file: the sound stops at {cut / 1000:.1f} kHz")
     elif cut and rate > 48000 and cut < 25000:
@@ -76,7 +77,7 @@ def analyze(path: Path, info) -> list[str] | None:
     try:
         result = subprocess.run(
             ["ffmpeg", "-nostdin", "-v", "error", "-ss", str(start_of(info)), "-t", str(SECONDS), "-i", str(path),
-             "-map", "0:a:0", "-ac", str(channels), "-f", "s32le", "-"], capture_output=True)
+             "-map", "0:a:0", "-ac", str(channels), "-f", "s32le", "-"], stdout=subprocess.PIPE, stderr=subprocess.DEVNULL)
     except FileNotFoundError:
         return None
     if result.returncode:
@@ -144,11 +145,11 @@ class Verdicts:
 
     def save(self) -> None:
         """Write the new verdicts, keeping those another run wrote meanwhile."""
-        if not self.changed:
+        if not (changed := set(self.changed)):  # Other threads add to it while this one writes.
             return
         with self.record.with_suffix(".lock").open("w") as lock:
             fcntl.flock(lock, fcntl.LOCK_EX)
-            merged = {path: entry for path, entry in self._read().items() if path not in self.changed}
-            merged |= {path: self.entries[path] for path in self.changed if path in self.entries}
-            write_whole(self.record, json.dumps(merged, indent=0))
-        self.changed.clear()
+            merged = {path: entry for path, entry in self._read().items() if path not in changed}
+            merged |= {path: self.entries[path] for path in changed if path in self.entries}
+            write_whole(self.record, json.dumps(merged, separators=(",\n", ": ")))  # `indent` takes five times as long.
+        self.changed -= changed

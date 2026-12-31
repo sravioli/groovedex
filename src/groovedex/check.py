@@ -9,16 +9,19 @@ import re
 import shutil
 import subprocess
 import sys
+from collections import defaultdict
 from pathlib import Path
 
 from beets.library import Library
 from mediafile import MediaFile
 from mutagen import File as MutagenFile
+from mutagen._vorbis import VComment
 from mutagen.flac import Picture
-from PIL import Image
 
 from . import care, records, strays
-from .config import BEET, Failed, organizer_library_db, verdicts_path, write_config
+from .config import Failed, organizer_library_db, verdicts_path, write_config
+from .fields import songs as some_fields
+from .later import Image
 from .lyrics.formats import LRC_LINE_RE, is_word_synced
 from .lyrics.tags import read_embedded_lyrics
 from .playlist import title_key
@@ -44,10 +47,6 @@ VIDEO = "a video, not a song"
 FAKE = "probably upsampled, or made from a lossy file"
 FOREIGN = "sound changed without groovedex"
 LEFT = "leftover files"
-
-
-# Only the header is read: never refuse a large scan as a "decompression bomb".
-Image.MAX_IMAGE_PIXELS = None
 
 
 def image_size(data: bytes) -> tuple[int, int] | None:
@@ -94,10 +93,9 @@ def track_report(audio, path: Path) -> dict[str, object]:
     else:
         lyrics_kind = "plain" if lyrics.strip() else "none"
     cover = embedded_cover(audio)
-    junk = any(
-        "pmedia" in str(tags[key]).casefold()
-        for key in tags.keys() if not str(key).casefold().startswith(PICTURE_KEYS)
-    )
+    # The tags of FLAC and Ogg are a list: `tags[key]` goes through all of it for each key.
+    pairs = tags if isinstance(tags, VComment) else ((key, tags[key]) for key in tags.keys())
+    junk = any("pmedia" in str(value).casefold() and not str(key).casefold().startswith(PICTURE_KEYS) for key, value in pairs)
     return {
         "track_gain": has("replaygain_track_gain", "r128_track_gain"),
         "album_gain": has("replaygain_album_gain", "r128_album_gain"),
@@ -246,12 +244,13 @@ def largest_overlaps(albums: dict) -> dict:
     """For each album (key: (album artist, set of title_key)), the larger album of the same
     artist that shares the most titles with it, generic titles left out: key: (other key,
     shared titles). Of two albums with the same titles, only one gets an entry."""
-    overlaps = {}
+    overlaps, by_artist = {}, defaultdict(list)
+    for key, (artist, titles) in albums.items():
+        by_artist[artist].append((key, titles))
     for key, (artist, titles) in albums.items():
         shared, other = max(((sum(not GENERIC_TITLE.fullmatch(title) for title in titles & other_titles), other)
-                             for other, (other_artist, other_titles)
-                             in albums.items() if other != key and other_artist == artist
-                             and (len(other_titles), other) > (len(titles), key)), default=(0, None))
+                             for other, other_titles in by_artist[artist]
+                             if other != key and (len(other_titles), other) > (len(titles), key)), default=(0, None))
         if shared:
             overlaps[key] = (other, shared)
     return overlaps
@@ -304,20 +303,26 @@ def live_tracks(rows: list[str]) -> list[str]:
                   for name, count, titles in albums.values() if titles)
 
 
-def database_mismatches(config_path: Path, library: Path) -> int:
+def song_rows(library: Path, library_db: Path) -> tuple[set[Path], list[str]]:
+    """The files that the database knows, and for the functions above a row of each song. As `beet ls` writes them, which asks
+    the database for the whole album of each song."""
+    database = Library(str(library_db), directory=str(library))
+    discs = {album.id: album.disctotal for album in database.albums()}
+    songs = some_fields(database, "albumartist", "artist", "album", "title", "trackdisambig", "albumtypes", "disc", "tracktotal", "filepath")
+    totals: dict[int, dict[int, int]] = {}  # Of each album, the tracks that each of its discs should have.
+    for song in songs:
+        disc = totals.setdefault(song.album_id, {})
+        if song.disc not in disc and (not disc or discs.get(song.album_id) != len(disc)):
+            disc[song.disc] = song.tracktotal
+    return {song.filepath for song in songs}, ["\t".join((
+        str(song.album_id or ""), str(sum(totals[song.album_id].values())), f"{song.albumartist or song.artist} - {song.album}",
+        song.albumartist or song.artist, song.title, song.trackdisambig, "; ".join(song.albumtypes), str(song.filepath))) for song in songs]
+
+
+def database_mismatches(library: Path, library_db: Path) -> int:
     """Compare the beets DB with the folder: files it does not know, entries without
     files; also warn about albums missing tracks."""
-    result = subprocess.run(
-        [*BEET, "-c", str(config_path), "ls", "-f",
-         "$album_id\t$albumtotal\t$albumartist - $album\t$albumartist\t$title\t$trackdisambig\t$albumtypes\t$path"],
-        capture_output=True, text=True,
-    )
-    if result.returncode:
-        print(f"\nCould not list the beets database: {result.stderr.strip()}", file=sys.stderr)
-        records.problem("step failed", None, "beets could not list its database")
-        return 1
-    rows = [line for line in result.stdout.splitlines() if line.strip()]
-    known = {Path(row.split("\t", 7)[-1]) for row in rows}
+    known, rows = song_rows(library, library_db)
     incomplete = incomplete_albums(rows)
     # None of these fails the check: a partial album can be on purpose (e.g. one track kept), and the same titles
     # are not always the same recordings (live, remastered).
@@ -348,10 +353,16 @@ def database_mismatches(config_path: Path, library: Path) -> int:
 def need_drive(library: Path, library_db: Path) -> None:
     """End if no song of the library is there: its drive is not connected, and the songs are not lost."""
     if library_db.exists():
-        files = [path for item in Library(str(library_db), directory=str(library)).items()
-                 if (path := item.filepath).is_relative_to(library)]
-        if files and not any(path.exists() for path in files):
-            raise Failed(f"none of the {len(files)} songs of the library are in {library}. Is its drive connected? "
+        lost, root = 0, Path(os.path.abspath(library))  # As beets makes the paths whole.
+        with Library(str(library_db), directory=str(library)).transaction() as tx:
+            rows = tx.query("SELECT path FROM items")
+        for (name,) in rows:  # The first one that is there ends it: each command that takes the lock asks this.
+            if (path := root / os.fsdecode(name)).is_relative_to(library):
+                if path.exists():
+                    return
+                lost += 1
+        if lost:
+            raise Failed(f"none of the {lost} songs of the library are in {library}. Is its drive connected? "
                          f"Nothing was changed. If the music is gone for good, move {library_db} away to start again.")
 
 
@@ -366,7 +377,7 @@ def run_check(data_dir: Path, library: Path, tracks: list[Path] | None = None, *
         return result
     config_path = write_config(library, library_db)
     if tracks is None:
-        result = max(result, database_mismatches(config_path, library))
+        result = max(result, database_mismatches(library, library_db))
     if result == 1:
         print("\nFixes: missing cover art: groovedex covers\n"
               "Missing ReplayGain:\n"
@@ -379,8 +390,8 @@ def run_check(data_dir: Path, library: Path, tracks: list[Path] | None = None, *
 def analyze_new(library: Path, library_db: Path) -> int:
     """Look only for fake quality, and only in the songs whose sound was never looked at."""
     verdicts = Verdicts(verdicts_path(library_db))
-    paths = [item.filepath for item in Library(str(library_db), directory=str(library)).items()
-             if str(item.filepath) not in verdicts.entries and item.filepath.is_file()]
+    paths = [song.filepath for song in some_fields(Library(str(library_db), directory=str(library)), "filepath")
+             if str(song.filepath) not in verdicts.entries and song.filepath.is_file()]
     print(f"Analyzing the sound of {len(paths)} track(s)...", flush=True)
     try:
         with thread_pool(max(1, (os.cpu_count() or 4) // 2)) as pool:

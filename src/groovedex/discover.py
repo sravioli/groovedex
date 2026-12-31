@@ -18,13 +18,11 @@ from math import log2, sqrt
 from pathlib import Path
 from typing import NamedTuple
 
-import requests
 from beets.library import Library
-from requests.exceptions import ConnectionError as NoConnection
-from requests.exceptions import HTTPError, JSONDecodeError, RequestException, Timeout
 
 from . import discography, notify, records
 from .config import Failed, write_whole
+from .later import requests
 from .playlist import Wanted, title_key
 from .text import norm_match
 
@@ -152,8 +150,8 @@ def look(library: Path, library_db: Path, sources: list[Path]) -> tuple[list[dic
         some = ids[start:start + TOGETHER]
         try:
             groups = _brought_out(some)
-        except (RequestException, KeyError) as exc:
-            if isinstance(exc, (NoConnection, Timeout)):  # beets has tried for half a minute: the others would wait as long.
+        except (requests.RequestException, KeyError) as exc:
+            if isinstance(exc, (requests.ConnectionError, requests.Timeout)):  # beets has tried for half a minute: the others would wait as long.
                 failed += ids[start:]
                 break
             failed += some
@@ -274,7 +272,7 @@ def of_user(address: str, user: str, params: dict):
     """What is public about this name. ListenBrainz gets the name and nothing else, so there is no token."""
     try:
         return _listenbrainz("GET", address, params=params)
-    except HTTPError as exc:
+    except requests.HTTPError as exc:
         if getattr(exc.response, "status_code", 0) == 404:
             raise Failed(f"ListenBrainz does not know the name {user}") from exc
         raise
@@ -287,11 +285,11 @@ def answers():
         yield
     except Failed:  # A ValueError too.
         raise
-    except JSONDecodeError as exc:
+    except requests.JSONDecodeError as exc:
         raise Failed("ListenBrainz answered with a web page, probably to check for a browser. Try again later") from exc
-    except (NoConnection, Timeout) as exc:
+    except (requests.ConnectionError, requests.Timeout) as exc:
         raise Failed("ListenBrainz did not answer. Is this computer online?") from exc
-    except (RequestException, ValueError, KeyError, TypeError, AttributeError, IndexError) as exc:
+    except (requests.RequestException, ValueError, KeyError, TypeError, AttributeError, IndexError) as exc:
         raise Failed(f"ListenBrainz did not answer as it should: {exc}") from exc
 
 
@@ -321,8 +319,8 @@ def ask(library: Path, library_db: Path) -> list[str]:
             try:
                 discography.save(f"similar {one}", _similar(one))
                 continue
-            except (RequestException, ValueError, KeyError, TypeError, AttributeError) as exc:  # Or an answer that is not what it was.
-                gone = isinstance(exc, (NoConnection, Timeout))  # The others would wait as long.
+            except (requests.RequestException, ValueError, KeyError, TypeError, AttributeError) as exc:  # Or an answer that is not what it was.
+                gone = isinstance(exc, (requests.ConnectionError, requests.Timeout))  # The others would wait as long.
         failed.append(mine[one].name)
     return failed
 
@@ -370,7 +368,7 @@ def listen(artist: str) -> list[dict]:
         return []
     try:  # Not saved: the addresses work only for some minutes.
         answer = _answer("GET", f"https://api.deezer.com/artist/{links[0]}/top", params={"limit": 10})
-    except RequestException as exc:
+    except requests.RequestException as exc:
         raise Failed("Deezer did not answer. Try again in a minute.") from exc
     if (error := answer.get("error")) and error.get("code") != 800:  # 800: it has no such artist any more.
         raise Failed(f"Deezer: {error.get('message') or 'it refused the request'}")

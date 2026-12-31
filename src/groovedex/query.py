@@ -11,12 +11,14 @@ from importlib.util import find_spec
 from pathlib import Path
 
 import yaml
+from beets.context import music_dir
 from beets.dbcore.query import ParsingError, PathQuery
 from beets.dbcore.types import BaseString
 from beets.library import Item, Library
 from beets.library.queries import parse_query_parts
 
 from .fields import names
+from .fields import songs as some_fields
 
 FIELD = re.compile(r"[-^]?([^\s:\\/]+):")
 # MusicBrainz writes "Don’t" and "Jay‐Z", with marks that no keyboard has. Each stands for all of its group.
@@ -84,10 +86,15 @@ def check(library: Library, text: str) -> list[str]:
     return checked
 
 
-def songs(library: Library, text: str) -> list[Item]:
+def songs(library: Library, text: str, *fields: str) -> list[Item]:
     """The songs that fit, in the order that the search asks for. Always songs, never albums: beets does not see our
-    fields in a search for albums."""
-    return list(library.items(check(library, text)))
+    fields in a search for albums. `fields`: only these of each song, which is much faster (`fields.songs`)."""
+    parts = check(library, text)
+    if not fields:
+        return list(library.items(parts))
+    with music_dir(library.directory):
+        query, sort = parse_query_parts(parts, Item)
+    return some_fields(library, *fields, query=query, sort=sort)
 
 
 @functools.cache

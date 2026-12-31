@@ -32,7 +32,6 @@ before it copied them: they count as absent, or the album could never be complet
 from __future__ import annotations
 
 import os
-import re
 import time
 from collections import Counter
 from pathlib import Path
@@ -40,14 +39,13 @@ from pathlib import Path
 from beets import config
 from beets.plugins import BeetsPlugin
 
+from groovedex.diff import LOSSLESS, quality
 from groovedex.fields import MARKS, edits, original
 from groovedex.playlist import title_key
 from groovedex.replaced import keep
 from groovedex.spectrum import Verdicts
 from groovedex.strays import Track, other_songs
-
-LOSSLESS = {"FLAC", "ALAC", "APE", "WavPack", "AIFF", "WAVE", "DSD Stream File"}
-VINYL = re.compile(r"\bvinyl\b|\bneedle.?drop\b", re.IGNORECASE)
+from groovedex.text import VINYL
 
 
 def is_vinyl_rip(item) -> bool:
@@ -73,7 +71,9 @@ def renamed(task, lib) -> list:
     """The albums that had the artist and name of this one until a person changed them (groovedex/edit.py)."""
     info = task.chosen_info()
     wanted = [str(info.get(field) or "").casefold() for field in ("albumartist" if "albumartist" in info else "artist", "album")]
-    ids = {item.album_id for item in lib.items() if {"album", "albumartist"} & edits(item).keys()
+    with lib.transaction() as tx:  # Only these songs: beets would make an object of each song of the library, for each album.
+        changed = [row[0] for row in tx.query("SELECT entity_id FROM item_attributes WHERE key = 'edited' AND value != ''")]
+    ids = {item.album_id for item in filter(None, map(lib.get_item, changed)) if {"album", "albumartist"} & edits(item).keys()
            and [str(original(item, field) or "").casefold() for field in ("albumartist", "album")] == wanted}
     paths = {item.path for item in task.items}
     return [album for album in map(lib.get_album, ids - {None}) if not {item.path for item in album.items()} <= paths]
@@ -90,12 +90,6 @@ def hand_on(old_items, new_items) -> None:
             same[0].store()
 
 
-def quality(item) -> tuple[int, int, int, int]:
-    if item.format in LOSSLESS:
-        return (1, item.bitdepth or 0, item.samplerate or 0, 0)
-    return (0, 0, 0, item.bitrate or 0)
-
-
 class QualityUpgradePlugin(BeetsPlugin):
     def __init__(self) -> None:
         super().__init__()
@@ -108,7 +102,7 @@ class QualityUpgradePlugin(BeetsPlugin):
         self.register_listener("import_task_created", self.mark_vinyl)
         self.limit_duplicates(self.config["target"].get(int))
         self.follow_moves()
-        from beets.importer import tasks  # Not above: groovedex takes quality() from here, and this takes long to load.
+        from beets.importer import tasks  # Not above: this takes long to load.
         # Internal beets API (2.15): fail loudly rather than upgrade by bitrate.
         if not (hasattr(tasks, "resolve_upgrade") and hasattr(tasks, "_item_dup_key")):
             raise RuntimeError("this beets version changed duplicate upgrades; update quality_upgrade")

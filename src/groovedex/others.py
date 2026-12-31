@@ -19,24 +19,21 @@ from contextlib import contextmanager
 from functools import lru_cache
 from pathlib import Path
 
-import acoustid
 import beets
 import beets.exceptions
-import requests
 
 from . import ask, records
 from .config import Failed, check_server, configured_library, organizer_library_db, user_setting, write_whole
 from .discography import UUID
-from .fields import open_library
+from .fields import open_library, songs
 from .fingerprint import fingerprint
+from .later import acoustid, requests
 from .playlist import Track, Wanted, file_name, m3u8_text
 from .pool import thread_pool
 
 PATIENCE = 10  # Seconds that a service has to answer.
 AT_ONCE = 64  # Fingerprints in one request, as beets sends them.
 NAMES = {"subsonic": "Subsonic", "emby": "Emby or Jellyfin", "plex": "Plex", "kodi": "Kodi", "mpd": "MPD"}
-# These commands leave the files as they are, or are about the server themselves.
-NO_NEWS = ("ui", "setup", "config", "mark", "listens", "server")
 
 
 class Said(logging.Handler):
@@ -174,11 +171,8 @@ def _state(library: Path | None) -> tuple[int, int] | None:
 
 
 @contextmanager
-def news_for_the_server(command: str, library: Path | None) -> Iterator[None]:
-    """If the command in here changed the library, tell the music server, once. If it is off, that is only a note."""
-    if command in NO_NEWS or not user_setting("server"):
-        yield
-        return
+def news_for_the_server(library: Path | None) -> Iterator[None]:
+    """If the command in here changed the library, tell the music server of the settings, once. If it is off, that is only a note."""
     before = _state(library)
     yield
     if _state(library) != before and (wrong := tell_server()):
@@ -225,8 +219,9 @@ def share_acoustid(library: Path, library_db: Path, yes: bool) -> int:
         raise ValueError("AcoustID wants your key, from https://acoustid.org/api-key. Save it with: groovedex config acoustid_key=-")
     path = shared_path(library_db)
     sent = json.loads(path.read_text(encoding="utf-8")) if path.exists() else []
-    items = {item.mb_trackid: item for item in open_library(library, library_db).items()
-             if UUID.fullmatch(item.mb_trackid or "") and item.mb_trackid not in sent and item.filepath.is_file()}
+    known = set(sent)
+    items = {item.mb_trackid: item for item in songs(open_library(library, library_db), "mb_trackid", "filepath")
+             if UUID.fullmatch(item.mb_trackid or "") and item.mb_trackid not in known and item.filepath.is_file()}
     if not items:
         print("AcoustID has all songs whose recording is known.")
         return 0
@@ -235,11 +230,11 @@ def share_acoustid(library: Path, library_db: Path, yes: bool) -> int:
         ask.confirm("Send them?", "use --yes to send them", "Nothing sent.")
     from beetsplug.chroma import API_KEY  # Takes long to load.
     acoustid.set_base_url("https://api.acoustid.org/v2")  # Its library uses http, and the key goes along.
-    songs, count, unread = list(items.items()), 0, 0
-    for start in range(0, len(songs), AT_ONCE):
-        some = songs[start:start + AT_ONCE]
-        with thread_pool(4) as pool:
-            prints = list(pool.map(lambda song: fingerprint(song[1].filepath), some))
+    waiting, count, unread = list(items.items()), 0, 0
+    for start in range(0, len(waiting), AT_ONCE):
+        some = waiting[start:start + AT_ONCE]
+        with thread_pool(os.cpu_count() or 4) as pool:
+            prints = list(pool.map(lambda song: fingerprint(song[1].filepath, many=True), some))
         data = [{"duration": int(found[0]), "fingerprint": found[1], "mbid": recording} for (recording, _), found in zip(some, prints, strict=True) if found]
         unread += len(some) - len(data)
         if data:
@@ -253,9 +248,9 @@ def share_acoustid(library: Path, library_db: Path, yes: bool) -> int:
             write_whole(path, json.dumps(sent))  # Now, so that a stop loses nothing.
             count += len(data)
             records.data(sent=count)
-        records.progress("song", None, start + len(some), len(songs))
+        records.progress("song", None, start + len(some), len(waiting))
     print(f"{count} song(s) sent." + (f" {unread} have no fingerprint: is fpcalc installed?" if unread else ""))
-    return int(count + unread < len(songs) or not count)
+    return int(count + unread < len(waiting) or not count)
 
 
 # ---- The collection at MusicBrainz

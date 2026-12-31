@@ -11,6 +11,7 @@ from beets.library import Library
 from . import fingerprint as fingerprints
 from . import records
 from .config import BEET, Failed, added_since, write_whole
+from .fields import songs as songs_of_library
 from .playlist import Wanted, missing_text, song_data, title_key, write_missing
 from .strays import LENGTH_GAP, Track
 from .text import is_live, version_kind
@@ -145,8 +146,10 @@ def print_missing_tracks(config_path: Path, library: Path, library_db: Path, sin
     )
     if result.returncode or "Error" in result.stderr:  # beets exits with 0 when MusicBrainz is down.
         raise Failed(f"could not list the missing tracks: {result.stderr.strip()}")
-    rows, dropped = leave_out(result.stdout, Library(str(library_db), directory=str(library)).items(),
-                              live=live, fingerprint=fingerprint, keep=keep)
+    have = songs_of_library(Library(str(library_db), directory=str(library)), "title", "trackdisambig", "albumartist", "album", "mb_trackid", "length", "filepath")
+    for song in have:
+        song.path = song.filepath
+    rows, dropped = leave_out(result.stdout, have, live=live, fingerprint=fingerprint, keep=keep)
     if dropped:
         print(f"\nLeft out ({len(dropped)}): already in the library under another album, or live:")
         print("\n".join(dropped))

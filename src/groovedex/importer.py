@@ -5,6 +5,7 @@ from __future__ import annotations
 import fcntl
 import json
 import os
+import pickle
 import re
 import shlex
 import shutil
@@ -100,12 +101,20 @@ def tidy_log(log: Path, start: int, folders: list[Path], by_tags: bool) -> None:
             file.write("".join(f"{line}\n" for line in dict.fromkeys(lines)))
 
 
+def imported_before(statefile: Path) -> set[tuple[bytes, ...]]:
+    """The folders and songs in beets' incremental-import history. As its ImportState reads it, which takes longer to load than `status` takes."""
+    try:
+        with statefile.open("rb") as file:
+            return pickle.load(file).get("taghistory", set())
+    except Exception:  # pickle raises errors of many kinds. For beets too, such a file is empty.
+        return set()
+
+
 def not_imported(albums: list[Path], statefile: Path) -> list[Path]:
     """The albums beets has not imported yet, by its incremental-import history."""
     if not statefile.exists():
         return albums
-    from beets.importer.state import ImportState  # Takes long to load.
-    history = ImportState(readonly=True, path=os.fsencode(statefile)).taghistory
+    history = imported_before(statefile)
     imported = {Path(os.fsdecode(path)) for paths in history for path in paths}
     imported |= {path.resolve() for path in imported}
 
@@ -610,7 +619,7 @@ def _run(sources: list[Path], destination: Path, albums: list[Path], options: Op
         return 1 if result_code or refused else 0
 
     destination.mkdir(parents=True, exist_ok=True)
-    before = follow.places(Library(str(library_db), directory=str(destination)).items())
+    before = follow.places(strays.library_songs(library_db, destination))
     had = replaced.read_record(replaced.replaced_dir(library_db)).keys()
     import_started = options.started = time.time()
     config_path = write_config(destination, library_db)
@@ -776,8 +785,7 @@ def _run(sources: list[Path], destination: Path, albums: list[Path], options: Op
     listens.count(destination, library_db)  # Before the smart playlists.
     # Taken out by the import. On another disk than the library, their inode may belong to a new file by now.
     out = {destination / entry["path"] for name, entry in replaced.read_record(replaced.replaced_dir(library_db)).items() if name not in had}
-    moves = follow.changes({inode: path for inode, path in before.items() if path not in out},
-                           Library(str(library_db), directory=str(destination)).items())
+    moves = follow.changes({inode: path for inode, path in before.items() if path not in out}, strays.library_songs(library_db, destination))
     code = finish_new_tracks(options, destination, library_db, config_path, data_dir, import_started,
                              interrupted=interrupted, failed=bool(failures or unanswered), moves=moves)
     if code != 130 and user_setting("clear_downloads") == "yes" and user_setting("slskd_key"):  # Last: the check says which songs are suspect.
