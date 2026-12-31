@@ -37,3 +37,23 @@ Take ten rules at random. Each is in `DESIGN.md` or in `UI.md`, not in both.
 
 For each animation in `motion.md`: type fast, press twice, scroll meanwhile, use the keyboard, on a phone's width, in light and dark, in
 Chromium and Firefox, with 3000 albums, and with less movement.
+
+## Last run: 2026-12-31
+
+- 1574 tests passed, none skipped. ruff found nothing.
+- axe 4 on 210 scenes in Chromium, light and dark: one report, that two buttons of a row lie under the open menu of that row.
+- `POLICY` is that of `main`. New in `vendor/`: Motion and uFuzzy, both agreed.
+- Not done by hand: Orca, a real phone, a real touch screen.
+
+`speed.py 3000`, medians in milliseconds:
+
+| Step             | Limit | Chromium | Firefox |
+| ---------------- | ----- | -------- | ------- |
+| Search           | 110   | 52       | 67      |
+| Clear the search | 110   | 36       | 52      |
+| Nothing new      | 110   | 17       | 29      |
+| Group by decade  | 330   | 104      | 75      |
+| Open an album    | 330   | 53       | 87      |
+| Back to the list | 330   | 80       | 91      |
+| Slowest tab      | 330   | 62       | 75      |
+| Slowest section  | 330   | 47       | 70      |

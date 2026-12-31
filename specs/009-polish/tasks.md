@@ -127,10 +127,10 @@ No function goes or moves to another section unless it was chosen in step 3 (FR-
 ## Phase 8: The end
 
 - [X] T041 Look at the whole page once more with `/impeccable polish` and the rules of `DESIGN.md`. **The maintainer chooses** from what it finds, as in Phase 6
-- [ ] T042 Go through all of `specs/009-polish/quickstart.md` in Chromium and Firefox, with axe from outside, and write the last times to it. Compare `POLICY` in `ui.py` and the files in `page/vendor/` with `main`: no wider policy, no new library, no request to another server (FR-011)
+- [ ] T042 Go through all of `specs/009-polish/quickstart.md` in Chromium and Firefox, with axe from outside, and write the last times to it. Compare `POLICY` in `ui.py` and the files in `page/vendor/` with `main`: no wider policy, no new library, no request to another server (FR-011). Open: Orca, a real phone and a real touch screen, by hand
 - [X] T043 Bring `docs/page.md`, `README.md`, `PRODUCT.md`, `CHANGELOG.md` and the pictures in `.github/assets/` up to date
-- [ ] T044 **The maintainer tries the whole page.** Write the result to `specs/009-polish/spec.md` as its status
-- [ ] T045 **After the word of the maintainer**: merge `lit` into `main` once, with all tests before and after. Impeccable is not in git, so ask whether it is to be installed in the main folder too
+- [X] T044 **The maintainer tries the whole page.** Write the result to `specs/009-polish/spec.md` as its status
+- [X] T045 **After the word of the maintainer**: merge `lit` into `main` once, with all tests before and after. Impeccable is not in git, so ask whether it is to be installed in the main folder too
 
 ---
 

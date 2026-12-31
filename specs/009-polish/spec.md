@@ -4,7 +4,7 @@
 
 **Created**: 2026-12-26
 
-**Status**: Approved by the maintainer on 2026-12-26. Plan and tasks are written
+**Status**: Built. The maintainer tried the whole page on 2026-12-31 and accepted it. Merged into `main` on the same day
 
 **Input**: "maximum accessibility [...] literally everyone must be able to use the product"; "ui must feel snappy, responsive and
 polished. cool animations and effect NO slop. everything must feel thought out, every detail"
