@@ -104,7 +104,7 @@ another rule, change the rule here in the same commit.
 
 ## Overview
 
-**Creative North Star: "The Light Table"**
+**Creative North Star:** "The Light Table"
 
 Covers lie on a plain, even surface and are examined, like slides on a light table. The surface is black, white and grey, and
 stays out of the way. The covers bring the color. What is wrong with an album stands right beside it, in amber.
@@ -175,7 +175,7 @@ Sizes are in `rem`, so that they follow the person's text size. Numbers that cha
 
 Flat. Edges and a step of grey separate things.
 
-**Shadow Vocabulary**
+**Shadow Vocabulary:**
 
 - **Over the page** (`0 8px 24px`, 25% to 35% black): menus and messages.
 - **On a cover** (`0 2px 8px`, 30% black): the play button, which must be seen on any picture.
@@ -263,14 +263,14 @@ be read" and "Try again", not an error code alone. A heading has a capital only 
 
 Decided by the maintainer on 2026-12-27.
 
-### Do:
+### Do
 
 - **Do** let covers be the only large color on the page.
 - **Do** use amber only for what needs a look, and red only for errors and deleting.
 - **Do** use zoom, tilt, lift, bounce, things that come in one after another and numbers that count up where they make a highlight
   clearer. They were banned before and are allowed now. The two rules under "Motion" hold for them too.
 
-### Don't:
+### Don't
 
 - **Don't** use glows or gradients.
 - **Don't** blur what lies behind something.
